@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, message } from 'antd';
 import { roomsApi } from '../api/rooms.api';
@@ -9,7 +9,6 @@ export default function GroupJoinPage() {
   const { code } = useParams();
   const navigate = useNavigate();
   const { setCurrentRoom } = useGroupCaptureStore();
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function joinRoom() {
@@ -17,7 +16,7 @@ export default function GroupJoinPage() {
       try {
         const room = await roomsApi.getByCode(code);
         setCurrentRoom(room);
-        
+
         // Try to join if not expired
         if (room.status === 'expired') {
           message.error('Phòng đã hết hạn');
@@ -34,7 +33,7 @@ export default function GroupJoinPage() {
             console.error('Join error:', e);
           }
         }
-        
+
         // Redirect based on room status
         const statusMap: Record<RoomStatus, string> = {
           setup: `/group/${code}/lobby`,
@@ -45,17 +44,15 @@ export default function GroupJoinPage() {
           completed: `/group/${code}/result`,
           expired: '/group/new'
         };
-        
+
         navigate(statusMap[room.status] || `/group/${code}/lobby`);
-        
+
       } catch (error) {
         message.error('Không tìm thấy phòng hoặc lỗi kết nối');
         navigate('/');
-      } finally {
-        setLoading(false);
       }
     }
-    
+
     joinRoom();
   }, [code, navigate, setCurrentRoom]);
 
