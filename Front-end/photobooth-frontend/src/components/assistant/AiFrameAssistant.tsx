@@ -90,10 +90,6 @@ function getFrameSlots(frame: AssistantFrame) {
   return frame.layout_config?.slots?.length ?? 0
 }
 
-function getSupportedSession(frame: AssistantFrame, session: 'single' | 'group') {
-  return frame.session_type_supported === session || frame.session_type_supported === 'both'
-}
-
 function getPostAuthor(post: AssistantPost) {
   return post.account?.customer?.fullName
     || post.account?.customer?.full_name
@@ -406,87 +402,6 @@ export default function AiFrameAssistant() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages, isLoading])
 
-  function createFrameAnswer(query: string, referenceData: AssistantData): AssistantMessage {
-    const normalized = normalizeText(query)
-    const countMatch = normalized.match(/\b(4|6|8)\s*(?:anh|tam|slot|khung)\b/)
-    const requestedCount = countMatch ? Number(countMatch[1]) : null
-    const session = /nhom|group/.test(normalized) ? 'group' : 'single'
-    const sessionLabel = session === 'single' ? 'chụp đơn' : 'chụp nhóm'
-
-    if (requestedCount) {
-      const suitable = referenceData.frames
-        .filter((frame) => getFrameSlots(frame) === requestedCount && getSupportedSession(frame, session))
-        .sort((first, second) => (second.rating ?? 0) - (first.rating ?? 0))
-        .slice(0, 3)
-
-      if (!suitable.length) {
-        return makeMessage({
-          role: 'assistant',
-          text: referenceData.frameError
-            ? 'Mình chưa tải được danh sách frame từ hệ thống. Bạn thử tải lại dữ liệu hoặc mở màn Chọn Frame để xem các lựa chọn mới nhất nhé.'
-            : `Hiện mình chưa tìm thấy frame ${requestedCount} ảnh phù hợp cho ${sessionLabel}. Bạn có thể thử số ảnh khác hoặc đổi sang chụp nhóm/đơn.`,
-        })
-      }
-
-      return makeMessage({
-        role: 'assistant',
-        text: `Mình tìm thấy ${suitable.length} frame ${requestedCount} ảnh phù hợp cho ${sessionLabel}. Mình ưu tiên rating tốt và số lượt đánh giá để gợi ý:`,
-        frames: suitable,
-      })
-    }
-
-    const asksDimensions = /kich thuoc|chieu cao|chieu dai|thong so|bao nhieu px|layout|so o/.test(normalized)
-    if (asksDimensions) {
-      const requestedName = normalized
-        .replace(/(kich thuoc|chieu cao|chieu dai|thong so|bao nhieu px|layout|so o|frame|khung|la bao nhieu|the nao)/g, ' ')
-        .trim()
-      const matches = referenceData.frames
-        .filter((frame) => !requestedName || normalizeText(frame.name).includes(requestedName))
-        .slice(0, 3)
-
-      if (matches.length) {
-        return makeMessage({
-          role: 'assistant',
-          text: requestedName
-            ? 'Đây là thông số frame mình tìm được theo tên bạn hỏi:'
-            : 'Mình gửi một vài thông số frame đang có trong hệ thống. Kích thước canvas hiển thị theo pixel:',
-          frames: matches,
-        })
-      }
-      return makeMessage({
-        role: 'assistant',
-        text: 'Mình chưa tìm được frame khớp với tên đó. Bạn thử nhập tên frame hoặc hỏi theo số ảnh, ví dụ “frame đơn 4 ảnh”.',
-      })
-    }
-
-    const asksFrameUsage = /frame|khung|ap dung|su dung|dung nhieu|hot|pho bien/.test(normalized)
-    if (asksFrameUsage) {
-      const ranked = [...referenceData.frames].sort((first, second) => {
-        const usageDifference = (second.usage_count ?? 0) - (first.usage_count ?? 0)
-        if (usageDifference !== 0) return usageDifference
-        const ratingDifference = (second.rating ?? 0) - (first.rating ?? 0)
-        return ratingDifference || (second.rating_count ?? 0) - (first.rating_count ?? 0)
-      }).slice(0, 3)
-      const usageTracked = ranked.some((frame) => (frame.usage_count ?? 0) > 0)
-
-      return makeMessage({
-        role: 'assistant',
-        text: referenceData.frameError
-          ? 'Mình chưa tải được dữ liệu frame. Bạn có thể thử lại sau nhé.'
-          : usageTracked
-            ? 'Theo số lượt sử dụng frame mà hệ thống hiện trả về, đây là các frame đang dẫn đầu:'
-            : 'BE hiện chưa ghi nhận lượt sử dụng frame (usage_count đang bằng 0), nên mình chưa thể xác nhận frame nào được áp dụng nhiều nhất. Đây là vài frame có rating tốt để bạn tham khảo:',
-        frames: ranked,
-        note: !usageTracked && !referenceData.frameError ? 'Gợi ý thay thế dựa trên rating, không phải số lượt sử dụng.' : undefined,
-      })
-    }
-
-    return makeMessage({
-      role: 'assistant',
-      text: 'Bạn muốn tìm frame theo số ảnh/kích thước, xem frame được dùng nhiều, hay tìm bài viết nhiều tim, lượt xem hoặc bình luận?',
-    })
-  }
-
   function createPostAnswer(query: string, referenceData: AssistantData): AssistantMessage | null {
     const normalized = normalizeText(query)
     const isPostQuestion = /bai viet|bai dang|post|feed|luot tim|thich|like|luot xem|view|comment|binh luan/.test(normalized)
@@ -598,13 +513,6 @@ export default function AiFrameAssistant() {
   function startCapture(frame: AssistantFrame) {
     navigate('/capture', { state: { initialFrameId: frame.id, initialFrame: frame } })
     setIsOpen(false)
-  }
-
-  function clearConversation() {
-    setMessages([makeMessage({
-      role: 'assistant',
-      text: 'Mình sẵn sàng tư vấn frame, thông số và các bài đánh giá đang có nhiều tương tác. Bạn muốn xem gì trước?',
-    })])
   }
 
   return (

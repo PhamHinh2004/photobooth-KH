@@ -19,7 +19,7 @@ import gifshot from 'gifshot';
 import { API_BASE_URL } from '@/api/apiConfig';
 import FilterScreen from '@/components/capture/step5/FilterScreen';
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 const API = API_BASE_URL;
 
 function StudioStage({ onCameraCountChange }: { onCameraCountChange: (count: number) => void }) {
@@ -82,7 +82,7 @@ export default function GroupStudioPage() {
   const navigate = useNavigate();
   const { currentRoom, selectedFrameId } = useGroupCaptureStore();
   const { user } = useAuthStore();
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const [, setSocket] = useState<Socket | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [breakCountdown, setBreakCountdown] = useState<number | null>(null);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -96,7 +96,7 @@ export default function GroupStudioPage() {
   const [livekitRoomObj, setLivekitRoomObj] = useState<LiveKitRoomObj | null>(null);
   const [connectedCameraCount, setConnectedCameraCount] = useState(0);
   const [flash, setFlash] = useState(false);
-  
+
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -104,7 +104,7 @@ export default function GroupStudioPage() {
     if (!postProduction?.photoUrl) return;
     return () => URL.revokeObjectURL(postProduction.photoUrl);
   }, [postProduction?.photoUrl]);
-  
+
   // Recording refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -134,7 +134,7 @@ export default function GroupStudioPage() {
 
     async function init() {
       if (!currentRoom || !code || isCancelled) return;
-      
+
       const token = useAuthStore.getState().token || localStorage.getItem('accessToken') || '';
       sk = connectRoomSocket(token, currentRoom.id);
       if (isCancelled) {
@@ -153,7 +153,7 @@ export default function GroupStudioPage() {
           setTotalRounds(rounds);
           setCaptureSequenceStarted(true);
         }
-        
+
         // Bắt đầu ghi hình lưới video
         if (isHost && canvasRef.current && !isRecording.current) {
           isRecording.current = true;
@@ -210,14 +210,14 @@ export default function GroupStudioPage() {
 
       sk.on('room:capture_trigger', ({ triggerAt, roundIndex: activeRound, totalRounds: rounds }: { triggerAt: number; roundIndex: number; totalRounds: number }) => {
         const wait = Math.max(0, triggerAt - getServerNow());
-        
+
         setTimeout(async () => {
           if (isCancelled) return;
           setCountdown(null);
           setBreakCountdown(null);
           setFlash(true);
           setTimeout(() => setFlash(false), 220);
-          
+
           // Keep the shared recording alive until the final round.
           if (isHost && activeRound === rounds - 1) {
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -264,7 +264,7 @@ export default function GroupStudioPage() {
           if (!isCancelled) setPhase('composing');
           return;
         }
-        
+
         if (!isCancelled) setPhase('composing');
         try {
           const frames = await getFrames();
@@ -279,24 +279,24 @@ export default function GroupStudioPage() {
               return createImageBitmap(blob);
             })
           );
-          
+
           if (isCancelled) return;
           const { originalBlob } = await composeGroupPhoto({
-            images, 
-            layout: frame.layout_config, 
+            images,
+            layout: frame.layout_config,
             frameImageUrl: frame.image_url || frame.thumbnail_url || 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
           });
 
           // Upload Video and GIF
           let videoId, gifId;
           const userToken = useAuthStore.getState().token || localStorage.getItem('accessToken');
-          
+
           if (isHost && recordedChunks.current.length > 0) {
             const videoBlob = new Blob(recordedChunks.current, { type: 'video/webm' });
             const vf = new FormData();
             vf.append('file', videoBlob, 'recording.webm');
             try {
-              const vr = await axios.post(`${API}/recordings`, vf, { headers: { Authorization: `Bearer ${userToken}` }});
+              const vr = await axios.post(`${API}/recordings`, vf, { headers: { Authorization: `Bearer ${userToken}` } });
               videoId = vr.data.id;
             } catch (err) { console.error('Video upload fail', err); }
           }
@@ -316,7 +316,7 @@ export default function GroupStudioPage() {
                     const gifBlob = await res.blob();
                     const gf = new FormData();
                     gf.append('file', gifBlob, 'animated.gif');
-                    const gr = await axios.post(`${API}/gifs`, gf, { headers: { Authorization: `Bearer ${userToken}` }});
+                    const gr = await axios.post(`${API}/gifs`, gf, { headers: { Authorization: `Bearer ${userToken}` } });
                     gifId = gr.data.id;
                   } catch (err) { console.error('Gif upload fail', err); }
                 }
@@ -353,7 +353,7 @@ export default function GroupStudioPage() {
         }
         lk = newLk;
         setLivekitRoomObj(lk);
-        
+
         // Attach local camera to hidden video element for high-res snapshot
         if (localVideoRef.current) {
           await lk.localParticipant.setCameraEnabled(true);
@@ -437,65 +437,65 @@ export default function GroupStudioPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-           <Card className="bg-gray-900 overflow-hidden relative border-0" bodyStyle={{ padding: 0, height: 500 }}>
-             {/* Hidden canvas for recording */}
-             <canvas ref={canvasRef} width={1280} height={720} className="hidden" />
-             {/* Hidden video for high-res photo */}
-             <video ref={localVideoRef} autoPlay playsInline muted className="hidden" />
-             
-             {/* Split screen grid */}
-             {livekitRoomObj ? (
-               <div className="absolute inset-0 w-full h-full bg-black">
-                 <LiveKitRoom room={livekitRoomObj} serverUrl={undefined} token={undefined}>
-                   <StudioStage onCameraCountChange={setConnectedCameraCount} />
-                 </LiveKitRoom>
-               </div>
-             ) : (
-               <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-                 <Spin size="large" />
-                 <div className="mt-4">Đang kết nối Camera...</div>
-               </div>
-             )}
+          <Card className="bg-gray-900 overflow-hidden relative border-0" bodyStyle={{ padding: 0, height: 500 }}>
+            {/* Hidden canvas for recording */}
+            <canvas ref={canvasRef} width={1280} height={720} className="hidden" />
+            {/* Hidden video for high-res photo */}
+            <video ref={localVideoRef} autoPlay playsInline muted className="hidden" />
 
-             {flash && <div className="absolute inset-0 z-50 bg-white pointer-events-none" />}
+            {/* Split screen grid */}
+            {livekitRoomObj ? (
+              <div className="absolute inset-0 w-full h-full bg-black">
+                <LiveKitRoom room={livekitRoomObj} serverUrl={undefined} token={undefined}>
+                  <StudioStage onCameraCountChange={setConnectedCameraCount} />
+                </LiveKitRoom>
+              </div>
+            ) : (
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
+                <Spin size="large" />
+                <div className="mt-4">Đang kết nối Camera...</div>
+              </div>
+            )}
 
-             {countdown !== null && (
-               <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/35 text-white backdrop-blur-[2px] animate-fadeIn pointer-events-none">
-                 <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[#89CFF0] bg-black/40 shadow-[0_0_50px_rgba(137,207,240,0.6)] sm:h-32 sm:w-32">
-                   <span className="text-6xl font-black drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] animate-pulse sm:text-7xl">{countdown}</span>
-                 </div>
-                 <span className="mt-3 rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-widest backdrop-blur-md">
-                   Chuẩn bị chụp ảnh {roundIndex + 1}
-                 </span>
-               </div>
-             )}
+            {flash && <div className="absolute inset-0 z-50 bg-white pointer-events-none" />}
 
-             {breakCountdown !== null && (
-               <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/40 text-white backdrop-blur-[2px] animate-fadeIn pointer-events-none">
-                 <div className="mb-1 text-base font-black uppercase text-[#FF00FF] drop-shadow-md sm:text-lg">✨ Chuẩn bị kiểu dáng mới!</div>
-                 <div className="my-2 flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#FF00FF] bg-black/40 shadow-[0_0_40px_rgba(255,0,255,0.6)]">
-                   <span className="text-5xl font-black animate-bounce sm:text-6xl">{breakCountdown}</span>
-                 </div>
-                 <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-wider text-pink-200 backdrop-blur-md">Nghỉ 2 giây tạo dáng</span>
-               </div>
-             )}
+            {countdown !== null && (
+              <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/35 text-white backdrop-blur-[2px] animate-fadeIn pointer-events-none">
+                <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[#89CFF0] bg-black/40 shadow-[0_0_50px_rgba(137,207,240,0.6)] sm:h-32 sm:w-32">
+                  <span className="text-6xl font-black drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] animate-pulse sm:text-7xl">{countdown}</span>
+                </div>
+                <span className="mt-3 rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-widest backdrop-blur-md">
+                  Chuẩn bị chụp ảnh {roundIndex + 1}
+                </span>
+              </div>
+            )}
 
-             {phase === 'composing' && (
-               <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-40">
-                 <Spin size="large" />
-                 <div className="mt-4 font-bold text-lg">{isHost ? 'Đang chuẩn bị ảnh hậu kỳ...' : 'Chủ phòng đang chỉnh sửa ảnh nhóm...'}</div>
-               </div>
-             )}
-           </Card>
+            {breakCountdown !== null && (
+              <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/40 text-white backdrop-blur-[2px] animate-fadeIn pointer-events-none">
+                <div className="mb-1 text-base font-black uppercase text-[#FF00FF] drop-shadow-md sm:text-lg">✨ Chuẩn bị kiểu dáng mới!</div>
+                <div className="my-2 flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#FF00FF] bg-black/40 shadow-[0_0_40px_rgba(255,0,255,0.6)]">
+                  <span className="text-5xl font-black animate-bounce sm:text-6xl">{breakCountdown}</span>
+                </div>
+                <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-wider text-pink-200 backdrop-blur-md">Nghỉ 2 giây tạo dáng</span>
+              </div>
+            )}
+
+            {phase === 'composing' && (
+              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-40">
+                <Spin size="large" />
+                <div className="mt-4 font-bold text-lg">{isHost ? 'Đang chuẩn bị ảnh hậu kỳ...' : 'Chủ phòng đang chỉnh sửa ảnh nhóm...'}</div>
+              </div>
+            )}
+          </Card>
         </div>
 
         <div>
           <Card title={`Khung: ${frameDetails?.name || currentRoom?.frame_id || selectedFrameId}`} className="mb-4">
             <div className="bg-gray-100 h-[300px] flex items-center justify-center text-gray-500 rounded overflow-hidden">
               {frameDetails ? (
-                <img 
-                  src={frameDetails.image_url || frameDetails.thumbnail_url} 
-                  alt={frameDetails.name} 
+                <img
+                  src={frameDetails.image_url || frameDetails.thumbnail_url}
+                  alt={frameDetails.name}
                   className="w-full h-full object-contain drop-shadow-md"
                 />
               ) : (
@@ -503,7 +503,7 @@ export default function GroupStudioPage() {
               )}
             </div>
           </Card>
-          
+
           {isHost && postProduction && phase === 'idle' ? (
             <Button type="primary" size="large" block className="bg-fuchsia-600 hover:bg-fuchsia-700 h-14 text-lg font-bold" onClick={() => setPhase('editing')}>
               TIẾP TỤC HẬU KỲ & STICKER

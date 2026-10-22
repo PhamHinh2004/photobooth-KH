@@ -3,12 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { customersAdminApi } from '@/api/customers.admin.api';
 import { socialApi } from '@/api/social.api';
-import { 
-  ArrowLeftOutlined, 
+import {
+  ArrowLeftOutlined,
   SafetyCertificateOutlined,
   LinkOutlined,
   CameraOutlined,
-  GoogleOutlined,
   MailOutlined,
   CheckCircleOutlined,
   EyeOutlined
@@ -117,21 +116,21 @@ const CustomerDetailPage = () => {
 
       {/* Grid Content */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
+
         {/* Left Column: Customer DB */}
         <div className="lg:col-span-4 flex flex-col">
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 flex-1 relative overflow-hidden">
             <div className="absolute top-0 right-0 p-4">
               <span className="text-xs font-bold text-gray-400 bg-gray-50 px-2 py-1 rounded-md">ID: {shortId}</span>
             </div>
-            
+
             <div className="text-xs font-bold text-[#e94560] uppercase tracking-wider mb-6">Cơ sở dữ liệu khách hàng</div>
-            
+
             <div className="flex items-center gap-4 mb-8">
-              <img 
-                src={customer.image || `https://api.dicebear.com/7.x/initials/svg?seed=${customer.fullName}`} 
-                alt="avatar" 
-                className="w-20 h-20 rounded-2xl shadow-sm border-2 border-pink-50 object-cover" 
+              <img
+                src={customer.image || `https://api.dicebear.com/7.x/initials/svg?seed=${customer.fullName}`}
+                alt="avatar"
+                className="w-20 h-20 rounded-2xl shadow-sm border-2 border-pink-50 object-cover"
               />
               <div>
                 <div className="flex items-center gap-2 mb-1">
@@ -171,7 +170,7 @@ const CustomerDetailPage = () => {
 
         {/* Right Column: Account Info & Metrics */}
         <div className="lg:col-span-8 flex flex-col gap-6">
-          
+
           {/* Linked App Account */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 relative">
             <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
@@ -200,7 +199,7 @@ const CustomerDetailPage = () => {
                     <span className="text-base font-bold text-[#e94560]">@{account.username}</span>
                     <CheckCircleOutlined className="text-[#36c2ce]" />
                   </div>
-                  <div className="text-xs text-gray-400">Mã tài khoản: ACC_{account.id.substring(0,8).toUpperCase()}</div>
+                  <div className="text-xs text-gray-400">Mã tài khoản: ACC_{account.id.substring(0, 8).toUpperCase()}</div>
                 </div>
 
                 <div className="bg-gray-50 p-4 rounded-xl border border-gray-100">
@@ -301,7 +300,7 @@ const CustomerDetailPage = () => {
                   )}
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setIsReviewModalOpen(true)}
                 disabled={!latestPost}
                 className="bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -310,7 +309,7 @@ const CustomerDetailPage = () => {
               </button>
             </div>
           </div>
-          
+
         </div>
       </div>
 
