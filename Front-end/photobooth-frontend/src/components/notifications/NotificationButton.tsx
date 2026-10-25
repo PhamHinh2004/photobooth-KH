@@ -141,10 +141,24 @@ export const NotificationButton: React.FC = () => {
     }
   };
 
+  const isGroupCaptureNotification = (item: NotificationItem) => {
+    return (
+      item.type === NotificationType.ROOM_PARTICIPANT_JOINED ||
+      item.type === NotificationType.ROOM_COUNTDOWN_STARTED ||
+      item.entity_type === 'room'
+    );
+  };
+
   const handleItemClick = async (item: NotificationItem) => {
     if (!item.is_read) {
       await markAsRead(item.id);
     }
+
+    // Với thông báo chụp nhóm: chỉ chuyển về trạng thái đã đọc, không điều hướng sang trang chụp nhóm
+    if (isGroupCaptureNotification(item)) {
+      return;
+    }
+
     setIsOpen(false);
     if (item.action_url) {
       navigate(item.action_url);
