@@ -134,16 +134,15 @@ const PropertiesPanel: React.FC = () => {
   const handleRemoveBg = async (target: ImageObject) => {
     try {
       setRemovingBg(true);
-      message.loading({ content: 'Đang phân tích và tách phông nền trong suốt...', key: 'ai-rmbg', duration: 0 });
+      message.loading({ content: 'AI đang nhận diện và tách phông nền chuẩn Filter...', key: 'ai-rmbg', duration: 0 });
       const result = await smartRemoveBackground(target.src, {
-        method: 'smart-solid',
-        tolerance: 38,
+        method: 'ai',
         onProgress: (_pct, text) => {
           message.loading({ content: text, key: 'ai-rmbg', duration: 0 });
         },
       });
       patch({ src: result.dataUrl } as Partial<EditorObject>, 'rmbg');
-      message.success({ content: 'Đã tách nền thành công!', key: 'ai-rmbg', duration: 3 });
+      message.success({ content: 'AI đã tách nền gọn gàng và đẹp mắt!', key: 'ai-rmbg', duration: 3 });
     } catch (err) {
       console.error('Lỗi tách nền:', err);
       message.error({ content: 'Không thể tách nền ảnh này.', key: 'ai-rmbg', duration: 3 });
