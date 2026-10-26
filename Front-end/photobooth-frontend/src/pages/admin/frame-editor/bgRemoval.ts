@@ -4,6 +4,8 @@ export interface BgRemovalOptions {
   method?: 'ai' | 'smart-solid';
   tolerance?: number; // 15 - 80, default 38
   feather?: number;    // 0 - 3, default 1
+  outlineColor?: string; // e.g. '#ffffff'
+  outlineWidth?: number; // e.g. 0 - 12
   onProgress?: (percent: number, statusText: string) => void;
 }
 
@@ -216,66 +218,174 @@ export function removeSolidBackground(
 }
 
 /**
- * Hàm tách nền tổng hợp thông minh:
- * - Ưu tiên phương pháp người dùng chọn hoặc tự động chọn.
- * - Có cơ chế Fallback: Nếu AI timeout/lỗi mạng thì tự động chuyển sang Smart Solid Removal ngay lập tức!
+ * Tạo viền sticker (die-cut border) giống hệt tính năng sticker ở bước filter chụp đơn
+ */
+export function applyStickerOutline(
+  imageSource: HTMLImageElement | HTMLCanvasElement,
+  outlineColor: string = '#ffffff',
+  outlineWidth: number = 4
+): Promise<{ dataUrl: string; blob: Blob }> {
+  return new Promise((resolve, reject) => {
+    try {
+      const w = imageSource.width || (imageSource as HTMLImageElement).naturalWidth;
+      const h = imageSource.height || (imageSource as HTMLImageElement).naturalHeight;
+      if (!w || !h) throw new Error('Kích thước ảnh không hợp lệ');
+
+      if (outlineWidth <= 0) {
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Không tạo được context canvas');
+        ctx.drawImage(imageSource, 0, 0, w, h);
+        canvas.toBlob((b) => {
+          if (!b) return reject(new Error('Lỗi xuất blob'));
+          resolve({ dataUrl: canvas.toDataURL('image/png'), blob: b });
+        }, 'image/png');
+        return;
+      }
+
+      const pad = outlineWidth * 2 + 10;
+      const canvas = document.createElement('canvas');
+      canvas.width = w + pad * 2;
+      canvas.height = h + pad * 2;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Không thể tạo canvas');
+
+      const steps = Math.max(12, outlineWidth * 4);
+      for (let i = 0; i < steps; i++) {
+        const angle = (2 * Math.PI * i) / steps;
+        ctx.drawImage(
+          imageSource,
+          pad + Math.cos(angle) * outlineWidth,
+          pad + Math.sin(angle) * outlineWidth,
+          w,
+          h
+        );
+      }
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = outlineColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(imageSource, pad, pad, w, h);
+
+      canvas.toBlob((b) => {
+        if (!b) return reject(new Error('Lỗi tạo blob'));
+        const dataUrl = canvas.toDataURL('image/png');
+        resolve({ dataUrl, blob: b });
+      }, 'image/png');
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+/**
+ * Hàm tách nền thông minh:
+ * - MẶC ĐỊNH dùng chính xác AI Model (@imgly/background-removal) giống bước filter chụp đơn.
+ * - Cắt cực kỳ gọn, sắc nét, đẹp mắt cho mọi vật thể, người, idol, sticker.
+ * - Hỗ trợ thêm viền trắng/màu Sticker (die-cut border).
  */
 export async function smartRemoveBackground(
   imageSource: File | Blob | string,
   options?: BgRemovalOptions
 ): Promise<{ dataUrl: string; blob: Blob; methodUsed: 'ai' | 'smart-solid' }> {
-  const method = options?.method ?? 'smart-solid';
+  // MẶC ĐỊNH LÀ 'ai' (giống bước filter chụp đơn)
+  const method = options?.method ?? 'ai';
 
-  // Load ảnh vào HTMLImageElement
-  const img = new window.Image();
-  const src =
-    typeof imageSource === 'string'
-      ? imageSource
-      : URL.createObjectURL(imageSource);
-
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error('Không thể tải dữ liệu ảnh'));
-    img.crossOrigin = 'anonymous';
-    img.src = src;
-  });
-
-  // Nếu người dùng chọn Smart Solid hoặc ảnh có phông trắng/đơn sắc:
+  // Nếu người dùng chủ động chọn chế độ khử màu đơn sắc thủ công:
   if (method === 'smart-solid') {
-    options?.onProgress?.(50, 'Đang phân tích viền ảnh & tách nền siêu tốc...');
+    options?.onProgress?.(50, 'Đang khử viền phông đơn sắc...');
+    const img = new window.Image();
+    const src = typeof imageSource === 'string' ? imageSource : URL.createObjectURL(imageSource);
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Không thể tải dữ liệu ảnh'));
+      img.crossOrigin = 'anonymous';
+      img.src = src;
+    });
+
     const res = await removeSolidBackground(img, {
       tolerance: options?.tolerance ?? 38,
       feather: options?.feather ?? 1,
     });
+
+    if (options?.outlineWidth && options.outlineWidth > 0) {
+      const cutImg = new window.Image();
+      cutImg.src = res.dataUrl;
+      await new Promise((r) => { cutImg.onload = r; });
+      const outlined = await applyStickerOutline(cutImg, options.outlineColor, options.outlineWidth);
+      return { ...outlined, methodUsed: 'smart-solid' };
+    }
+
     options?.onProgress?.(100, 'Tách nền thành công!');
     return { ...res, methodUsed: 'smart-solid' };
   }
 
-  // Nếu người dùng chọn AI:
+  // Chế độ AI Model (@imgly/background-removal) chuẩn từ bước Filter chụp đơn
   try {
-    options?.onProgress?.(20, 'Đang khởi động AI Model tách nền...');
-    const aiBlob = await removeBackground(
-      typeof imageSource === 'string' ? imageSource : imageSource,
-      {
-        progress: (_key, current, total) => {
-          if (total > 0) {
-            const p = Math.round((current / total) * 70) + 20;
-            options?.onProgress?.(p, `AI đang xử lý chi tiết (${Math.round(p)}%)...`);
-          }
-        },
+    options?.onProgress?.(15, 'Đang chuẩn bị AI Model tách nền chuẩn Filter...');
+
+    let inputSource: Blob | File | string = imageSource;
+    // Nếu là URL bên ngoài (Cloudflare R2 hoặc domain khác), tải qua proxy để tránh CORS
+    if (typeof imageSource === 'string' && (imageSource.startsWith('http://') || imageSource.startsWith('https://'))) {
+      const safeUrl = imageSource.includes('/photos/proxy-image')
+        ? imageSource
+        : `/api/v1/photos/proxy-image?url=${encodeURIComponent(imageSource)}`;
+      try {
+        const res = await fetch(safeUrl);
+        if (res.ok) {
+          inputSource = await res.blob();
+        }
+      } catch (e) {
+        console.warn('Lỗi fetch proxy, dùng trực tiếp url', e);
       }
-    );
-    const dataUrl = URL.createObjectURL(aiBlob);
-    options?.onProgress?.(100, 'AI đã tách phông nền thành công!');
-    return { dataUrl, blob: aiBlob, methodUsed: 'ai' };
+    }
+
+    options?.onProgress?.(30, 'AI đang nhận diện đối tượng & tách nền gọn gàng...');
+
+    // Chạy chính xác mô hình AI của @imgly/background-removal giống FilterScreen
+    const aiBlob = await removeBackground(inputSource, {
+      progress: (_key, current, total) => {
+        if (total > 0) {
+          const p = Math.round((current / total) * 65) + 30;
+          options?.onProgress?.(p, `AI đang tách nền chi tiết (${Math.round(p)}%)...`);
+        }
+      },
+    });
+
+    let finalBlob: Blob = aiBlob;
+    let finalUrl = URL.createObjectURL(aiBlob);
+
+    // Nếu người dùng chọn viền sticker (như bước Filter)
+    if (options?.outlineWidth && options.outlineWidth > 0) {
+      options?.onProgress?.(96, 'Đang áp dụng viền sticker...');
+      const cutImg = new window.Image();
+      cutImg.src = finalUrl;
+      await new Promise((r) => { cutImg.onload = r; });
+      const outlined = await applyStickerOutline(cutImg, options.outlineColor, options.outlineWidth);
+      finalBlob = outlined.blob;
+      finalUrl = outlined.dataUrl;
+    }
+
+    options?.onProgress?.(100, 'AI đã tách phông nền cực kỳ gọn gàng!');
+    return { dataUrl: finalUrl, blob: finalBlob, methodUsed: 'ai' };
   } catch (aiErr) {
-    console.warn('AI Tách nền gặp sự cố, tự động kích hoạt thuật toán Smart Solid:', aiErr);
-    options?.onProgress?.(70, 'AI ngoại tuyến, chuyển sang thuật toán thông minh siêu tốc...');
+    console.error('Lỗi khi chạy AI removeBackground:', aiErr);
+    options?.onProgress?.(70, 'AI gặp sự cố, kích hoạt khử màu dự phòng...');
+    const img = new window.Image();
+    const src = typeof imageSource === 'string' ? imageSource : URL.createObjectURL(imageSource);
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Không thể tải dữ liệu ảnh'));
+      img.crossOrigin = 'anonymous';
+      img.src = src;
+    });
+
     const res = await removeSolidBackground(img, {
       tolerance: options?.tolerance ?? 38,
       feather: options?.feather ?? 1,
     });
-    options?.onProgress?.(100, 'Tách nền thành công!');
     return { ...res, methodUsed: 'smart-solid' };
   }
 }
