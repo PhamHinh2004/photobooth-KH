@@ -134,7 +134,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
         <button onClick={() => navigate('/')} className="font-display-bubble text-2xl md:text-3xl text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0">KH Booth</button>
         <ul className="hidden md:flex gap-5 items-center font-headline-lg text-sm lg:text-base list-none">
           <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Trang chủ</li>
-          <li onClick={() => scrollToSection('features-section')} className="text-on-surface-variant font-medium cursor-pointer">Tính năng</li>
+          <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Tính năng</li>
           <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Đánh giá</li>
           <li onClick={() => scrollToSection('how-it-works-section')} className="text-on-surface-variant font-medium cursor-pointer">Hướng dẫn</li>
           <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Về chúng tôi</li>

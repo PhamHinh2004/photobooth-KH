@@ -16,11 +16,12 @@ interface PostCardProps {
     caption: string;
     likes_count: number;
     comments_count: number;
-
     views_count?: number;
     saves_count?: number;
     style_tags?: string[];
     created_at: string;
+    trending_rank?: number | null;
+    is_trending?: boolean;
     account: { 
       id?: string;
       username?: string; 
@@ -61,11 +62,110 @@ interface CommentData {
   } | null;
 }
 
+/** Cấu hình badge theo hạng */
+const TOP_BADGES: Record<number, { emoji: string; label: string; gradient: string; glow: string; border: string; textColor: string }> = {
+  1: {
+    emoji: '👑',
+    label: '#1 XU HƯỚNG',
+    gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 40%, #f59e0b 100%)',
+    glow: '0 0 20px rgba(251,191,36,0.6), 0 0 40px rgba(251,191,36,0.3)',
+    border: 'border-amber-400',
+    textColor: '#92400e',
+  },
+  2: {
+    emoji: '🥈',
+    label: '#2 XU HƯỚNG',
+    gradient: 'linear-gradient(135deg, #94a3b8 0%, #cbd5e1 40%, #94a3b8 100%)',
+    glow: '0 0 18px rgba(148,163,184,0.55), 0 0 36px rgba(148,163,184,0.25)',
+    border: 'border-slate-400',
+    textColor: '#334155',
+  },
+  3: {
+    emoji: '🥉',
+    label: '#3 XU HƯỚNG',
+    gradient: 'linear-gradient(135deg, #cd7c3a 0%, #e8a96a 40%, #cd7c3a 100%)',
+    glow: '0 0 18px rgba(205,124,58,0.55), 0 0 36px rgba(205,124,58,0.25)',
+    border: 'border-orange-400',
+    textColor: '#7c2d12',
+  },
+};
+
+function TrendingBadgeTop3({ rank }: { rank: 1 | 2 | 3 }) {
+  const cfg = TOP_BADGES[rank];
+  return (
+    <div
+      style={{ background: cfg.gradient }}
+      className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full px-3 py-1 shadow-lg"
+    >
+      <span className="text-base leading-none">{cfg.emoji}</span>
+      <span className="text-[11px] font-black tracking-wider" style={{ color: cfg.textColor }}>
+        {cfg.label}
+      </span>
+    </div>
+  );
+}
+
+function TrendingBadgeTop10({ rank }: { rank: number }) {
+  return (
+    <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 rounded-full bg-gradient-to-r from-violet-600 to-purple-500 px-3 py-1 shadow-lg">
+      <span className="text-sm leading-none">🔥</span>
+      <span className="text-[11px] font-black tracking-wider text-white">TOP {rank}</span>
+    </div>
+  );
+}
+
+/** Wrapper card — thêm glow border nếu là Top 1-3 */
+function CardWrapper({ rank, children }: { rank?: number | null; children: React.ReactNode }) {
+  if (rank === 1) {
+    return (
+      <div
+        style={{ boxShadow: TOP_BADGES[1].glow }}
+        className="bg-white rounded-2xl border-2 border-amber-400 overflow-hidden hover:shadow-xl transition-all flex flex-col font-sans relative"
+      >
+        {children}
+      </div>
+    );
+  }
+  if (rank === 2) {
+    return (
+      <div
+        style={{ boxShadow: TOP_BADGES[2].glow }}
+        className="bg-white rounded-2xl border-2 border-slate-400 overflow-hidden hover:shadow-xl transition-all flex flex-col font-sans relative"
+      >
+        {children}
+      </div>
+    );
+  }
+  if (rank === 3) {
+    return (
+      <div
+        style={{ boxShadow: TOP_BADGES[3].glow }}
+        className="bg-white rounded-2xl border-2 border-orange-400 overflow-hidden hover:shadow-xl transition-all flex flex-col font-sans relative"
+      >
+        {children}
+      </div>
+    );
+  }
+  if (rank && rank <= 10) {
+    return (
+      <div className="bg-white rounded-2xl border-2 border-violet-300 overflow-hidden hover:shadow-lg transition-all flex flex-col font-sans relative">
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden hover:shadow-lg transition-all flex flex-col font-sans">
+      {children}
+    </div>
+  );
+}
+
 export function PostCard({ post, hideApplyButton }: PostCardProps) {
   const navigate = useNavigate();
   const { savedPostIds } = useSocialStore();
   
   const isSaved = savedPostIds.includes(post.id);
+  const rank = post.trending_rank && post.is_trending ? post.trending_rank : null;
 
   const [showComments, setShowComments] = useState(false);
   const [comments, setComments] = useState<CommentData[]>([]);
@@ -150,7 +250,13 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden hover:shadow-lg transition-all flex flex-col font-sans">
+    <CardWrapper rank={rank}>
+      {/* Trending badge overlay on image */}
+      {rank === 1 && <TrendingBadgeTop3 rank={1} />}
+      {rank === 2 && <TrendingBadgeTop3 rank={2} />}
+      {rank === 3 && <TrendingBadgeTop3 rank={3} />}
+      {rank && rank >= 4 && rank <= 10 && <TrendingBadgeTop10 rank={rank} />}
+
       {/* Top Bar */}
       <div className="px-4 py-3 flex items-center justify-between border-b border-zinc-100 bg-zinc-50/50">
         <div className="flex items-center gap-2">
@@ -205,6 +311,22 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
           alt={post.caption || 'Hình ảnh từ KH BOOTH'} 
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
         />
+        {/* Ranking ribbon trên ảnh (bổ sung dải bottom nếu Top 1-3) */}
+        {rank && rank <= 3 && (
+          <div
+            className="absolute bottom-0 left-0 right-0 py-2 text-center text-[11px] font-black tracking-widest"
+            style={{
+              background: rank === 1
+                ? 'linear-gradient(90deg,rgba(245,158,11,0.9),rgba(251,191,36,0.9))'
+                : rank === 2
+                ? 'linear-gradient(90deg,rgba(100,116,139,0.85),rgba(203,213,225,0.85))'
+                : 'linear-gradient(90deg,rgba(180,83,9,0.85),rgba(234,88,12,0.85))',
+              color: rank === 2 ? '#1e293b' : '#fff',
+            }}
+          >
+            {rank === 1 ? '✨ BÀI ĐĂNG HOT NHẤT TUẦN ✨' : rank === 2 ? '🥈 TOP 2 XU HƯỚNG' : '🥉 TOP 3 XU HƯỚNG'}
+          </div>
+        )}
       </Link>
 
       {/* Content */}
@@ -279,6 +401,6 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
           </button>
         )}
       </div>
-    </div>
+    </CardWrapper>
   );
 }

@@ -20,6 +20,11 @@ export enum NotificationType {
   GIFT_READY = 'gift_ready',
   SYSTEM_ANNOUNCEMENT = 'system_announcement',
   ADMIN_FEEDBACK_REPLIED = 'admin_feedback_replied',
+  POST_TRENDING = 'post_trending',
+  /** Bài viết đạt mốc 100 lượt xem đầu tiên */
+  POST_VIEW_MILESTONE = 'post_view_milestone',
+  /** Bài viết bị hạ bậc / rớt khỏi Top xu hướng */
+  POST_RANK_DECREASED = 'post_rank_decreased',
 }
 
 @Entity('notification')

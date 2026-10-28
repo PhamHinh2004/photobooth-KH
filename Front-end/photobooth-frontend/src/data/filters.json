@@ -58,5 +58,47 @@
     "name": "Rực Rỡ",
     "description": "",
     "cssFilter": "saturate(1.5) contrast(1.1)"
+  },
+  {
+    "id": "rose",
+    "name": "Hồng Mơ",
+    "description": "Tông hồng dịu nhẹ, ngọt ngào",
+    "cssFilter": "sepia(0.12) saturate(1.35) hue-rotate(315deg) brightness(1.06) contrast(0.98)"
+  },
+  {
+    "id": "lavender",
+    "name": "Tím Mộng",
+    "description": "Sắc tím pastel lãng mạn",
+    "cssFilter": "saturate(1.15) hue-rotate(275deg) brightness(1.04) contrast(0.96)"
+  },
+  {
+    "id": "peach",
+    "name": "Đào Nắng",
+    "description": "Ánh đào ấm như nắng chiều",
+    "cssFilter": "sepia(0.22) saturate(1.3) hue-rotate(345deg) brightness(1.08)"
+  },
+  {
+    "id": "mint",
+    "name": "Bạc Hà",
+    "description": "Tông xanh bạc hà trong trẻo",
+    "cssFilter": "saturate(1.12) hue-rotate(25deg) brightness(1.05) contrast(0.98)"
+  },
+  {
+    "id": "film-fade",
+    "name": "Phim Cũ",
+    "description": "Màu phim bạc nhẹ, hoài niệm",
+    "cssFilter": "sepia(0.18) saturate(0.82) contrast(0.88) brightness(1.08)"
+  },
+  {
+    "id": "blue-hour",
+    "name": "Giờ Xanh",
+    "description": "Tông xanh điện ảnh mát mắt",
+    "cssFilter": "hue-rotate(185deg) saturate(1.18) contrast(1.08) brightness(0.98)"
+  },
+  {
+    "id": "candy",
+    "name": "Kẹo Ngọt",
+    "description": "Màu sắc tươi sáng kiểu kẹo",
+    "cssFilter": "saturate(1.65) hue-rotate(330deg) brightness(1.08) contrast(1.04)"
   }
 ]

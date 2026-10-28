@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
 import { Spin } from "antd"
-import type { Frame, LayoutSlot, FilterPreset, PhotoSticker, PhotoEffect } from "@/types/capture.types"
+import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
 
 interface PhotoComposerProps {
@@ -9,8 +9,6 @@ interface PhotoComposerProps {
   frame: Frame
   precomposed?: boolean
   filterPreset?: FilterPreset | null
-  effect?: PhotoEffect | null
-  effectOpacity?: number
   bgColor?: string
   stickers?: PhotoSticker[]
   selectedStickerId?: string | null
@@ -77,8 +75,6 @@ export default function PhotoComposer({
   frame,
   precomposed = false,
   filterPreset,
-  effect,
-  effectOpacity = 1,
   bgColor = '#ffffff',
   stickers = [],
   selectedStickerId,
@@ -118,6 +114,13 @@ export default function PhotoComposer({
         if (!slots || slots.length === 0) {
           throw new Error(`Frame "${frame.name}" không có slots`)
         }
+
+        await Promise.all(stickers
+          .filter((sticker) => sticker.type === 'text' && sticker.fontFamily)
+          .map((sticker) => document.fonts.load(
+            `${sticker.fontWeight ?? 700} 32px "${sticker.fontFamily}"`,
+            sticker.label,
+          )))
 
         setDebugInfo(`${photos.length} ảnh - ${slots.length} slot - ${canvas_width}x${canvas_height}`)
 
@@ -168,20 +171,6 @@ export default function PhotoComposer({
           processedCtx.restore()
         })
 
-        // 2.5 Draw selected effect overlay
-        if (effect && effect.id !== 'none' && effect.url) {
-          try {
-            const effectImg = await loadImageFromUrl(effect.url)
-            processedCtx.save()
-            processedCtx.globalAlpha = effectOpacity
-            processedCtx.globalCompositeOperation = (effect.blendMode as GlobalCompositeOperation) || 'source-over'
-            processedCtx.drawImage(effectImg, 0, 0, canvas_width, canvas_height)
-            processedCtx.restore()
-          } catch (err) {
-            console.warn('[Composer] Failed to load effect overlay', err)
-          }
-        }
-
         // 3. Draw Overlay Selected Frame (Đè frame PNG đục lỗ lên trên cùng)
         if (frame.image_url) {
           try {
@@ -199,28 +188,44 @@ export default function PhotoComposer({
           throw new Error("Frame này chưa có ảnh viền (image_url trống), nên không thể ghép khung được.")
         }
 
+        const previewCanvas = document.createElement("canvas")
+        previewCanvas.width = canvas_width
+        previewCanvas.height = canvas_height
+        previewCanvas.getContext("2d")!.drawImage(processedCanvas, 0, 0)
+
         for (const sticker of stickers) {
           processedCtx.save()
           const x = sticker.x * canvas_width
           const y = sticker.y * canvas_height
           const size = sticker.size * canvas_width
+          const stickerHeight = sticker.type === 'text' ? size / 3 : size
           processedCtx.translate(x, y)
           processedCtx.rotate((sticker.rotation * Math.PI) / 180)
           processedCtx.font = `${size}px sans-serif`
           processedCtx.textAlign = 'center'
           processedCtx.textBaseline = 'middle'
 
-          // Draw outline with outlineWidth if provided
-          const outlineW = sticker.outlineWidth ?? 0
-          if (outlineW > 0) {
-            processedCtx.shadowColor = sticker.outlineColor
-            processedCtx.shadowBlur = Math.max(2, outlineW * 2)
-          } else {
+          if (sticker.type === 'text') {
+            const fontFamily = (sticker.fontFamily ?? 'sans-serif').replace(/["\\]/g, '')
+            let fontSize = stickerHeight * 0.68
+            processedCtx.font = `${sticker.fontWeight ?? 700} ${fontSize}px "${fontFamily}", sans-serif`
+            const measuredWidth = processedCtx.measureText(sticker.label).width
+            if (measuredWidth > size * 0.94) {
+              fontSize *= (size * 0.94) / measuredWidth
+              processedCtx.font = `${sticker.fontWeight ?? 700} ${fontSize}px "${fontFamily}", sans-serif`
+            }
+            processedCtx.lineJoin = 'round'
+            processedCtx.lineWidth = Math.max(1, fontSize * 0.035)
+            processedCtx.strokeStyle = '#ffffff'
+            processedCtx.fillStyle = sticker.textColor ?? '#d946ef'
+            processedCtx.shadowColor = 'rgba(15, 23, 42, 0.3)'
+            processedCtx.shadowBlur = Math.max(1, fontSize * 0.06)
+            processedCtx.shadowOffsetY = Math.max(1, fontSize * 0.025)
+            processedCtx.strokeText(sticker.label, 0, 0)
+            processedCtx.fillText(sticker.label, 0, 0)
+          } else if (sticker.src.startsWith('emoji:')) {
             processedCtx.shadowColor = sticker.outlineColor
             processedCtx.shadowBlur = Math.max(2, size * 0.08)
-          }
-
-          if (sticker.src.startsWith('emoji:')) {
             processedCtx.fillText(sticker.src.slice(6), 0, 0)
           } else if (sticker.src.startsWith('data:')) {
             // Custom icon (already processed with outline in canvas)
@@ -229,14 +234,19 @@ export default function PhotoComposer({
               stickerImage.src = sticker.src
               await new Promise<void>((resolve) => { stickerImage.onload = () => resolve(); stickerImage.onerror = () => resolve() })
               processedCtx.shadowBlur = 0
-              processedCtx.drawImage(stickerImage, -size / 2, -size / 2, size, size)
+              processedCtx.drawImage(stickerImage, -size / 2, -stickerHeight / 2, size, stickerHeight)
             } catch (stickerError) {
               console.warn('[Composer] Không tải được sticker:', stickerError)
             }
           } else {
+            const outlineW = sticker.outlineWidth ?? 0
+            processedCtx.shadowColor = sticker.outlineColor
+            processedCtx.shadowBlur = outlineW > 0
+              ? Math.max(2, outlineW * 2)
+              : Math.max(2, size * 0.08)
             try {
               const stickerImage = await loadImageFromUrl(sticker.src)
-              processedCtx.drawImage(stickerImage, -size / 2, -size / 2, size, size)
+              processedCtx.drawImage(stickerImage, -size / 2, -stickerHeight / 2, size, stickerHeight)
             } catch (stickerError) {
               console.warn('[Composer] Không tải được sticker:', stickerError)
             }
@@ -246,9 +256,9 @@ export default function PhotoComposer({
 
         if (previewRef.current) {
           previewRef.current.innerHTML = ""
-          processedCanvas.style.width = "100%"
-          processedCanvas.style.borderRadius = "16px"
-          previewRef.current.appendChild(processedCanvas)
+          previewCanvas.style.width = "100%"
+          previewCanvas.style.borderRadius = "16px"
+          previewRef.current.appendChild(previewCanvas)
         }
 
         setComposing(false)
@@ -262,7 +272,7 @@ export default function PhotoComposer({
     }
 
     compose()
-  }, [bgColor, filterPreset, effect, effectOpacity, frame, photos, stickers])
+  }, [bgColor, filterPreset, frame, photos, stickers])
 
   if (error) {
     return (
@@ -274,7 +284,7 @@ export default function PhotoComposer({
   }
 
   return (
-    <div className="w-full max-w-sm mx-auto">
+    <div className="w-full max-w-sm mx-auto [container-type:inline-size]">
       {composing && (
         <div className="flex flex-col items-center justify-center py-16 gap-4">
           <Spin size="large" />
@@ -300,7 +310,7 @@ export default function PhotoComposer({
               key={sticker.id}
               role="button"
               tabIndex={0}
-              aria-label={`Sticker ${sticker.label}`}
+              aria-label={`Trang trí ${sticker.label}`}
               className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-xl p-1 touch-none transition-shadow ${
                 isSelected
                   ? 'ring-2 ring-fuchsia-500 ring-offset-2 ring-offset-slate-900 bg-white/20 shadow-xl'
@@ -310,7 +320,7 @@ export default function PhotoComposer({
                 left: `${sticker.x * 100}%`,
                 top: `${sticker.y * 100}%`,
                 width: `${sticker.size * 100}%`,
-                aspectRatio: '1',
+                aspectRatio: sticker.type === 'text' ? '3 / 1' : '1',
                 transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
               }}
               onPointerDown={(event) => {
@@ -347,7 +357,23 @@ export default function PhotoComposer({
             >
               {/* Sticker Graphic */}
               <div className="w-full h-full flex items-center justify-center pointer-events-none">
-                {sticker.src.startsWith('emoji:') ? (
+                {sticker.type === 'text' ? (
+                  <span
+                    className="block w-full overflow-hidden text-center leading-none"
+                    style={{
+                      fontFamily: `"${sticker.fontFamily ?? 'sans-serif'}", sans-serif`,
+                      fontSize: `${Math.max(1.5, Math.min(sticker.size * 28, (sticker.size * 155) / Math.max(1, sticker.label.length)))}cqw`,
+                      fontWeight: sticker.fontWeight ?? 700,
+                      color: sticker.textColor ?? '#d946ef',
+                      WebkitTextStroke: '0.1cqw #ffffff',
+                      paintOrder: 'stroke',
+                      textShadow: '0 0.12cqw 0.3cqw rgba(15, 23, 42, 0.35)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sticker.label}
+                  </span>
+                ) : sticker.src.startsWith('emoji:') ? (
                   <span className="text-3xl leading-none">{sticker.src.slice(6)}</span>
                 ) : (
                   <img src={sticker.src} alt="" className="h-full w-full object-contain" />

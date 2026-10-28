@@ -155,4 +155,16 @@ export const socialApi = {
     const { data } = await axiosInstance.get('/comments/my-likes');
     return data as string[];
   },
+  getPostAnalytics: async (postId: string) => {
+    const { data } = await axiosInstance.get(`/posts/${postId}/analytics`);
+    return data;
+  },
+  simulateTrending: async (postId: string) => {
+    const { data } = await axiosInstance.post(`/posts/${postId}/simulate-trending`);
+    return data;
+  },
+  resetTrending: async (postId: string) => {
+    const { data } = await axiosInstance.post(`/posts/${postId}/reset-trending`);
+    return data;
+  },
 };

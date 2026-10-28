@@ -4,7 +4,8 @@ import { useGroupCaptureStore } from '../store/roomStore';
 import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
 import { joinLivekit } from '../media/useLiveKitRoom';
 import { grabJpeg } from '../media/grabJpeg';
-import { composeGroupPhoto } from '../compose/composeGroupPhoto';
+import { composeGroupPhoto, loadFrameImage } from '../compose/composeGroupPhoto';
+import { drawImageCover } from '../compose/drawImageCover';
 import { roomsApi } from '../api/rooms.api';
 import { getFrames } from '@/api/capture.api';
 import type { Frame } from '@/types/capture.types';
@@ -18,9 +19,15 @@ import axios from 'axios';
 import gifshot from 'gifshot';
 import { API_BASE_URL } from '@/api/apiConfig';
 import FilterScreen from '@/components/capture/step5/FilterScreen';
+import type { LayoutConfig } from '../types';
 
-const { Title, Text } = Typography;
+const { Title } = Typography;
 const API = API_BASE_URL;
+const FRAMES_PER_SLOT = 24;
+const GROUP_GIF_SAMPLE_INTERVAL_TICKS = 4;
+const GROUP_GIF_FRAME_INTERVAL = 0.13;
+const GROUP_MEDIA_MAX_WIDTH = 640;
+const GROUP_MEDIA_MAX_HEIGHT = 960;
 
 function StudioStage({ onCameraCountChange }: { onCameraCountChange: (count: number) => void }) {
   const tracks = useTracks(
@@ -46,6 +53,11 @@ function StudioStage({ onCameraCountChange }: { onCameraCountChange: (count: num
   );
 }
 
+interface GroupVideoSource {
+  track: Track;
+  video: HTMLVideoElement;
+}
+
 function drawGrid(ctx: CanvasRenderingContext2D, videos: HTMLVideoElement[], width: number, height: number) {
   const count = videos.length;
   if (count === 0) {
@@ -55,13 +67,51 @@ function drawGrid(ctx: CanvasRenderingContext2D, videos: HTMLVideoElement[], wid
   }
   const cols = Math.ceil(Math.sqrt(count));
   const rows = Math.ceil(count / cols);
-  const w = width / cols;
-  const h = height / rows;
-  videos.forEach((v, i) => {
-    const r = Math.floor(i / cols);
-    const c = i % cols;
-    ctx.drawImage(v, c * w, r * h, w, h);
+  const slotWidth = width / cols;
+  const slotHeight = height / rows;
+  videos.forEach((video, index) => {
+    const row = Math.floor(index / cols);
+    const col = index % cols;
+    ctx.drawImage(video, col * slotWidth, row * slotHeight, slotWidth, slotHeight);
   });
+}
+
+function drawComposedGifFrame(
+  ctx: CanvasRenderingContext2D,
+  layout: LayoutConfig,
+  frameImage: HTMLImageElement,
+  slotFrames: Map<number, HTMLCanvasElement[]>,
+  fallbackImages: ImageBitmap[],
+  frameIndex: number,
+  canvasWidth: number,
+  canvasHeight: number,
+) {
+  const scaleX = canvasWidth / layout.canvas_width;
+  const scaleY = canvasHeight / layout.canvas_height;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+  layout.slots.forEach((slot, slotIndex) => {
+    const destX = slot.x * scaleX;
+    const destY = slot.y * scaleY;
+    const destW = slot.width * scaleX;
+    const destH = slot.height * scaleY;
+
+    const frames = slotFrames.get(slotIndex);
+    if (frames && frames.length > 0) {
+      const slotCanvas = frames[frameIndex % frames.length];
+      ctx.drawImage(slotCanvas, destX, destY, destW, destH);
+    } else if (fallbackImages[slotIndex]) {
+      drawImageCover(ctx, fallbackImages[slotIndex], {
+        x: destX,
+        y: destY,
+        width: destW,
+        height: destH,
+      });
+    }
+  });
+
+  ctx.drawImage(frameImage, 0, 0, canvasWidth, canvasHeight);
 }
 
 interface GroupPostProduction {
@@ -82,7 +132,6 @@ export default function GroupStudioPage() {
   const navigate = useNavigate();
   const { currentRoom, selectedFrameId } = useGroupCaptureStore();
   const { user } = useAuthStore();
-  const [socket, setSocket] = useState<Socket | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [breakCountdown, setBreakCountdown] = useState<number | null>(null);
   const [roundIndex, setRoundIndex] = useState(0);
@@ -98,7 +147,12 @@ export default function GroupStudioPage() {
   const [flash, setFlash] = useState(false);
   
   const isHost = currentRoom?.host_account_id === String(user?.id);
+  const canCreateGroupMedia = isHost || currentRoom?.edit_policy === 'all_participants';
+  const currentRoomRef = useRef(currentRoom);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const frameDetailsRef = useRef<Frame | null>(null);
+  const frameImageRef = useRef<HTMLImageElement | null>(null);
+  const livekitRoomRef = useRef<LiveKitRoomObj | null>(null);
 
   useEffect(() => {
     if (!postProduction?.photoUrl) return;
@@ -107,11 +161,20 @@ export default function GroupStudioPage() {
   
   // Recording refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const gifCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStoppedRef = useRef<Promise<void>>(Promise.resolve());
   const recordedChunks = useRef<Blob[]>([]);
-  const gifFrames = useRef<string[]>([]);
+  const slotFramesRef = useRef<Map<number, HTMLCanvasElement[]>>(new Map());
+  const currentRoundRef = useRef<number>(0);
+  const groupVideoSourcesRef = useRef<Map<string, GroupVideoSource>>(new Map());
+  const gifSamplingRef = useRef(false);
   const drawIntervalRef = useRef<any>(null);
   const isRecording = useRef(false);
+
+  useEffect(() => {
+    currentRoomRef.current = currentRoom;
+  }, [currentRoom]);
 
   useEffect(() => {
     async function fetchFrame() {
@@ -119,7 +182,12 @@ export default function GroupStudioPage() {
         const frames = await getFrames();
         const frameId = currentRoom?.frame_id || selectedFrameId;
         const found = frames.find(f => f.id === frameId);
-        if (found) setFrameDetails(found);
+        if (found) {
+          const frameImage = await loadFrameImage(found.image_url || found.thumbnail_url);
+          frameImageRef.current = frameImage;
+          frameDetailsRef.current = found;
+          setFrameDetails(found);
+        }
       } catch (err) {
         console.error('Failed to load frame', err);
       }
@@ -128,25 +196,32 @@ export default function GroupStudioPage() {
   }, [currentRoom, selectedFrameId]);
 
   useEffect(() => {
+    const groupVideoSources = groupVideoSourcesRef.current;
+    const slotFrames = slotFramesRef.current;
     let sk: Socket | null = null;
     let lk: LiveKitRoomObj | null = null;
     let isCancelled = false;
 
     async function init() {
-      if (!currentRoom || !code || isCancelled) return;
+      const captureRoom = currentRoomRef.current;
+      if (!captureRoom || !code || isCancelled) return;
       
       const token = useAuthStore.getState().token || localStorage.getItem('accessToken') || '';
-      sk = connectRoomSocket(token, currentRoom.id);
+      sk = connectRoomSocket(token, captureRoom.id);
       if (isCancelled) {
         sk.disconnect();
         return;
       }
-      setSocket(sk);
       const serverTimeOffset = await syncServerClock(sk);
       if (isCancelled) return;
       const getServerNow = () => Date.now() + serverTimeOffset;
 
       sk.on('room:countdown_started', ({ countdownEndsAt, roundIndex: activeRound, totalRounds: rounds }: { countdownEndsAt: number; roundIndex: number; totalRounds: number }) => {
+        currentRoundRef.current = activeRound;
+        if (activeRound === 0) {
+          slotFramesRef.current.clear();
+        }
+        gifSamplingRef.current = true;
         if (!isCancelled) {
           setBreakCountdown(null);
           setRoundIndex(activeRound);
@@ -154,33 +229,128 @@ export default function GroupStudioPage() {
           setCaptureSequenceStarted(true);
         }
         
-        // Bắt đầu ghi hình lưới video
-        if (isHost && canvasRef.current && !isRecording.current) {
+        // Bắt đầu ghi hình lưới video và sample GIF
+        if (canCreateGroupMedia && canvasRef.current && !isRecording.current) {
           isRecording.current = true;
           recordedChunks.current = [];
-          gifFrames.current = [];
+          let drawCount = 0;
           const ctx = canvasRef.current.getContext('2d');
           if (ctx) {
+            let recordingStream: MediaStream | null = null;
             try {
               const stream = canvasRef.current.captureStream(30);
-              const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+              recordingStream = stream;
+              const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+                .find((type) => MediaRecorder.isTypeSupported(type));
+              const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
               recorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.current.push(e.data); };
-              recorder.start();
+              recordingStoppedRef.current = new Promise<void>((resolve) => {
+                recorder.addEventListener('stop', () => {
+                  stream.getTracks().forEach((track) => track.stop());
+                  resolve();
+                }, { once: true });
+              });
               mediaRecorderRef.current = recorder;
-
-              drawIntervalRef.current = setInterval(() => {
-                const videos = Array.from(document.querySelectorAll('.lk-participant-tile video')) as HTMLVideoElement[];
-                if (canvasRef.current && videos.length > 0) {
-                  drawGrid(ctx, videos, canvasRef.current.width, canvasRef.current.height);
-                  // Grab frame for GIF (~5 fps)
-                  if (Date.now() % 200 < 50) {
-                    gifFrames.current.push(canvasRef.current.toDataURL('image/jpeg', 0.4));
-                  }
-                }
-              }, 33);
+              recorder.start();
             } catch (err) {
               console.error('Recorder setup failed', err);
+              recordingStoppedRef.current = Promise.resolve();
+              recordingStream?.getTracks().forEach((track) => track.stop());
+              message.warning('Không thể ghi video hậu trường trên trình duyệt này.');
             }
+
+            drawIntervalRef.current = setInterval(() => {
+              const videos = Array.from(document.querySelectorAll('.lk-participant-tile video')) as HTMLVideoElement[];
+              if (canvasRef.current && videos.length > 0) {
+                drawGrid(ctx, videos, canvasRef.current.width, canvasRef.current.height);
+              }
+
+              const livekitRoom = livekitRoomRef.current;
+              const activeLayout = frameDetailsRef.current?.layout_config;
+              if (livekitRoom && activeLayout) {
+                const scale = Math.min(
+                  1,
+                  GROUP_MEDIA_MAX_WIDTH / activeLayout.canvas_width,
+                  GROUP_MEDIA_MAX_HEIGHT / activeLayout.canvas_height,
+                );
+                const outputWidth = Math.round(activeLayout.canvas_width * scale);
+                const outputHeight = Math.round(activeLayout.canvas_height * scale);
+                const scaleX = outputWidth / activeLayout.canvas_width;
+                const scaleY = outputHeight / activeLayout.canvas_height;
+
+                const liveParticipants = [livekitRoom.localParticipant, ...livekitRoom.remoteParticipants.values()];
+                const activeAccountIds = new Set<string>();
+                liveParticipants.forEach((participant) => {
+                  const accountId = participant.identity.split(':')[0];
+                  const cameraTrack = participant.getTrackPublication(Track.Source.Camera)?.track;
+                  if (!cameraTrack) return;
+                  activeAccountIds.add(accountId);
+                  const currentSource = groupVideoSources.get(accountId);
+                  if (currentSource?.track !== cameraTrack) {
+                    if (currentSource) currentSource.track.detach(currentSource.video);
+                    const video = document.createElement('video');
+                    video.autoplay = true;
+                    video.muted = true;
+                    video.playsInline = true;
+                    cameraTrack.attach(video);
+                    void video.play().catch((error: unknown) => {
+                      console.warn('Không thể phát camera trong GIF nhóm:', error);
+                    });
+                    groupVideoSources.set(accountId, { track: cameraTrack, video });
+                  }
+                });
+                groupVideoSources.forEach((source, accountId) => {
+                  if (!activeAccountIds.has(accountId)) {
+                    source.track.detach(source.video);
+                    groupVideoSources.delete(accountId);
+                  }
+                });
+
+                drawCount += 1;
+                // Thu thập các khung hình cho các ô (slot) tương ứng với lượt chụp hiện tại
+                if (gifSamplingRef.current && drawCount % GROUP_GIF_SAMPLE_INTERVAL_TICKS === 0) {
+                  const room = currentRoomRef.current;
+                  const round = currentRoundRef.current;
+                  const maxParticipants = room?.max_participants || 1;
+                  const roomParticipants = room?.participants || [];
+
+                  roomParticipants.forEach((participant) => {
+                    const pSlotIndex = typeof participant.slot_index === 'number' ? participant.slot_index : 0;
+                    const targetSlotIndex = round * maxParticipants + pSlotIndex;
+                    if (targetSlotIndex >= activeLayout.slots.length) return;
+
+                    let video = groupVideoSources.get(participant.account_id)?.video;
+                    if (
+                      (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) &&
+                      String(user?.id) === participant.account_id &&
+                      localVideoRef.current &&
+                      localVideoRef.current.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                    ) {
+                      video = localVideoRef.current;
+                    }
+                    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+
+                    const slot = activeLayout.slots[targetSlotIndex];
+                    const destW = Math.max(1, Math.round(slot.width * scaleX));
+                    const destH = Math.max(1, Math.round(slot.height * scaleY));
+
+                    const slotCanvas = document.createElement('canvas');
+                    slotCanvas.width = destW;
+                    slotCanvas.height = destH;
+                    const sCtx = slotCanvas.getContext('2d');
+                    if (sCtx) {
+                      drawImageCover(sCtx, video, { x: 0, y: 0, width: destW, height: destH });
+                      const existing = slotFramesRef.current.get(targetSlotIndex) || [];
+                      if (existing.length >= FRAMES_PER_SLOT) {
+                        existing.shift();
+                      }
+                      existing.push(slotCanvas);
+                      slotFramesRef.current.set(targetSlotIndex, existing);
+                    }
+                  });
+                }
+              }
+            }, 33);
           }
         }
 
@@ -198,6 +368,7 @@ export default function GroupStudioPage() {
       });
 
       sk.on('room:break_started', ({ breakEndsAt }: { breakEndsAt: number }) => {
+        gifSamplingRef.current = false;
         setCountdown(null);
         const updateBreakCountdown = () => {
           const remaining = Math.ceil((breakEndsAt - getServerNow()) / 1000);
@@ -213,13 +384,14 @@ export default function GroupStudioPage() {
         
         setTimeout(async () => {
           if (isCancelled) return;
+          gifSamplingRef.current = false;
           setCountdown(null);
           setBreakCountdown(null);
           setFlash(true);
           setTimeout(() => setFlash(false), 220);
           
           // Keep the shared recording alive until the final round.
-          if (isHost && activeRound === rounds - 1) {
+          if (canCreateGroupMedia && activeRound === rounds - 1) {
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
               mediaRecorderRef.current.stop();
             }
@@ -234,7 +406,7 @@ export default function GroupStudioPage() {
             for (let i = 0; i < 2; i++) {
               if (isCancelled) break;
               try {
-                await roomsApi.uploadCapture(currentRoom.id, jpeg, activeRound);
+                await roomsApi.uploadCapture(captureRoom.id, jpeg, activeRound);
                 success = true;
                 break;
               } catch (e) {
@@ -259,7 +431,7 @@ export default function GroupStudioPage() {
       });
 
       sk.on('room:all_captured', async ({ roomId, slots }: any) => {
-        const canEditResult = isHost || currentRoom?.edit_policy === 'all_participants';
+        const canEditResult = isHost || captureRoom.edit_policy === 'all_participants';
         if (!canEditResult) {
           if (!isCancelled) setPhase('composing');
           return;
@@ -267,8 +439,9 @@ export default function GroupStudioPage() {
         
         if (!isCancelled) setPhase('composing');
         try {
+          await recordingStoppedRef.current;
           const frames = await getFrames();
-          const frameId = currentRoom?.frame_id || selectedFrameId;
+          const frameId = captureRoom.frame_id || selectedFrameId;
           const frame = frames.find(f => f.id === frameId);
           if (!frame) throw new Error('Không tìm thấy khung trên hệ thống');
 
@@ -288,41 +461,89 @@ export default function GroupStudioPage() {
           });
 
           // Upload Video and GIF
-          let videoId, gifId;
+          let videoId: string | undefined, gifId: string | undefined;
           const userToken = useAuthStore.getState().token || localStorage.getItem('accessToken');
           
-          if (isHost && recordedChunks.current.length > 0) {
-            const videoBlob = new Blob(recordedChunks.current, { type: 'video/webm' });
+          if (canCreateGroupMedia && user?.id && recordedChunks.current.length > 0) {
+            const videoBlob = new Blob(recordedChunks.current, {
+              type: mediaRecorderRef.current?.mimeType || 'video/webm',
+            });
             const vf = new FormData();
+            vf.append('accountId', String(user.id));
             vf.append('file', videoBlob, 'recording.webm');
             try {
               const vr = await axios.post(`${API}/recordings`, vf, { headers: { Authorization: `Bearer ${userToken}` }});
               videoId = vr.data.id;
-            } catch (err) { console.error('Video upload fail', err); }
+            } catch { message.warning('Không lưu được video hậu trường; ảnh nhóm vẫn sẽ được lưu.'); }
           }
 
-          if (isHost && gifFrames.current.length > 0) {
+          const activeLayout = frame.layout_config;
+          const activeFrame = frameImageRef.current || await loadFrameImage(frame.image_url || frame.thumbnail_url);
+          const gifCanvas = gifCanvasRef.current || document.createElement('canvas');
+          const gifCtx = gifCanvas.getContext('2d');
+          const hasSlotFrames = Array.from(slotFramesRef.current.values()).some((f) => f.length > 0);
+
+          if (canCreateGroupMedia && user?.id && gifCtx && activeLayout && activeFrame && (hasSlotFrames || images.length > 0)) {
+            const scale = Math.min(
+              1,
+              GROUP_MEDIA_MAX_WIDTH / activeLayout.canvas_width,
+              GROUP_MEDIA_MAX_HEIGHT / activeLayout.canvas_height,
+            );
+            const outputWidth = Math.round(activeLayout.canvas_width * scale);
+            const outputHeight = Math.round(activeLayout.canvas_height * scale);
+            gifCanvas.width = outputWidth;
+            gifCanvas.height = outputHeight;
+
+            let maxFrames = 0;
+            for (let s = 0; s < activeLayout.slots.length; s++) {
+              const count = slotFramesRef.current.get(s)?.length || 0;
+              if (count > maxFrames) maxFrames = count;
+            }
+            const numFrames = Math.max(maxFrames, 1);
+
+            const finalGifFrames: string[] = [];
+            for (let f = 0; f < numFrames; f++) {
+              drawComposedGifFrame(
+                gifCtx,
+                activeLayout,
+                activeFrame,
+                slotFramesRef.current,
+                images,
+                f,
+                outputWidth,
+                outputHeight,
+              );
+              finalGifFrames.push(gifCanvas.toDataURL('image/jpeg', 0.8));
+            }
+
             await new Promise<void>((resolve) => {
               gifshot.createGIF({
-                images: gifFrames.current,
-                gifWidth: 640,
-                gifHeight: 480,
-                interval: 0.1,
-                numFrames: 15
+                images: finalGifFrames,
+                gifWidth: outputWidth,
+                gifHeight: outputHeight,
+                interval: GROUP_GIF_FRAME_INTERVAL,
+                numFrames: finalGifFrames.length,
               }, async (obj: any) => {
                 if (!obj.error) {
                   try {
                     const res = await fetch(obj.image);
                     const gifBlob = await res.blob();
                     const gf = new FormData();
+                    gf.append('accountId', String(user.id));
+                    gf.append('gifType', 'standard');
                     gf.append('file', gifBlob, 'animated.gif');
                     const gr = await axios.post(`${API}/gifs`, gf, { headers: { Authorization: `Bearer ${userToken}` }});
                     gifId = gr.data.id;
-                  } catch (err) { console.error('Gif upload fail', err); }
+                  } catch { message.warning('Không lưu được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.'); }
+                } else {
+                  message.warning('Không tạo được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
                 }
                 resolve();
               });
             });
+            slotFramesRef.current.clear();
+          } else if (canCreateGroupMedia) {
+            message.warning('Không ghi nhận được khung hình trong countdown để tạo GIF nhóm.');
           }
 
           if (isCancelled) return;
@@ -346,12 +567,13 @@ export default function GroupStudioPage() {
       });
 
       try {
-        const newLk = await joinLivekit(currentRoom.id);
+        const newLk = await joinLivekit(captureRoom.id);
         if (isCancelled) {
           newLk.disconnect();
           return;
         }
         lk = newLk;
+        livekitRoomRef.current = lk;
         setLivekitRoomObj(lk);
         
         // Attach local camera to hidden video element for high-res snapshot
@@ -380,10 +602,14 @@ export default function GroupStudioPage() {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
       }
+      slotFrames.clear();
+      groupVideoSources.forEach((source) => source.track.detach(source.video));
+      groupVideoSources.clear();
+      livekitRoomRef.current = null;
       if (sk) sk.disconnect();
       if (lk) lk.disconnect();
     };
-  }, [code, currentRoom?.id, selectedFrameId, isHost, navigate]);
+  }, [code, currentRoom?.id, currentRoom?.edit_policy, selectedFrameId, isHost, canCreateGroupMedia, user?.id, navigate]);
 
   if (phase === 'editing' && postProduction) {
     return (
@@ -440,6 +666,8 @@ export default function GroupStudioPage() {
            <Card className="bg-gray-900 overflow-hidden relative border-0" bodyStyle={{ padding: 0, height: 500 }}>
              {/* Hidden canvas for recording */}
              <canvas ref={canvasRef} width={1280} height={720} className="hidden" />
+             {/* Hidden canvas for the frame-based animated GIF */}
+             <canvas ref={gifCanvasRef} className="hidden" />
              {/* Hidden video for high-res photo */}
              <video ref={localVideoRef} autoPlay playsInline muted className="hidden" />
              

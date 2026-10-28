@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { DiscussionSection } from './DiscussionSection';
 import { LikeButton } from './LikeButton';
 import { useNavigate } from 'react-router-dom';
-import { Download, Share2, Maximize2, Users, UserRound, ArrowLeft, MessageCircle } from 'lucide-react';
+import { Download, Share2, Maximize2, Users, UserRound, ArrowLeft, MessageCircle, TrendingUp, BarChart3 } from 'lucide-react';
 import { sharePostToFacebook } from '../../utils/facebookShare';
 import { SaveButton } from './SaveButton';
 import { useSocialStore } from '../../stores/social.store';
+import { useAuthStore } from '@/stores/auth.store';
 
 interface PostDetailLayoutProps {
   post: any;
@@ -34,6 +35,8 @@ const formatRelativeTime = (dateString: string) => {
 export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutProps) {
   const navigate = useNavigate();
   const { savedPostIds } = useSocialStore();
+  const { user } = useAuthStore();
+  const isOwner = Boolean(user?.id && (String(user.id) === String(post.account_id || post.account?.id)));
   const [shareMessage, setShareMessage] = useState('');
   const frame = post.session?.photo?.frame;
   const isGroupCapture = post.session?.session_type === 'group';
@@ -169,6 +172,17 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
             <span className="text-[12px] font-bold">Facebook</span>
           </button>
         </div>
+
+        {isOwner && (
+          <button
+            onClick={() => navigate(`/reviews/${post.id}/analytics`)}
+            className="w-full mt-2 py-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border border-amber-200/80 text-amber-900 font-semibold text-[13px] shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 group"
+          >
+            <BarChart3 size={16} className="text-amber-600 group-hover:scale-110 transition-transform" />
+            <span>Xem Phân Tích & Điểm Xu Hướng</span>
+          </button>
+        )}
+
         {shareMessage && <p className="text-center text-xs font-medium text-emerald-600">{shareMessage}</p>}
       </div>
 
@@ -192,6 +206,24 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
                 </h2>
                 <div className="text-[12px] text-zinc-400">{formatRelativeTime(post.created_at)}</div>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {post.is_trending && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-orange-500 to-rose-500 text-white shadow-sm animate-pulse">
+                  🔥 Top {post.trending_rank || ''} Xu Hướng
+                </span>
+              )}
+              {isOwner && (
+                <button
+                  onClick={() => navigate(`/reviews/${post.id}/analytics`)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 transition-all"
+                  title="Xem phân tích chi tiết chỉ số và thuật toán"
+                >
+                  <TrendingUp size={14} className="text-orange-500" />
+                  <span>Phân tích</span>
+                </button>
+              )}
             </div>
           </div>
 

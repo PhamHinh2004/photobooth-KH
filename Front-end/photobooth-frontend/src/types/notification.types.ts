@@ -9,6 +9,7 @@ export enum NotificationType {
   GIFT_READY = 'gift_ready',
   SYSTEM_ANNOUNCEMENT = 'system_announcement',
   ADMIN_FEEDBACK_REPLIED = 'admin_feedback_replied',
+  POST_TRENDING = 'post_trending',
 }
 
 export interface NotificationActor {

@@ -83,9 +83,14 @@ export default function MyPostsPage() {
       title: 'Tương tác',
       key: 'stats',
       render: (_: any, record: any) => (
-        <Space size="middle">
+        <Space size="small" wrap>
           <Tag color="magenta">❤️ {record.likes_count}</Tag>
           <Tag color="blue">💬 {record.comments_count}</Tag>
+          {record.is_trending && (
+            <Tag color="orange" className="font-semibold">
+              🔥 Top {record.trending_rank || ''}
+            </Tag>
+          )}
         </Space>
       ),
     },
@@ -99,12 +104,18 @@ export default function MyPostsPage() {
       title: 'Hành động',
       key: 'action',
       render: (_: any, record: any) => (
-        <Space size="middle">
+        <Space size="small">
           <Button 
             type="primary" 
             onClick={() => navigate(`/reviews/${record.id}`)}
           >
             Xem
+          </Button>
+          <Button 
+            onClick={() => navigate(`/reviews/${record.id}/analytics`)}
+            className="border-amber-400 text-amber-700 hover:bg-amber-50"
+          >
+            Phân tích
           </Button>
           <Popconfirm
             title="Xóa bài viết"
