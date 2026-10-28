@@ -36,8 +36,10 @@ async function bootstrap() {
     credentials: true,
   });
 
-  // Global prefix
-  app.setGlobalPrefix(apiPrefix);
+  // Global prefix (loại trừ /health để các dịch vụ cloud/load balancer có thể ping trực tiếp root /health)
+  app.setGlobalPrefix(apiPrefix, {
+    exclude: ['health'],
+  });
 
   // API Versioning
   app.enableVersioning({ type: VersioningType.URI });

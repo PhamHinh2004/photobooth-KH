@@ -245,7 +245,7 @@ export class NotificationListener {
         message: 'đã tham gia phòng chụp của bạn',
         entity_type: 'room',
         entity_id: room.id,
-        action_url: `/group/${room.room_code}/lobby`,
+        action_url: null,
       });
     } catch (err: any) {
       this.logger.error(
@@ -286,7 +286,7 @@ export class NotificationListener {
           message: 'Host đã bắt đầu phiên chụp ảnh, hãy chuẩn bị tạo dáng!',
           entity_type: 'room',
           entity_id: room.id,
-          action_url: `/group/${room.room_code}/studio`,
+          action_url: null,
         });
       }
     } catch (err: any) {

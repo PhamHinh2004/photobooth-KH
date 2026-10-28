@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { 
-  FormOutlined, 
-  EditOutlined, 
-  PlusOutlined, 
-  CheckOutlined, 
-  CodeOutlined, 
+import {
+  FormOutlined,
+  EditOutlined,
+  PlusOutlined,
+  CheckOutlined,
+  CodeOutlined,
   ScanOutlined,
   ReloadOutlined,
   SettingOutlined,
@@ -25,12 +25,12 @@ interface Props {
 const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frameStyle = 'gold', coords, setCoords }) => {
   const [frameName, setFrameName] = useState('KHBooth_Football Basic');
   const [activeTags, setActiveTags] = useState(['Cute', 'Y2K Retro']);
-  
+
   // Orientation is automatically derived from the selected layout in Step 2
   const orientation = (selectedLayout === '3x2' || selectedLayout === '4x2' || selectedLayout.includes('landscape')) ? 'landscape' : 'portrait';
-  
+
   const tags = ['Anime', 'Pokemon', 'Avenger', 'Cute', 'Y2K Retro', 'Cyberpunk'];
-  
+
   const toggleTag = (tag: string) => {
     if (activeTags.includes(tag)) {
       setActiveTags(activeTags.filter(t => t !== tag));
@@ -41,27 +41,23 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
 
   const currentBaseFrame = baseFramesData.find(f => f.id === selectedLayout) || baseFramesData[0];
   const { canvas_width, canvas_height, slots } = currentBaseFrame.layout_config;
-  
+
   const expectedHoles = slots.length;
   let baseRes = `${canvas_width}x${canvas_height}`;
-  
+
   let frameRatioLabel = 'Tùy chỉnh';
   let frameWidth = `${canvas_width} px`;
   let frameHeight = `${canvas_height} px`;
-  let canvasAspect = `aspect-[${canvas_width}/${canvas_height}]`;
   let descText = `Kích thước chuẩn từ file cấu hình`;
-  
+
   if (selectedLayout === '1x4') {
     frameRatioLabel = '1:3';
-    canvasAspect = 'aspect-[1/4]'; // visual representation
     descText = 'Kích thước 2x6 inch (Photostrip)';
   } else if (orientation === 'landscape') {
     frameRatioLabel = '3:2';
-    canvasAspect = 'aspect-[3/2]';
     descText = 'Kích thước 6x4 inch panorama';
   } else {
     frameRatioLabel = '2:3';
-    canvasAspect = 'aspect-[2/3]';
     descText = 'Kích thước 4x6 inch (~10x15cm)';
   }
 
@@ -91,7 +87,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
   };
 
   const getStyleConfig = () => {
-    switch(frameStyle) {
+    switch (frameStyle) {
       case 'gold': return {
         container: "shadow-[0_10px_30px_rgba(0,0,0,0.2)] rounded-lg overflow-hidden flex flex-col bg-gray-900 border-[6px] border-gray-900",
         outerBorder: <div className="absolute inset-0 z-20 pointer-events-none" style={{ border: '4px solid transparent', borderImage: 'linear-gradient(to top right, #BF953F, #FCF6BA, #B38728, #FBF5B7, #AA771C) 1', boxShadow: 'inset 0 0 30px rgba(0,0,0,0.5)' }}></div>,
@@ -134,14 +130,14 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
       <h2 className="text-xl font-bold text-[#d81e69] flex items-center gap-2 mb-6 border-b border-gray-100 pb-4">
         <FormOutlined /> Thiết Lập Thông Số Kỹ Thuật & Tọa Độ Ô Ảnh (Slots)
       </h2>
-      
+
       <div className="flex flex-col xl:flex-row gap-6">
         {/* Left Column: Metadata */}
         <div className="flex-1 bg-white border border-gray-200 rounded-xl shadow-sm p-6">
           <h3 className="font-bold text-gray-800 flex items-center gap-2 mb-6 text-lg">
             <span className="text-[#d81e69]"><SettingOutlined /></span> Thuộc Tính Metadata
           </h3>
-          
+
           <div className="space-y-6">
             {/* Frame Name */}
             <div>
@@ -150,8 +146,8 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 <span className="text-[10px] font-bold text-[#d81e69] italic">* Bắt buộc</span>
               </div>
               <div className="relative">
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={frameName}
                   onChange={(e) => setFrameName(e.target.value)}
                   className="w-full border-b-2 border-gray-300 focus:border-[#d81e69] outline-none py-2 text-gray-800 font-medium bg-transparent transition-colors pr-8"
@@ -160,7 +156,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
               </div>
               <p className="text-[10px] text-gray-400 mt-2">Tên hiển thị tại kiosk để phục vụ khách chọn mẫu.</p>
             </div>
-            
+
             {/* Tags */}
             <div>
               <div className="flex justify-between mb-3">
@@ -171,14 +167,13 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 {tags.map(tag => {
                   const isActive = activeTags.includes(tag);
                   return (
-                    <button 
+                    <button
                       key={tag}
                       onClick={() => toggleTag(tag)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                        isActive 
+                      className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${isActive
                           ? tag === 'Cute' ? 'bg-[#d81e69] text-white shadow-md' : 'bg-[#08979c] text-white shadow-md'
                           : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                      }`}
+                        }`}
                     >
                       {tag} {isActive && <CheckOutlined className="ml-1" />}
                     </button>
@@ -189,7 +184,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 </button>
               </div>
             </div>
-            
+
             {/* Selected Layout Display */}
             <div>
               <label className="text-sm font-bold text-gray-700 block mb-3">Layout Khung Template <span className="text-xs font-normal text-gray-400 ml-2">(Đã chọn ở Bước trước)</span></label>
@@ -205,7 +200,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 </div>
               </div>
             </div>
-            
+
             {/* Layout Info */}
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
@@ -221,7 +216,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 </div>
               </div>
             </div>
-            
+
             {/* Dimensions */}
             <div>
               <label className="text-sm font-bold text-gray-700 block mb-2">6. Kích thước</label>
@@ -240,10 +235,10 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 </div>
               </div>
             </div>
-            
+
           </div>
         </div>
-        
+
         {/* Right Column: Coordinates */}
         <div className="w-full xl:w-[650px] space-y-4">
           <div className="flex justify-between items-end mb-2">
@@ -259,7 +254,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
               </button>
             </div>
           </div>
-          
+
           <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex flex-col md:flex-row">
             {/* Canvas Area */}
             <div className="bg-gray-100 p-6 flex items-center justify-center relative min-h-[350px] flex-1 overflow-hidden">
@@ -268,23 +263,23 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                 backgroundSize: '16px 16px',
                 backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px'
               }}></div>
-              
+
               <div className="absolute top-2 left-2 bg-[#d81e69] text-white text-[9px] font-bold px-2 py-0.5 rounded shadow-sm z-30">STRIP {selectedLayout}</div>
               <div className="absolute top-2 right-2 bg-[#08979c] text-white text-[9px] font-bold px-2 py-0.5 rounded shadow-sm z-30">
                 {baseRes}
               </div>
-              
+
               {uploadedImage ? (
-                <div 
+                <div
                   className={`relative ${selectedLayout === '1x4' ? 'w-[120px]' : 'w-[240px]'} ${styleCfg.container} scale-[0.85] md:scale-100 transition-all duration-500`}
                   style={{ aspectRatio: `${canvas_width} / ${canvas_height}` }}
                 >
                   <img src={uploadedImage} className="absolute inset-0 w-full h-full object-cover z-0" alt="Background" />
-                  
+
                   {/* Bounding Boxes */}
                   <div className="absolute inset-0 z-10 p-0 overflow-hidden">
                     {coords.map((coord) => (
-                      <div 
+                      <div
                         key={coord.id}
                         className="absolute border-[1.5px] border-[#08979c] bg-[#08979c]/30 rounded-sm flex flex-col items-center justify-center text-white backdrop-blur-sm group cursor-pointer hover:bg-[#08979c]/50 transition-colors shadow-lg"
                         style={{
@@ -297,7 +292,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                         <div className="w-5 h-5 bg-[#08979c] text-white rounded-full flex items-center justify-center text-[10px] font-bold mb-0.5 shadow-md">{coord.id}</div>
                         <div className="text-[7px] font-bold drop-shadow-md">Ô {coord.id}</div>
                         <div className="text-[6px] opacity-90 drop-shadow-sm font-mono mt-0.5 bg-black/40 px-1 rounded-sm">{coord.w}x{coord.h}</div>
-                        
+
                         {/* Interactive Resize handles */}
                         <div className="absolute -top-1 -left-1 w-2 h-2 bg-white border border-[#08979c] rounded-full opacity-0 group-hover:opacity-100 cursor-nwse-resize"></div>
                         <div className="absolute -top-1 -right-1 w-2 h-2 bg-white border border-[#08979c] rounded-full opacity-0 group-hover:opacity-100 cursor-nesw-resize"></div>
@@ -306,19 +301,19 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                       </div>
                     ))}
                   </div>
-                  
+
                   {styleCfg.outerBorder}
                 </div>
               ) : (
                 <div className="text-gray-400 font-medium z-10">Chưa tải ảnh nền lên</div>
               )}
             </div>
-            
+
             {/* Algorithm Info Area */}
             <div className="w-full md:w-[200px] bg-gray-50 p-4 border-l border-gray-200">
               <div className="text-[10px] font-bold text-gray-400 uppercase mb-2">Trạng thái thuật toán</div>
               <div className="text-xs font-bold text-gray-800 mb-4">AI</div>
-              
+
               <div className="flex gap-2 items-start mb-6">
                 <ScanOutlined className="text-[#08979c] text-xl mt-1" />
                 <div>
@@ -328,7 +323,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                   </div>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-2 mb-6">
                 <div>
                   <div className="text-[9px] text-gray-400 uppercase">Độ phân giải gốc</div>
@@ -339,14 +334,14 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
                   <div className="text-xs font-bold text-gray-800">{coords[0]?.w || 0} × {coords[0]?.h || 0} px</div>
                 </div>
               </div>
-              
+
               <div className="bg-white border border-gray-200 rounded p-3 flex justify-between items-center shadow-sm">
                 <span className="text-[10px] font-bold text-gray-600">Bật Snap-to-Grid (Bước nhảy 10px)</span>
                 <Switch defaultChecked size="small" />
               </div>
             </div>
           </div>
-          
+
           {/* Coordinates Table */}
           <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
@@ -397,7 +392,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
               </button>
             </div>
           </div>
-          
+
         </div>
       </div>
     </div>

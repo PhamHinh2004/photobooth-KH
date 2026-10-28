@@ -365,7 +365,7 @@ const UploadsTab: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [autoRemoveBg, setAutoRemoveBg] = useState(true);
-  const [bgMethod, setBgMethod] = useState<'smart-solid' | 'ai'>('smart-solid');
+  const [bgMethod, setBgMethod] = useState<'smart-solid' | 'ai'>('ai');
   const [bgTolerance, setBgTolerance] = useState<number>(38);
   const [uploadCategory, setUploadCategory] = useState<CustomUploadItem['category']>('character');
   const [uploading, setUploading] = useState(false);
@@ -384,19 +384,34 @@ const UploadsTab: React.FC = () => {
   const [bgModalPreview, setBgModalPreview] = useState<string>('');
   const [bgModalLoading, setBgModalLoading] = useState(false);
   const [bgModalTolerance, setBgModalTolerance] = useState<number>(38);
-  const [bgModalMethod, setBgModalMethod] = useState<'smart-solid' | 'ai'>('smart-solid');
+  const [bgModalMethod, setBgModalMethod] = useState<'smart-solid' | 'ai'>('ai');
+  const [bgModalOutlineWidth, setBgModalOutlineWidth] = useState<number>(0);
+  const [bgModalOutlineColor, setBgModalOutlineColor] = useState<string>('#ffffff');
 
   const openBgModal = (item: CustomUploadItem) => {
     setBgModalItem(item);
     setBgModalTolerance(38);
-    setBgModalMethod('smart-solid');
-    generateCutoutPreview(item.src, 'smart-solid', 38);
+    setBgModalMethod('ai');
+    setBgModalOutlineWidth(0);
+    setBgModalOutlineColor('#ffffff');
+    generateCutoutPreview(item.src, 'ai', 38, 0, '#ffffff');
   };
 
-  const generateCutoutPreview = async (src: string, method: 'smart-solid' | 'ai', tol: number) => {
+  const generateCutoutPreview = async (
+    src: string,
+    method: 'smart-solid' | 'ai',
+    tol: number,
+    outlineW: number = bgModalOutlineWidth,
+    outlineC: string = bgModalOutlineColor
+  ) => {
     setBgModalLoading(true);
     try {
-      const res = await smartRemoveBackground(src, { method, tolerance: tol });
+      const res = await smartRemoveBackground(src, {
+        method,
+        tolerance: tol,
+        outlineWidth: outlineW,
+        outlineColor: outlineC,
+      });
       setBgModalPreview(res.dataUrl);
     } catch (e) {
       console.error(e);
@@ -473,7 +488,7 @@ const UploadsTab: React.FC = () => {
         if (autoRemoveBg && !isGif) {
           try {
             message.loading({
-              content: `Đang tách phông nền "${file.name}" (${bgMethod === 'smart-solid' ? 'Siêu tốc 10ms' : 'AI'})...`,
+              content: `AI (@imgly) đang tách nền gọn gàng "${file.name}"...`,
               key: 'upload-device',
               duration: 0,
             });
@@ -689,11 +704,11 @@ const UploadsTab: React.FC = () => {
                     onChange={(e) => setBgMethod(e.target.value)}
                     buttonStyle="solid"
                   >
-                    <Radio.Button value="smart-solid" className="text-[10px]">
-                      ⚡ Siêu tốc 10ms (Nền trắng/đơn sắc)
-                    </Radio.Button>
                     <Radio.Button value="ai" className="text-[10px]">
-                      🤖 AI Model
+                      🤖 AI Model (@imgly) ⭐
+                    </Radio.Button>
+                    <Radio.Button value="smart-solid" className="text-[10px]">
+                      ⚡ Khử màu đơn sắc
                     </Radio.Button>
                   </Radio.Group>
                 </div>
@@ -711,10 +726,10 @@ const UploadsTab: React.FC = () => {
                     <span className="w-5 text-right font-mono font-bold text-[#d81e69]">{bgTolerance}</span>
                   </div>
                 )}
-                <p className="text-[9.5px] text-gray-400 m-0 leading-tight">
-                  {bgMethod === 'smart-solid'
-                    ? '💡 Tối ưu hoàn hảo cho ảnh thẻ, chân dung nền trắng/đơn sắc mà không lẹm vào áo trắng!'
-                    : '💡 Tách nền bằng mô hình học sâu AI cho mọi ảnh chân dung, phong cảnh phức tạp.'}
+                <p className="text-[9.5px] text-gray-500 m-0 leading-tight">
+                  {bgMethod === 'ai'
+                    ? '✨ Sử dụng mô hình AI phân đoạn đối tượng (@imgly) từ bước Filter chụp đơn — Cắt cực kỳ gọn gàng, sắc nét và giữ nguyên mọi chi tiết!'
+                    : '⚡ Thuật toán khử màu phông trắng thủ công nhanh (chỉ phù hợp với ảnh phông studio 1 màu tuyệt đối).'}
                 </p>
               </div>
             )}
@@ -725,14 +740,14 @@ const UploadsTab: React.FC = () => {
         <button
           type="button"
           onClick={async () => {
-            message.loading({ content: 'Đang tách phông trắng cho ảnh chân dung mẫu áo trắng...', key: 'sample-cutout', duration: 0 });
+            message.loading({ content: 'Đang dùng AI Model (@imgly) tách nền cho ảnh mẫu...', key: 'sample-cutout', duration: 0 });
             try {
-              const res = await smartRemoveBackground('/idols/sample_portrait.jpg', { method: 'smart-solid', tolerance: 38 });
+              const res = await smartRemoveBackground('/idols/sample_portrait.jpg', { method: 'ai' });
               let photoRecord: any = null;
               try {
                 photoRecord = await adminApi.uploadFrameAsset({
                   file: res.blob,
-                  name: 'Chân dung áo trắng (Đã tách nền)',
+                  name: 'Chân dung áo trắng (Đã tách nền AI)',
                   category: 'character',
                   metadata: { is_cutout: true },
                 });
@@ -744,14 +759,14 @@ const UploadsTab: React.FC = () => {
 
               addCustomUpload({
                 id: photoRecord?.id,
-                name: 'Chân dung áo trắng (Đã tách nền)',
+                name: 'Chân dung áo trắng (Đã tách nền AI)',
                 src: finalUrl,
                 category: 'character',
                 width: 300,
                 height: 300,
                 isGif: false,
               });
-              message.success({ content: 'Đã tách nền và lưu ảnh mẫu vào Database Photo thành công!', key: 'sample-cutout', duration: 3 });
+              message.success({ content: 'AI đã tách nền gọn gàng và lưu vào Database Photo thành công!', key: 'sample-cutout', duration: 3 });
             } catch (e) {
               console.error(e);
               message.error({ content: 'Lỗi tải ảnh mẫu', key: 'sample-cutout', duration: 3 });
@@ -759,7 +774,7 @@ const UploadsTab: React.FC = () => {
           }}
           className="w-full py-1.5 px-2.5 rounded-lg border border-dashed border-[#d81e69]/80 bg-pink-50/70 hover:bg-pink-100 text-[#d81e69] text-[10.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs"
         >
-          🧑‍💼 Thử ngay: Tách nền ảnh chân dung mẫu áo trắng
+          🤖 Thử ngay: Tách nền bằng AI Model (@imgly)
         </button>
 
         {/* Vùng Dropzone bấm vào hoặc kéo thả tệp từ máy tính */}
@@ -1199,14 +1214,20 @@ const UploadsTab: React.FC = () => {
                   onChange={(e) => {
                     const m = e.target.value;
                     setBgModalMethod(m);
-                    if (bgModalItem) generateCutoutPreview(bgModalItem.src, m, bgModalTolerance);
+                    if (bgModalItem) generateCutoutPreview(bgModalItem.src, m, bgModalTolerance, bgModalOutlineWidth, bgModalOutlineColor);
                   }}
                   buttonStyle="solid"
                 >
-                  <Radio.Button value="smart-solid">⚡ Siêu tốc (Nền trắng/đơn sắc)</Radio.Button>
-                  <Radio.Button value="ai">🤖 AI Model (Mọi ảnh)</Radio.Button>
+                  <Radio.Button value="ai">🤖 AI Model (@imgly) ⭐</Radio.Button>
+                  <Radio.Button value="smart-solid">⚡ Khử màu đơn sắc</Radio.Button>
                 </Radio.Group>
               </div>
+
+              {bgModalMethod === 'ai' && (
+                <p className="text-[10px] text-gray-500 m-0 leading-tight">
+                  ✨ Sử dụng chính xác mô hình AI phân đoạn đối tượng (@imgly) từ bước Filter chụp đơn — Cắt gọn gàng từng sợi tóc và đường nét.
+                </p>
+              )}
 
               {bgModalMethod === 'smart-solid' && (
                 <div className="space-y-1">
@@ -1220,7 +1241,7 @@ const UploadsTab: React.FC = () => {
                     value={bgModalTolerance}
                     onChange={(val) => {
                       setBgModalTolerance(val);
-                      if (bgModalItem) generateCutoutPreview(bgModalItem.src, 'smart-solid', val);
+                      if (bgModalItem) generateCutoutPreview(bgModalItem.src, 'smart-solid', val, bgModalOutlineWidth, bgModalOutlineColor);
                     }}
                   />
                   <p className="text-[10px] text-gray-400 m-0">
@@ -1228,6 +1249,55 @@ const UploadsTab: React.FC = () => {
                   </p>
                 </div>
               )}
+
+              {/* Tùy chọn viền Sticker (như bước Filter chụp đơn) */}
+              <div className="pt-2 border-t border-pink-100 space-y-2">
+                <div className="flex justify-between items-center text-[11px] text-gray-700 font-semibold">
+                  <span>Viền Sticker (Die-cut outline):</span>
+                  <span className="font-mono font-bold text-[#d81e69]">{bgModalOutlineWidth}px</span>
+                </div>
+                <Slider
+                  min={0}
+                  max={12}
+                  value={bgModalOutlineWidth}
+                  onChange={(val) => {
+                    setBgModalOutlineWidth(val);
+                    if (bgModalItem) generateCutoutPreview(bgModalItem.src, bgModalMethod, bgModalTolerance, val, bgModalOutlineColor);
+                  }}
+                />
+                {bgModalOutlineWidth > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] text-gray-500">Màu viền:</span>
+                    <div className="flex gap-1.5 flex-wrap flex-1 items-center">
+                      {['#ffffff', '#000000', '#ff4d6d', '#ffd166', '#06d6a0', '#8338ec', '#ff69b4'].map((color) => (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => {
+                            setBgModalOutlineColor(color);
+                            if (bgModalItem) generateCutoutPreview(bgModalItem.src, bgModalMethod, bgModalTolerance, bgModalOutlineWidth, color);
+                          }}
+                          className={`w-4 h-4 rounded-full border cursor-pointer ${
+                            bgModalOutlineColor === color ? 'ring-2 ring-[#d81e69] scale-110' : 'border-gray-300'
+                          }`}
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={bgModalOutlineColor}
+                        onChange={(e) => {
+                          const col = e.target.value;
+                          setBgModalOutlineColor(col);
+                          if (bgModalItem) generateCutoutPreview(bgModalItem.src, bgModalMethod, bgModalTolerance, bgModalOutlineWidth, col);
+                        }}
+                        className="w-5 h-5 rounded cursor-pointer border border-gray-200"
+                        title="Màu khác"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}

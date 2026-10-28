@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { socialApi } from '../../api/social.api';
 import { PostCard } from '../../components/social/PostCard';
 import { Loader2 } from 'lucide-react';
@@ -57,7 +57,7 @@ export default function MyRepostsPage() {
           {posts.length} bài
         </div>
       </div>
-      
+
       {posts.length === 0 ? (
         <div className="text-center text-zinc-500 py-12 bg-white rounded-2xl border border-zinc-200">
           <p className="text-lg font-medium text-zinc-600 mb-2">Chưa có bài viết nào</p>

@@ -112,6 +112,14 @@ export const socialApi = {
     const { data } = await axiosInstance.post(`/posts/${postId}/save`);
     return data;
   },
+  toggleRepost: async (postId: string, quoteCaption?: string) => {
+    const { data } = await axiosInstance.post(`/posts/${postId}/repost`, { quote_caption: quoteCaption });
+    return data;
+  },
+  getMyReposts: async (page = 1, limit = 10) => {
+    const { data } = await axiosInstance.get(`/posts/me/reposts?page=${page}&limit=${limit}`);
+    return { ...data, data: await attachCustomerProfiles(data.data || []) };
+  },
   getMySavedPosts: async (page = 1, limit = 10, collectionId?: string) => {
     const params = new URLSearchParams({ page: String(page), limit: String(limit) });
     if (collectionId) params.set('collectionId', collectionId);
