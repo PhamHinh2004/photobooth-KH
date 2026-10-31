@@ -98,15 +98,8 @@ export interface PhotoSticker {
   rotation: number
   outlineColor: string
   outlineWidth: number
+  type?: 'text'
+  fontFamily?: string
+  fontWeight?: number
+  textColor?: string
 }
-
-export interface PhotoEffect {
-  id: string
-  name: string
-  icon: string
-  url: string
-  blendMode: string
-  defaultOpacity: number
-  color: string
-}
-

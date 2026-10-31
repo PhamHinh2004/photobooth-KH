@@ -7,6 +7,7 @@ import ForgotPasswordPage from '../pages/auth/ForgetPasswordPage'
 import OAuthCallbackPage from '../pages/auth/OAuthCallbackPage'
 import SetupProfilePage from '../pages/auth/SetupProfilePage'
 import HomePage from '../pages/home/HomePage'
+import FeaturesPage from '../pages/features/FeaturesPage'
 import AboutUsPage from '../pages/about/AboutUsPage'
 import ProfilePage from '../pages/profile/ProfilePage'
 import ChangePasswordPage from '../pages/profile/ChangePasswordPage'
@@ -22,6 +23,7 @@ import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
 import FeedPage from '../pages/social/FeedPage'
 import PostDetailPage from '../pages/social/PostDetailPage'
+import PostAnalyticsPage from '../pages/social/PostAnalyticsPage'
 import MyPostsPage from '../pages/social/MyPostsPage'
 import MySavedPostsPage from '../pages/social/MySavedPostsPage'
 import PublicLayout from '../components/layouts/PublicLayout'
@@ -129,6 +131,10 @@ const routes: RouteObject[] = [
         element: <HomePage />,
       },
       {
+        path: 'features',
+        element: <FeaturesPage />,
+      },
+      {
         path: 'about-us',
         element: <AboutUsPage />,
       },
@@ -153,6 +159,10 @@ const routes: RouteObject[] = [
       {
         path: 'reviews/:id',
         element: <PublicLayout><PostDetailPage /></PublicLayout>,
+      },
+      {
+        path: 'reviews/:id/analytics',
+        element: <PublicLayout><PostAnalyticsPage /></PublicLayout>,
       },
       {
         path: 'my-posts',

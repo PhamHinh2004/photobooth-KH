@@ -237,7 +237,7 @@ Luồng của mỗi participant ở lobby:
 | Thành phần | Hành vi |
 |---|---|
 | Header: mã phòng, "Host: …", chip "Tiến trình slot x/N", overlay đếm ngược "3… 2… 1… Cười lên nào!" | Đếm theo `countdownSeconds` từ `room:countdown_started`; tiến trình tăng theo `room:participant_captured` |
-| Chip "REC BTS (MP4 1080p)" | Backend chưa có quay video → ẩn trong MVP |
+| Chip "REC BTS" | Ghi lưới camera LiveKit trên canvas ở trình duyệt (WebM); host lưu khi `host_only`, mỗi người lưu bản của mình khi `all_participants` |
 | Lưới video N camera (tên, nhãn CAM_xx) | Tile LiveKit; tile của mình lật gương bằng CSS (`scaleX(-1)`), ảnh chụp **không** lật |
 | Panel "Khung Marvel 2×2" với các ô "Chờ slot x" | Dựng từ `frame.layout_config`; ô nào có `participant_captured` thì đánh dấu đã chụp (có thể hiện ảnh xem trước cục bộ của chính mình) |
 | Khối "Hướng dẫn pose" | Nội dung tĩnh/gợi ý |
@@ -255,7 +255,7 @@ Luồng của mỗi participant ở lobby:
 | Hậu kỳ cộng tác theo lượt (bộ lọc màu, AR particle, sticker, "Slot #1 của bạn") | Backend chưa hỗ trợ chỉnh sửa từng slot → MVP chỉ xem (mục 11) |
 | Đánh giá trải nghiệm (5 sao + góp ý) + "Gửi đánh giá & Hoàn tất" | Chưa có endpoint → ẩn hoặc lưu tạm cục bộ (mục 11) |
 | "Tải ảnh in sắc nét" | Tải ảnh `processed_file_url` về máy (mục 8.3) |
-| "Tải video kỷ niệm (MP4)" | Backend chưa có → ẩn trong MVP |
+| "Tải video hậu trường (WebM)" và "Tải GIF nhóm" | Lấy từ `SessionResult.recording` / `SessionResult.gif`; lưu qua API `/recordings`, `/gifs` và R2 |
 | QR "Quét mã tải về điện thoại" | Mã hóa URL chia sẻ dựng từ `photo.share_token` (cần một route công khai phía FE/BE để xem ảnh theo token) |
 | Nút đăng bài | **Chỉ host**: `POST /posts` với `sessionResultId`. Participant không thấy nút (backend vẫn trả `403` nếu cố gọi) |
 | "Tạo phòng mới" | Xóa state phòng, về `/group/new` |
@@ -449,7 +449,8 @@ Các điểm này nằm ở mục 2 của `group-capture-test-guide.md`. Cột �
 | Tên phòng, Lobby Timer 2/2.5/3 phút | `Room` chưa có `name`, `lobby_minutes` | Giữ UI, chỉ gửi khi backend thêm field |
 | Khung 4×2 (8 slot, chụp 2 lần) | Giả định 1 ảnh/người, số slot = số người | Khóa thẻ này, ghi "Sắp có" |
 | Hậu kỳ theo lượt (filter, sticker, đồng bộ sticker) | Không có event/endpoint chỉnh sửa từng slot | Bước 5 chỉ xem + tải; ẩn tab filter/sticker và toggle đồng bộ |
-| REC BTS, video MP4 | Có entity `Recording`, chưa có luồng tạo | Ẩn chip REC và nút tải MP4 |
+| Video hậu trường nhóm | `Recording` đã có sẵn; frontend ghép các tile LiveKit trên canvas | Ghi WebM từ lúc bắt đầu countdown đến lần chụp cuối; upload `/recordings` kèm `accountId`, gắn `recording_id` vào SessionResult |
+| GIF nhóm | `Gif` đã có sẵn; GIF đơn được tạo trên client từ ảnh | Trong mỗi countdown, ghép camera LiveKit của từng thành viên vào các slot của frame theo `slot_index`, phủ ảnh frame lên trên từng khung hình; lấy mẫu 1.5 fps, tối đa 60 frames qua các lượt, upload GIF đúng tỷ lệ frame qua `/gifs` kèm `accountId` và gắn `gif_id` vào SessionResult |
 | Đánh giá 5 sao + góp ý | Chưa có endpoint | Ẩn, hoặc lưu cục bộ cho demo |
 | Trạng thái "Sẵn sàng/Đã vào" realtime | Chưa có event ready/left | Poll `GET /rooms/code/:code` mỗi 3–5s |
 | "Vào buồng chụp" cho cả phòng | Chưa có event chuyển studio | Đề xuất backend thêm `room:enter_studio` |

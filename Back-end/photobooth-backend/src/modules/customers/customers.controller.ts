@@ -60,7 +60,7 @@ export class CustomersController {
     @CurrentUser() account: { id?: string },
     @Body() dto: CreatePhotoSessionDto,
   ) {
-    return this.customersService.savePhotoSession(account.id || '', dto);
+    return this.customersService.ensurePhotoSession(account.id || '', dto);
   }
 
   @Get()

@@ -282,10 +282,30 @@ export class CustomersService {
   }
 
   async ensurePhotoSession(accountId: string, dto: CreatePhotoSessionDto) {
+    // Kiểm tra nếu đã có bản ghi cùng accountId, sessionType, imageUrl
+    // trong vòng 30 giây gần đây để tránh tạo trùng
     const existing = await this.photoSessionRepository.findOne({
-      where: { accountId, sessionType: dto.sessionType, imageUrl: dto.imageUrl },
+      where: { 
+        accountId, 
+        sessionType: dto.sessionType, 
+        imageUrl: dto.imageUrl 
+      },
+      order: { createdAt: 'DESC' }
     });
-    return existing ?? this.savePhotoSession(accountId, dto);
+
+    // Nếu tìm thấy bản ghi và nó được tạo trong vòng 30 giây gần đây, trả về bản ghi hiện có
+    if (existing) {
+      const now = new Date();
+      const existingCreatedAt = new Date(existing.createdAt);
+      const timeDiffInSeconds = (now.getTime() - existingCreatedAt.getTime()) / 1000;
+      
+      if (timeDiffInSeconds < 30) {
+        return existing;
+      }
+    }
+    
+    // Nếu không có bản ghi hoặc bản ghi cũ hơn 30 giây, tạo mới
+    return this.savePhotoSession(accountId, dto);
   }
 
   async remove(id: string): Promise<{ message: string }> {

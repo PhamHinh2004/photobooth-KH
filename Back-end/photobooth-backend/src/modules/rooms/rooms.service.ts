@@ -403,7 +403,14 @@ export class RoomsService {
     return buf;
   }
 
-  async createParticipantResult(roomId: string, accountId: string, original: Buffer, processed: Buffer) {
+  async createParticipantResult(
+    roomId: string,
+    accountId: string,
+    original: Buffer,
+    processed: Buffer,
+    recordingId?: string,
+    gifId?: string,
+  ) {
     const { room, policy } = await this.assertCanEditRoom(roomId, accountId);
     if (policy !== 'all_participants') throw new ForbiddenException('Chỉ chủ phòng được lưu ảnh đã chỉnh');
     const sequence = this.captureSequences.get(roomId);
@@ -441,6 +448,8 @@ export class RoomsService {
       session_type: SessionType.GROUP,
       room_id: roomId,
       photo_id: photo.id,
+      recording_id: recordingId,
+      gif_id: gifId,
       status: SessionResultStatus.READY,
     });
     await this.customersService.ensurePhotoSession(accountId, {
@@ -472,7 +481,7 @@ export class RoomsService {
   async finalizeRoomPhoto(roomId: string, accountId: string, original: Buffer, processed: Buffer, recordingId?: string, gifId?: string) {
     const { policy } = await this.assertCanEditRoom(roomId, accountId);
     if (policy === 'all_participants') {
-      return this.createParticipantResult(roomId, accountId, original, processed);
+      return this.createParticipantResult(roomId, accountId, original, processed, recordingId, gifId);
     }
     await this.assertIsHost(roomId, accountId);
 
@@ -524,7 +533,7 @@ export class RoomsService {
       photo_id: photo.id,
       recording_id: recordingId,
       gif_id: gifId,
-      status: SessionResultStatus.PARTIAL,
+      status: SessionResultStatus.READY,
     });
     await this.customersService.ensurePhotoSession(room.host_account_id, {
       sessionType: 'group',

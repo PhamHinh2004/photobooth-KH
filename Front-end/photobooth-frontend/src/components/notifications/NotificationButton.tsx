@@ -15,6 +15,7 @@ import {
   Trash2,
   MoreHorizontal,
   Inbox,
+  TrendingUp,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
 import { useNotificationStore } from '@/stores/notification.store';
@@ -83,6 +84,12 @@ const getActionBadgeIcon = (type: NotificationType) => {
       return (
         <div className="w-5 h-5 rounded-full bg-pink-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
           <Gift className="w-3 h-3" />
+        </div>
+      );
+    case NotificationType.POST_TRENDING:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <TrendingUp className="w-3 h-3" />
         </div>
       );
     case NotificationType.SYSTEM_ANNOUNCEMENT:

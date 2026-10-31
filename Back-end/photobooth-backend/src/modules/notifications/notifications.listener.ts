@@ -323,4 +323,88 @@ export class NotificationListener {
       this.logger.error(`Error in onGiftReady: ${err?.message}`, err?.stack);
     }
   }
+
+  @OnEvent('post.trending')
+  async onPostTrending(payload: {
+    post: Post;
+    rank?: number;
+    score?: number;
+  }) {
+    try {
+      if (!payload?.post?.account_id) return;
+
+      const rankText = payload.rank ? `Hạng #${payload.rank < 10 ? '0' + payload.rank : payload.rank}` : 'Top';
+      await this.notificationsService.create({
+        recipient_account_id: payload.post.account_id,
+        actor_account_id: null,
+        type: NotificationType.POST_TRENDING,
+        title: '🎉 Bài viết lọt TOP XU HƯỚNG TUẦN!',
+        message: `Chúc mừng! Bài viết của bạn đã vinh dự đạt ${rankText} với ${payload.score ?? Math.round(payload.post.trending_score)} điểm tương tác. Bấm để xem báo cáo hiệu suất!`,
+        entity_type: 'post',
+        entity_id: payload.post.id,
+        action_url: `/reviews/${payload.post.id}/analytics`,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onPostTrending: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('post.view_milestone')
+  async onPostViewMilestone(payload: {
+    post: Post;
+    milestone: number;
+    viewsCount: number;
+  }) {
+    try {
+      if (!payload?.post?.account_id) return;
+
+      // Kiểm tra xem đã gửi thông báo milestone này chưa (tránh spam)
+      const existing = await this.notificationRepository.findOne({
+        where: {
+          recipient_account_id: payload.post.account_id,
+          type: NotificationType.POST_VIEW_MILESTONE,
+          entity_id: payload.post.id,
+        },
+      });
+      if (existing) return; // Đã gửi rồi, bỏ qua
+
+      await this.notificationsService.create({
+        recipient_account_id: payload.post.account_id,
+        actor_account_id: null,
+        type: NotificationType.POST_VIEW_MILESTONE,
+        title: `🌟 Cột mốc ${payload.milestone} lượt xem!`,
+        message: `Tuyệt vời! Bài viết của bạn đã chạm mốc ${payload.milestone} lượt xem. Cộng đồng đang yêu thích nội dung của bạn — tiếp tục toả sáng nhé! ✨`,
+        entity_type: 'post',
+        entity_id: payload.post.id,
+        action_url: `/reviews/${payload.post.id}`,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onPostViewMilestone: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('post.rank_decreased')
+  async onPostRankDecreased(payload: {
+    post: Post;
+    previousRank: number | null;
+    currentRank: number;
+  }) {
+    try {
+      if (!payload?.post?.account_id) return;
+
+      const prevRankText = payload.previousRank ? `#${payload.previousRank}` : 'Top xu hướng';
+      await this.notificationsService.create({
+        recipient_account_id: payload.post.account_id,
+        actor_account_id: null,
+        type: NotificationType.POST_RANK_DECREASED,
+        title: '📉 Bài viết bị hạ bậc',
+        message: `Bài viết của bạn đã rờt khỏi Top 10 xu hướng (trước đó ${prevRankText}). Hãy tương tác nhiều hơn để khôi phục vị trí nhé!`,
+        entity_type: 'post',
+        entity_id: payload.post.id,
+        action_url: `/reviews/${payload.post.id}/analytics`,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onPostRankDecreased: ${err?.message}`, err?.stack);
+    }
+  }
 }

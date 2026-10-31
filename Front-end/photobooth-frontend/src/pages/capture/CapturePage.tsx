@@ -86,6 +86,8 @@ export default function CapturePage() {
 
   // Track whether history entries have been pushed (to avoid duplicates)
   const historyPushedRef = useRef(false)
+  // Track whether upload has started to prevent multiple uploads
+  const uploadStartedRef = useRef(false)
 
   // Steps ordered list for navigation
   const STEP_KEYS = ['package-select', 'frame-select', 'capturing', 'review', 'filter', 'result'] as const
@@ -206,7 +208,7 @@ export default function CapturePage() {
     setStep('filter')
   }
 
-  function handleFilterComplete(processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, _filter: FilterPreset, _bgColor: string) {
+  function handleFilterComplete(processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, _filter: FilterPreset) {
     processedCanvas.toBlob((pBlob) => {
       if (pBlob) setProcessedPhotoBlob(pBlob)
       originalCanvas.toBlob((oBlob) => {
@@ -219,6 +221,10 @@ export default function CapturePage() {
   // Handle Parallel Uploads in Result Step
   useEffect(() => {
     if (step === 'result' && customerId && user && processedPhotoBlob && originalPhotoBlob) {
+      // Prevent multiple uploads - upload only once per session
+      if (uploadStartedRef.current) return
+      uploadStartedRef.current = true
+
       const performUpload = async () => {
         setIsUploading(true)
         setUploadError(null)
@@ -525,6 +531,7 @@ export default function CapturePage() {
                           setUploadedResults({ photo: null, recording: null, gif: null })
                           setCreatedSessionId(null)
                           setShareError(null)
+                          uploadStartedRef.current = false // Reset upload flag for new session
                         }}
                         className="px-8 py-3 rounded-full border-2 border-[#FF00FF] text-[#FF00FF] font-bold hover:bg-[#FF00FF] hover:text-white transition-all cursor-pointer"
                       >

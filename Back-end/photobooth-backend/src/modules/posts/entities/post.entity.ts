@@ -1,6 +1,6 @@
 import {
   Entity, Column, PrimaryGeneratedColumn, ManyToOne,
-  CreateDateColumn, JoinColumn, Check
+  CreateDateColumn, JoinColumn, Check, Index
 } from 'typeorm';
 import { Account } from '../../accounts/entities/account.entity';
 import { SessionResult } from '../../session-results/entities/session-result.entity';
@@ -58,6 +58,22 @@ export class Post {
 
   @Column({ default: 0 })
   views_count: number;
+
+  @Column({ default: 0 })
+  use_frame_count: number;
+
+  @Column({ default: 0 })
+  shares_count: number;
+
+  @Index()
+  @Column({ type: 'double precision', default: 0 })
+  trending_score: number;
+
+  @Column({ type: 'int', nullable: true })
+  trending_rank: number | null;
+
+  @Column({ default: false })
+  is_trending: boolean;
 
   @Column({ type: 'enum', enum: PostStatus, default: PostStatus.PUBLISHED })
   status: PostStatus;
