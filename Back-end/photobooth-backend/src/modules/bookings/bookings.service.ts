@@ -1,0 +1,912 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, In, Repository } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+
+import { Booking, BookingStatus } from './entities/booking.entity';
+import { BookingFrame } from './entities/booking-frame.entity';
+import { Payment, PaymentStatus } from './entities/payment.entity';
+import { Refund, RefundStatus } from './entities/refund.entity';
+import { Frame } from '../frames/entities/frame.entity';
+import { Account } from '../accounts/entities/account.entity';
+import { Role } from '../../common/enums/role.enum';
+
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { CalculatePriceDto } from './dto/calculate-price.dto';
+import { CancelBookingDto } from './dto/cancel-booking.dto';
+import { QueryBookingDto } from './dto/query-booking.dto';
+import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
+import { ProcessRefundDto } from './dto/process-refund.dto';
+import { MoMoService } from './momo.service';
+
+export interface PriceBreakdown {
+  subtotal: number;
+  discount_total: number;
+  travel_fee: number;
+  total: number;
+  duration_hours: number;
+}
+
+@Injectable()
+export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
+
+  // Đơn giá cấu hình hệ thống
+  private readonly HOURLY_RATE = 1200000; // 1.200.000 đ/giờ chụp không giới hạn ảnh
+  private readonly EARLY_BIRD_DAYS = 14; // Đặt sớm trước >= 14 ngày
+  private readonly EARLY_BIRD_DISCOUNT_PERCENT = 10; // Giảm 10%
+  private readonly FREE_FRAMES_LIMIT = 2; // Số frame miễn phí
+  private readonly EXTRA_FRAME_PRICE = 50000; // Phụ phí frame vượt hạn mức (50.000đ)
+  private readonly HOLD_DURATION_MINUTES = 15; // Thời gian giữ slot thanh toán (15 phút)
+
+  constructor(
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+    @InjectRepository(BookingFrame)
+    private readonly bookingFrameRepo: Repository<BookingFrame>,
+    @InjectRepository(Payment)
+    private readonly paymentRepo: Repository<Payment>,
+    @InjectRepository(Refund)
+    private readonly refundRepo: Repository<Refund>,
+    @InjectRepository(Frame)
+    private readonly frameRepo: Repository<Frame>,
+    @InjectRepository(Account)
+    private readonly accountRepo: Repository<Account>,
+    private readonly momoService: MoMoService,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  /**
+   * Tính toán chi phí dự kiến cho lịch chụp (Pricing Engine)
+   */
+  async calculatePrice(dto: CalculatePriceDto): Promise<PriceBreakdown> {
+    const startAt = new Date(dto.start_at);
+    const endAt = new Date(dto.end_at);
+
+    if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt <= startAt) {
+      throw new BadRequestException('Thời gian bắt đầu và kết thúc không hợp lệ');
+    }
+
+    const durationHours = Math.max(
+      1,
+      Math.round((endAt.getTime() - startAt.getTime()) / (3600 * 1000)),
+    );
+
+    // 1. Phí thời lượng chụp theo giờ (1.200.000 đ / giờ)
+    let subtotal = durationHours * this.HOURLY_RATE;
+
+    // 2. Phụ phí frame nếu chọn vượt quá hạn mức miễn phí
+    const frameCount = dto.frame_ids?.length || 0;
+    if (frameCount > this.FREE_FRAMES_LIMIT) {
+      subtotal += (frameCount - this.FREE_FRAMES_LIMIT) * this.EXTRA_FRAME_PRICE;
+    }
+
+    // 3. Phí di chuyển theo tỉnh thành & quận huyện
+    const travelFee = this.computeTravelFee(dto.district, dto.city);
+
+    // 4. Ưu đãi đặt sớm 10% nếu đặt trước >= 14 ngày
+    const daysInAdvance = (startAt.getTime() - Date.now()) / (1000 * 3600 * 24);
+    let discountTotal = 0;
+    if (daysInAdvance >= this.EARLY_BIRD_DAYS) {
+      discountTotal = Math.round((subtotal * this.EARLY_BIRD_DISCOUNT_PERCENT) / 100);
+    }
+
+    const total = subtotal - discountTotal + travelFee;
+
+    return {
+      subtotal,
+      discount_total: discountTotal,
+      travel_fee: travelFee,
+      total,
+      duration_hours: durationHours,
+    };
+  }
+
+  /**
+   * Kiểm tra khung giờ có khả dụng hay không (kèm buffer 30 phút setup trước & dọn dẹp sau)
+   */
+  /**
+   * Lấy danh sách các khung giờ bận và đang giữ chỗ trong một ngày (Occupied Slots)
+   * Phục vụ cho giao diện Calendar hiển thị mốc giờ trống / bận / đang giữ chỗ
+   */
+  async getOccupiedSlots(dateStr: string): Promise<Array<{
+    id: string;
+    start_at: Date;
+    end_at: Date;
+    blocked_start_at: Date;
+    blocked_end_at: Date;
+    start_time: string;
+    end_time: string;
+    status: 'holding' | 'booked';
+    label: string;
+    expires_at?: Date;
+  }>> {
+    if (!dateStr) {
+      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ');
+    }
+
+    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+
+    // 1. Dọn dẹp các đơn PENDING_PAYMENT quá hạn trước khi query
+    await this.bookingRepo
+      .createQueryBuilder()
+      .update(Booking)
+      .set({ status: BookingStatus.EXPIRED })
+      .where('status = :status AND expires_at < :now', {
+        status: BookingStatus.PENDING_PAYMENT,
+        now: new Date(),
+      })
+      .execute();
+
+    // 2. Query các đơn đang active trong ngày
+    const activeBookings = await this.bookingRepo
+      .createQueryBuilder('b')
+      .where('b.blocked_start_at < :endOfDay AND b.blocked_end_at > :startOfDay', {
+        startOfDay,
+        endOfDay,
+      })
+      .andWhere(
+        '(b.status IN (:...permanentStatuses) OR (b.status = :pendingStatus AND b.expires_at > :now))',
+        {
+          permanentStatuses: [BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS],
+          pendingStatus: BookingStatus.PENDING_PAYMENT,
+          now: new Date(),
+        },
+      )
+      .orderBy('b.start_at', 'ASC')
+      .getMany();
+
+    const formatHHmm = (d: Date) => {
+      const date = new Date(d);
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${minutes}`;
+    };
+
+    return activeBookings.map((b) => {
+      const isHolding = b.status === BookingStatus.PENDING_PAYMENT;
+      return {
+        id: b.id,
+        start_at: b.start_at,
+        end_at: b.end_at,
+        blocked_start_at: b.blocked_start_at,
+        blocked_end_at: b.blocked_end_at,
+        start_time: formatHHmm(b.start_at),
+        end_time: formatHHmm(b.end_at),
+        status: isHolding ? 'holding' : 'booked',
+        label: isHolding ? 'Đang giữ chỗ trong 15p' : 'Đã có khách đặt',
+        expires_at: isHolding ? b.expires_at : undefined,
+      };
+    });
+  }
+
+  async checkAvailability(start_at: string, end_at: string): Promise<{ isAvailable: boolean; message: string }> {
+    const startAt = new Date(start_at);
+    const endAt = new Date(end_at);
+
+    if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt <= startAt) {
+      throw new BadRequestException('Thời gian bắt đầu hoặc kết thúc không hợp lệ');
+    }
+
+    if (startAt.getTime() < Date.now() + 2 * 3600 * 1000) {
+      return {
+        isAvailable: false,
+        message: 'Vui lòng đặt lịch trước ít nhất 2 giờ so với thời điểm hiện tại',
+      };
+    }
+
+    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+
+    const isBusy = await this.hasOverlappingBooking(blockedStartAt, blockedEndAt);
+
+    return {
+      isAvailable: !isBusy,
+      message: isBusy
+        ? 'Khung giờ này (kèm 30 phút chuẩn bị máy móc) đã có khách đặt. Vui lòng chọn khung giờ khác.'
+        : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
+    };
+  }
+
+  /**
+   * Tạo đơn đặt lịch mới, giữ chỗ 15 phút và sinh URL thanh toán MoMo
+   */
+  async createBooking(
+    account: Account,
+    dto: CreateBookingDto,
+  ): Promise<{ booking: Booking; payment_url: string; qr_code_url?: string; expires_at: Date }> {
+    const startAt = new Date(dto.start_at);
+    const endAt = new Date(dto.end_at);
+
+    if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt <= startAt) {
+      throw new BadRequestException('Thời gian bắt đầu và kết thúc không hợp lệ');
+    }
+
+    if (startAt.getTime() < Date.now() + 2 * 3600 * 1000) {
+      throw new BadRequestException('Vui lòng đặt lịch trước ít nhất 2 giờ để đội ngũ chuẩn bị thiết bị');
+    }
+
+    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+
+    // Tính toán chi phí chính xác từ server
+    const pricing = await this.calculatePrice({
+      start_at: dto.start_at,
+      end_at: dto.end_at,
+      district: dto.district,
+      city: dto.city,
+      frame_ids: dto.frame_ids,
+    });
+
+    // Kiểm tra danh sách frames nếu có chọn
+    if (dto.frame_ids && dto.frame_ids.length > 0) {
+      const validFrames = await this.frameRepo.findBy({ id: In(dto.frame_ids) });
+      if (validFrames.length !== dto.frame_ids.length) {
+        throw new BadRequestException('Một hoặc nhiều mẫu frame bạn chọn không tồn tại trên hệ thống');
+      }
+    }
+
+    return await this.dataSource.transaction(async (manager) => {
+      // 1. Tự động expire các đơn giữ chỗ quá 15 phút trước khi check
+      await manager
+        .createQueryBuilder()
+        .update(Booking)
+        .set({ status: BookingStatus.EXPIRED })
+        .where('status = :status AND expires_at < :now', {
+          status: BookingStatus.PENDING_PAYMENT,
+          now: new Date(),
+        })
+        .execute();
+
+      // 2. Chống Race Condition: Khóa pessimistic lock kiểm tra trùng lịch
+      const conflict = await manager
+        .createQueryBuilder(Booking, 'b')
+        .setLock('pessimistic_write')
+        .where('b.status IN (:...activeStatuses)', {
+          activeStatuses: [
+            BookingStatus.PENDING_PAYMENT,
+            BookingStatus.CONFIRMED,
+            BookingStatus.IN_PROGRESS,
+          ],
+        })
+        .andWhere('(b.status != :pendingStatus OR b.expires_at > :now)', {
+          pendingStatus: BookingStatus.PENDING_PAYMENT,
+          now: new Date(),
+        })
+        .andWhere('b.blocked_start_at < :newEnd AND b.blocked_end_at > :newStart', {
+          newStart: blockedStartAt,
+          newEnd: blockedEndAt,
+        })
+        .getOne();
+
+      if (conflict) {
+        throw new ConflictException(
+          'Khung giờ này (kèm thời gian setup 30 phút) vừa có khách khác giữ chỗ hoặc đặt trước. Vui lòng chọn giờ khác.',
+        );
+      }
+
+      const expiresAt = new Date(Date.now() + this.HOLD_DURATION_MINUTES * 60 * 1000);
+
+      // 3. Tạo bản ghi Booking
+      const booking = manager.create(Booking, {
+        account_id: account.id!,
+        event_type: dto.event_type,
+        add_on: dto.add_on || null,
+        address: dto.address,
+        start_at: startAt,
+        end_at: endAt,
+        blocked_start_at: blockedStartAt,
+        blocked_end_at: blockedEndAt,
+        contact_name: dto.contact_name,
+        phone: dto.phone,
+        email: dto.email,
+        note: dto.note || null,
+        subtotal: pricing.subtotal,
+        discount_total: pricing.discount_total,
+        travel_fee: pricing.travel_fee,
+        total: pricing.total,
+        status: BookingStatus.PENDING_PAYMENT,
+        expires_at: expiresAt,
+      });
+
+      const savedBooking = await manager.save(Booking, booking);
+
+      // 4. Tạo các bản ghi BookingFrame nếu có
+      if (dto.frame_ids && dto.frame_ids.length > 0) {
+        const bookingFrames = dto.frame_ids.map((frameId) =>
+          manager.create(BookingFrame, {
+            booking_id: savedBooking.id,
+            approved_frame_id: frameId,
+            due_at: dto.due_at ? new Date(dto.due_at) : null,
+          }),
+        );
+        await manager.save(BookingFrame, bookingFrames);
+        savedBooking.booking_frames = bookingFrames;
+      }
+
+      // 5. Tạo bản ghi Payment
+      const payment = manager.create(Payment, {
+        booking_id: savedBooking.id,
+        amount: pricing.total,
+        status: PaymentStatus.PENDING,
+        payment_link_id: null,
+      });
+      const savedPayment = await manager.save(Payment, payment);
+
+      // 6. Gọi MoMo Service sinh link thanh toán
+      const orderId = `BK_${savedBooking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
+      const momoRes = await this.momoService.createPaymentUrl({
+        orderId,
+        amount: pricing.total,
+        orderInfo: `Thanh toan Photobooth [${savedBooking.event_type}] - ID: ${savedBooking.id.slice(0, 8)}`,
+      });
+
+      // Lưu orderId vào payment_link_id
+      savedPayment.payment_link_id = orderId;
+      await manager.save(Payment, savedPayment);
+
+      this.logger.log(`Tạo booking thành công: ID ${savedBooking.id}, MoMo orderId: ${orderId}`);
+
+      // Phát event
+      this.eventEmitter.emit('booking.created', {
+        booking: savedBooking,
+        account,
+      });
+
+      return {
+        booking: savedBooking,
+        payment_url: momoRes.payUrl,
+        qr_code_url: momoRes.qrCodeUrl,
+        expires_at: expiresAt,
+      };
+    });
+  }
+
+  /**
+   * Tạo lại link MoMo nếu khách chưa thanh toán hoặc muốn thử lại trong hạn giữ chỗ
+   */
+  async recreatePaymentUrl(
+    bookingId: string,
+    account: Account,
+  ): Promise<{ payment_url: string; qr_code_url?: string; expires_at: Date }> {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (account.role !== Role.ADMIN && booking.account_id !== account.id) {
+      throw new ForbiddenException('Bạn không có quyền thao tác trên đơn này');
+    }
+
+    if (booking.status !== BookingStatus.PENDING_PAYMENT) {
+      throw new BadRequestException(`Đơn đang ở trạng thái "${booking.status}", không thể thanh toán`);
+    }
+
+    // Nếu quá hạn giữ chỗ, kiểm tra slot còn trống không để gia hạn thêm
+    if (new Date(booking.expires_at).getTime() <= Date.now()) {
+      const isBusy = await this.hasOverlappingBooking(
+        booking.blocked_start_at,
+        booking.blocked_end_at,
+        booking.id,
+      );
+      if (isBusy) {
+        booking.status = BookingStatus.EXPIRED;
+        await this.bookingRepo.save(booking);
+        throw new ConflictException('Đơn đã quá hạn và khung giờ này đã có khách khác đặt. Vui lòng tạo đơn mới.');
+      }
+      booking.expires_at = new Date(Date.now() + this.HOLD_DURATION_MINUTES * 60 * 1000);
+      await this.bookingRepo.save(booking);
+    }
+
+    const orderId = `BK_${booking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
+    const momoRes = await this.momoService.createPaymentUrl({
+      orderId,
+      amount: Number(booking.total),
+      orderInfo: `Thanh toan lai Photobooth [${booking.event_type}] - ID: ${booking.id.slice(0, 8)}`,
+    });
+
+    if (booking.payment) {
+      booking.payment.payment_link_id = orderId;
+      await this.paymentRepo.save(booking.payment);
+    }
+
+    return {
+      payment_url: momoRes.payUrl,
+      qr_code_url: momoRes.qrCodeUrl,
+      expires_at: booking.expires_at,
+    };
+  }
+
+  /**
+   * Xử lý Webhook IPN gửi từ MoMo (Server-to-Server Single Source of Truth)
+   */
+  async processMomoIpn(body: Record<string, any>): Promise<{ resultCode: number; message: string }> {
+    this.logger.log(`Nhận MoMo IPN: orderId=${body.orderId}, resultCode=${body.resultCode}, transId=${body.transId}`);
+
+    // 1. Kiểm tra chữ ký bảo mật HMAC-SHA256
+    const isSignatureValid = this.momoService.verifyIpnSignature(body);
+    if (!isSignatureValid) {
+      this.logger.warn(`MoMo IPN chữ ký không hợp lệ: orderId=${body.orderId}`);
+      return { resultCode: 97, message: 'Invalid signature' };
+    }
+
+    const orderId = body.orderId;
+    const amount = Number(body.amount);
+    const resultCode = Number(body.resultCode);
+
+    // 2. Tìm bản ghi Payment liên quan
+    const payment = await this.paymentRepo.findOne({
+      where: { payment_link_id: orderId },
+      relations: { booking: { account: true } },
+    });
+
+    if (!payment || !payment.booking) {
+      this.logger.warn(`MoMo IPN: Không tìm thấy giao dịch với orderId=${orderId}`);
+      return { resultCode: 1, message: 'Order not found' };
+    }
+
+    // 3. Kiểm tra số tiền
+    if (Math.round(amount) !== Math.round(Number(payment.amount))) {
+      this.logger.warn(`MoMo IPN: Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
+      return { resultCode: 4, message: 'Invalid amount' };
+    }
+
+    // 4. Idempotency Check (nếu đã xử lý thành công trước đó)
+    if (payment.status === PaymentStatus.PAID && payment.booking.status === BookingStatus.CONFIRMED) {
+      return { resultCode: 0, message: 'Order already confirmed' };
+    }
+
+    const booking = payment.booking;
+
+    // 5. Xử lý kết quả giao dịch
+    if (resultCode === 0) {
+      payment.status = PaymentStatus.PAID;
+      payment.paid_at = new Date();
+
+      // Kiểm tra xem slot có bị ai chiếm nếu IPN đến trễ sau 15 phút
+      const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
+      let hasConflict = false;
+
+      if (isHoldExpired) {
+        hasConflict = await this.hasOverlappingBooking(
+          booking.blocked_start_at,
+          booking.blocked_end_at,
+          booking.id,
+        );
+      }
+
+      if (!hasConflict) {
+        // Luồng chuẩn: Xác nhận đặt chỗ thành công!
+        booking.status = BookingStatus.CONFIRMED;
+        booking.confirmed_at = new Date();
+
+        await this.paymentRepo.save(payment);
+        await this.bookingRepo.save(booking);
+
+        // Bắn Event thông báo
+        this.eventEmitter.emit('booking.confirmed', { booking, payment });
+
+        // Bắn Socket alert tức thì cho Admin
+        this.eventEmitter.emit('admin.booking_alert', {
+          type: 'BOOKING_CONFIRMED',
+          booking_id: booking.id,
+          event_type: booking.event_type,
+          contact_name: booking.contact_name,
+          phone: booking.phone,
+          start_at: booking.start_at,
+          end_at: booking.end_at,
+          total: booking.total,
+          address: booking.address,
+        });
+
+        this.logger.log(`Booking ${booking.id} đã được xác nhận CONFIRMED qua MoMo IPN`);
+      } else {
+        // Trường hợp ngoại lệ: Khách trả tiền trễ khi slot đã bị người khác đặt lại
+        booking.status = BookingStatus.CANCELLED;
+        booking.cancel_reason = 'Thanh toán trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
+        booking.cancelled_at = new Date();
+
+        await this.paymentRepo.save(payment);
+        await this.bookingRepo.save(booking);
+
+        // Tạo bản ghi Refund
+        const refund = this.refundRepo.create({
+          booking_id: booking.id,
+          payment_id: payment.id,
+          amount: payment.amount,
+          reason: 'Slot conflict on late payment',
+          status: RefundStatus.PENDING,
+        });
+        await this.refundRepo.save(refund);
+
+        this.eventEmitter.emit('admin.booking_alert', {
+          type: 'BOOKING_CONFLICT_REFUND',
+          booking_id: booking.id,
+          message: 'Khách hàng thanh toán MoMo trễ và slot đã bị trùng. Yêu cầu liên hệ hoàn tiền gấp!',
+        });
+
+        this.logger.warn(`Booking ${booking.id} conflict do trả tiền trễ. Đã tạo Refund record.`);
+      }
+    } else {
+      // Thanh toán thất bại hoặc khách hủy
+      payment.status = PaymentStatus.FAILED;
+      await this.paymentRepo.save(payment);
+      this.logger.log(`Thanh toán MoMo thất bại cho đơn ${booking.id}, mã lỗi: ${resultCode}`);
+    }
+
+    return { resultCode: 0, message: 'Success' };
+  }
+
+  /**
+   * Khách hàng hủy lịch chụp
+   */
+  async cancelBooking(bookingId: string, account: Account, dto: CancelBookingDto): Promise<Booking> {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (account.role !== Role.ADMIN && booking.account_id !== account.id) {
+      throw new ForbiddenException('Bạn không có quyền hủy lịch này');
+    }
+
+    if (
+      booking.status === BookingStatus.CANCELLED ||
+      booking.status === BookingStatus.COMPLETED ||
+      booking.status === BookingStatus.IN_PROGRESS
+    ) {
+      throw new BadRequestException(`Không thể hủy lịch khi đang ở trạng thái "${booking.status}"`);
+    }
+
+    const prevStatus = booking.status;
+
+    if (prevStatus === BookingStatus.PENDING_PAYMENT) {
+      booking.status = BookingStatus.CANCELLED;
+      booking.cancelled_at = new Date();
+      booking.cancel_reason = `Khách hủy đơn chưa thanh toán: ${dto.reason}`;
+      if (booking.payment) {
+        booking.payment.status = PaymentStatus.CANCELLED;
+        await this.paymentRepo.save(booking.payment);
+      }
+      return await this.bookingRepo.save(booking);
+    }
+
+    // Đơn đã CONFIRMED -> Tính tỷ lệ hoàn tiền theo chính sách ngày
+    const eventTime = new Date(booking.start_at).getTime();
+    const daysUntilEvent = (eventTime - Date.now()) / (1000 * 3600 * 24);
+
+    let refundPercent = 0;
+    if (daysUntilEvent >= 7) {
+      refundPercent = 100;
+    } else if (daysUntilEvent >= 3) {
+      refundPercent = 50;
+    } else {
+      refundPercent = 0;
+    }
+
+    booking.status = BookingStatus.CANCELLED;
+    booking.cancelled_at = new Date();
+    booking.cancel_reason = dto.reason;
+    await this.bookingRepo.save(booking);
+
+    // Nếu đủ điều kiện hoàn tiền thì tạo bản ghi Refund
+    if (refundPercent > 0 && booking.payment) {
+      const refundAmount = Math.round((Number(booking.payment.amount) * refundPercent) / 100);
+      const refund = this.refundRepo.create({
+        booking_id: booking.id,
+        payment_id: booking.payment.id,
+        amount: refundAmount,
+        reason: `Khách hủy đơn trước ${Math.floor(daysUntilEvent)} ngày: ${dto.reason} (Hoàn ${refundPercent}%)`,
+        status: RefundStatus.PENDING,
+      });
+      await this.refundRepo.save(refund);
+    }
+
+    this.eventEmitter.emit('booking.cancelled', {
+      booking,
+      refundPercent,
+      reason: dto.reason,
+    });
+
+    this.eventEmitter.emit('admin.booking_alert', {
+      type: 'BOOKING_CANCELLED',
+      booking_id: booking.id,
+      message: `Khách hủy đơn ${booking.id.slice(0, 8)}. Tỷ lệ hoàn tiền: ${refundPercent}%`,
+    });
+
+    return booking;
+  }
+
+  /**
+   * Admin: Cập nhật trạng thái sự kiện hoặc đánh dấu bàn giao album
+   */
+  async updateStatusByAdmin(
+    bookingId: string,
+    adminAccount: Account,
+    dto: UpdateBookingStatusDto,
+  ): Promise<Booking> {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { account: true, payment: true },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (dto.status) {
+      booking.status = dto.status;
+    }
+
+    if (dto.album_delivered === true) {
+      booking.album_delivered_at = new Date();
+    }
+
+    if (dto.note) {
+      booking.note = booking.note ? `${booking.note} | ${dto.note}` : dto.note;
+    }
+
+    await this.bookingRepo.save(booking);
+    this.logger.log(`Admin ${adminAccount.id} cập nhật booking ${booking.id}`);
+
+    return booking;
+  }
+
+  /**
+   * Admin: Xử lý yêu cầu hoàn tiền (Processed hoặc Rejected)
+   */
+  async processRefundByAdmin(
+    refundId: string,
+    adminAccount: Account,
+    dto: ProcessRefundDto,
+  ): Promise<Refund> {
+    const refund = await this.refundRepo.findOne({
+      where: { id: refundId },
+      relations: { payment: true, booking: true },
+    });
+
+    if (!refund) {
+      throw new NotFoundException('Không tìm thấy yêu cầu hoàn tiền');
+    }
+
+    if (refund.status !== RefundStatus.PENDING) {
+      throw new BadRequestException(`Yêu cầu hoàn tiền đã ở trạng thái "${refund.status}"`);
+    }
+
+    refund.status = dto.status;
+    refund.processed_by = adminAccount.id || null;
+    refund.processed_at = new Date();
+    refund.note = dto.note || null;
+
+    if (dto.status === RefundStatus.PROCESSED && refund.payment) {
+      refund.payment.status = PaymentStatus.REFUNDED;
+      await this.paymentRepo.save(refund.payment);
+
+      this.eventEmitter.emit('booking.refunded', {
+        booking: refund.booking,
+        refund,
+      });
+    }
+
+    await this.refundRepo.save(refund);
+    this.logger.log(`Admin ${adminAccount.id} xử lý hoàn tiền ${refund.id} -> ${dto.status}`);
+
+    return refund;
+  }
+
+  /**
+   * Lấy chi tiết đơn đặt lịch
+   */
+  async getBookingDetail(bookingId: string, account: Account): Promise<Booking> {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: {
+        account: true,
+        booking_frames: {
+          approved_frame: true,
+        },
+        payment: true,
+        refund: true,
+      },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (account.role !== Role.ADMIN && account.role !== Role.STAFF && booking.account_id !== account.id) {
+      throw new ForbiddenException('Bạn không có quyền xem thông tin đặt lịch này');
+    }
+
+    return booking;
+  }
+
+  /**
+   * Khách hàng: Lấy danh sách booking của chính mình
+   */
+  async getMyBookings(account: Account, query: QueryBookingDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const qb = this.bookingRepo
+      .createQueryBuilder('b')
+      .leftJoinAndSelect('b.booking_frames', 'bf')
+      .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.payment', 'p')
+      .leftJoinAndSelect('b.refund', 'r')
+      .where('b.account_id = :accountId', { accountId: account.id });
+
+    if (query.status) {
+      qb.andWhere('b.status = :status', { status: query.status });
+    }
+
+    qb.orderBy('b.created_at', 'DESC').skip(skip).take(limit);
+
+    const [items, total] = await qb.getManyAndCount();
+
+    return {
+      data: items,
+      meta: {
+        page,
+        limit,
+        total,
+        total_pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Admin: Lấy toàn bộ danh sách đặt lịch với bộ lọc tìm kiếm
+   */
+  async getAllBookingsForAdmin(query: QueryBookingDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const qb = this.bookingRepo
+      .createQueryBuilder('b')
+      .leftJoinAndSelect('b.account', 'acc')
+      .leftJoinAndSelect('b.booking_frames', 'bf')
+      .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.payment', 'p')
+      .leftJoinAndSelect('b.refund', 'r');
+
+    if (query.status) {
+      qb.andWhere('b.status = :status', { status: query.status });
+    }
+
+    if (query.search) {
+      qb.andWhere(
+        '(b.contact_name ILIKE :search OR b.phone ILIKE :search OR b.address ILIKE :search OR b.event_type ILIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    if (query.from_date) {
+      qb.andWhere('b.start_at >= :fromDate', { fromDate: new Date(query.from_date) });
+    }
+
+    if (query.to_date) {
+      qb.andWhere('b.end_at <= :toDate', { toDate: new Date(query.to_date) });
+    }
+
+    qb.orderBy('b.created_at', 'DESC').skip(skip).take(limit);
+
+    const [items, total] = await qb.getManyAndCount();
+
+    return {
+      data: items,
+      meta: {
+        page,
+        limit,
+        total,
+        total_pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Admin: Xem danh sách các yêu cầu hoàn tiền
+   */
+  async getAllRefundsForAdmin() {
+    return this.refundRepo.find({
+      relations: {
+        booking: { account: true },
+        payment: true,
+        processed_by_account: true,
+      },
+      order: { created_at: 'DESC' },
+    });
+  }
+
+  /**
+   * Helper: Kiểm tra trùng lịch trong database
+   */
+  private async hasOverlappingBooking(
+    blockedStart: Date,
+    blockedEnd: Date,
+    excludeBookingId?: string,
+  ): Promise<boolean> {
+    const qb = this.bookingRepo
+      .createQueryBuilder('b')
+      .where('b.status IN (:...activeStatuses)', {
+        activeStatuses: [
+          BookingStatus.PENDING_PAYMENT,
+          BookingStatus.CONFIRMED,
+          BookingStatus.IN_PROGRESS,
+        ],
+      })
+      .andWhere('(b.status != :pendingStatus OR b.expires_at > :now)', {
+        pendingStatus: BookingStatus.PENDING_PAYMENT,
+        now: new Date(),
+      })
+      .andWhere('b.blocked_start_at < :newBlockedEnd AND b.blocked_end_at > :newBlockedStart', {
+        newBlockedStart: blockedStart,
+        newBlockedEnd: blockedEnd,
+      });
+
+    if (excludeBookingId) {
+      qb.andWhere('b.id != :excludeId', { excludeId: excludeBookingId });
+    }
+
+    const count = await qb.getCount();
+    return count > 0;
+  }
+
+  /**
+   * Helper: Tính phí di chuyển theo quận/huyện
+   */
+  private computeTravelFee(district?: string, city?: string): number {
+    if (!district && !city) return 0;
+
+    const normalizedCity = (city || '').toLowerCase();
+    const normalizedDistrict = (district || '').toLowerCase();
+
+    // 1. Trụ sở chính TP. Hồ Chí Minh -> Miễn phí
+    if (normalizedCity.includes('hồ chí minh') || normalizedCity.includes('hcm')) {
+      return 0;
+    }
+
+    // 2. Các tỉnh lân cận miền Nam (Bình Dương, Đồng Nai, Long An, Bà Rịa - Vũng Tàu, Tây Ninh, Tiền Giang)
+    const nearby = [
+      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang'
+    ];
+    if (nearby.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
+      return 500000;
+    }
+
+    // 3. Hà Nội và các tỉnh Miền Bắc / Bắc Trung Bộ
+    const north = [
+      'hà nội', 'hải phòng', 'quảng ninh', 'bắc ninh', 'hà nam', 'hải dương', 'hưng yên',
+      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh'
+    ];
+    if (north.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
+      return 1500000;
+    }
+
+    // 4. Các tỉnh miền Trung, Tây Nguyên & Miền Tây còn lại
+    if (normalizedCity) {
+      return 1000000;
+    }
+
+    return 0;
+  }
+}

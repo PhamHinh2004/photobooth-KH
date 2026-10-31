@@ -42,6 +42,9 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
 
       client.data.user = payload;
       client.join(`account:${accountId}`);
+      if (payload?.role === 'admin' || payload?.role === 'staff') {
+        client.join('admin_room');
+      }
       this.logger.debug(`Client ${client.id} joined notification room account:${accountId}`);
     } catch (err: any) {
       this.logger.debug(
@@ -60,6 +63,11 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
     this.server
       .to(`account:${notification.recipient_account_id}`)
       .emit('notification:new', notification);
+  }
+
+  @OnEvent('admin.booking_alert')
+  handleAdminBookingAlert(payload: any) {
+    this.server.to('admin_room').emit('admin:new_booking', payload);
   }
 
   @OnEvent('notification.read_all')
