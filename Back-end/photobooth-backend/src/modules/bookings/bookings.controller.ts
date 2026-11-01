@@ -1,0 +1,208 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { BookingsService } from './bookings.service';
+import { CreateBookingDto } from './dto/create-booking.dto';
+import { CalculatePriceDto } from './dto/calculate-price.dto';
+import { CancelBookingDto } from './dto/cancel-booking.dto';
+import { QueryBookingDto } from './dto/query-booking.dto';
+import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
+import { ProcessRefundDto } from './dto/process-refund.dto';
+
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { Account } from '../accounts/entities/account.entity';
+
+@ApiTags('Bookings')
+@Controller('bookings')
+export class BookingsController {
+  constructor(private readonly bookingsService: BookingsService) {}
+
+  /**
+   * Tính toán chi phí dự kiến trước khi đặt lịch
+   */
+  @Public()
+  @Post('calculate-price')
+  @ApiOperation({ summary: 'Tính toán chi tiết bảng giá (thời lượng, frame, phí di chuyển)' })
+  async calculatePrice(@Body() dto: CalculatePriceDto) {
+    return this.bookingsService.calculatePrice(dto);
+  }
+
+  /**
+   * Kiểm tra khung giờ có khả dụng hay không (kèm 30 phút setup trước & sau)
+   */
+  @Public()
+  @Post('check-availability')
+  @ApiOperation({ summary: 'Kiểm tra khung giờ có trống lịch (kèm buffer 30 phút)' })
+  async checkAvailability(@Body() body: { start_at: string; end_at: string }) {
+    return this.bookingsService.checkAvailability(body.start_at, body.end_at);
+  }
+
+  /**
+   * Lấy danh sách khung giờ bận và đang giữ chỗ trong một ngày (Occupied Slots)
+   */
+  @Public()
+  @Get('occupied-slots')
+  @ApiOperation({ summary: 'Lấy các khung giờ bận và đang giữ chỗ trong ngày cho Calendar' })
+  async getOccupiedSlots(@Query('date') date: string) {
+    return this.bookingsService.getOccupiedSlots(date);
+  }
+
+  /**
+   * Khách hàng tạo đơn đặt lịch mới và nhận link thanh toán MoMo (Giữ chỗ 15 phút)
+   */
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post()
+  @ApiOperation({ summary: 'Tạo đơn đặt lịch mới (giữ chỗ 15 phút) và trả về URL thanh toán MoMo' })
+  async createBooking(
+    @CurrentUser() account: Account,
+    @Body() dto: CreateBookingDto,
+  ) {
+    return this.bookingsService.createBooking(account, dto);
+  }
+
+  /**
+   * Lấy danh sách lịch đặt của khách hàng hiện tại
+   */
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get('my-bookings')
+  @ApiOperation({ summary: 'Lấy danh sách các đơn đặt lịch của khách hàng hiện tại' })
+  async getMyBookings(
+    @CurrentUser() account: Account,
+    @Query() query: QueryBookingDto,
+  ) {
+    return this.bookingsService.getMyBookings(account, query);
+  }
+
+  /**
+   * Tạo lại link MoMo cho đơn PENDING_PAYMENT
+   */
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post(':id/payment-url')
+  @ApiOperation({ summary: 'Tạo lại link thanh toán MoMo cho đơn đang chờ thanh toán' })
+  async recreatePaymentUrl(
+    @Param('id') bookingId: string,
+    @CurrentUser() account: Account,
+  ) {
+    return this.bookingsService.recreatePaymentUrl(bookingId, account);
+  }
+
+  /**
+   * Khách hàng hủy lịch chụp
+   */
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Post(':id/cancel')
+  @ApiOperation({ summary: 'Hủy đơn đặt lịch (tính tỷ lệ hoàn tiền theo chính sách thời gian)' })
+  async cancelBooking(
+    @Param('id') bookingId: string,
+    @CurrentUser() account: Account,
+    @Body() dto: CancelBookingDto,
+  ) {
+    return this.bookingsService.cancelBooking(bookingId, account, dto);
+  }
+
+  /**
+   * Xem chi tiết 1 đơn đặt lịch
+   */
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @Get(':id')
+  @ApiOperation({ summary: 'Xem chi tiết đơn đặt lịch (kèm frame, payment, refund)' })
+  async getBookingDetail(
+    @Param('id') bookingId: string,
+    @CurrentUser() account: Account,
+  ) {
+    return this.bookingsService.getBookingDetail(bookingId, account);
+  }
+
+  /**
+   * MoMo IPN Webhook (Server-to-Server)
+   * Nguồn sự thật duy nhất xác nhận tiền về và kích hoạt CONFIRMED
+   */
+  @Public()
+  @Post('payment/momo-ipn')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Webhook IPN từ MoMo xác nhận thanh toán (Server-to-Server)' })
+  async momoIpn(@Body() body: Record<string, any>) {
+    return this.bookingsService.processMomoIpn(body);
+  }
+
+  // ==========================================
+  // ADMIN & STAFF ROUTES
+  // ==========================================
+
+  /**
+   * Admin/Staff: Danh sách toàn bộ đơn đặt lịch
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.STAFF)
+  @ApiBearerAuth()
+  @Get('admin/all')
+  @ApiOperation({ summary: 'Admin/Staff: Danh sách toàn bộ đơn đặt lịch với bộ lọc' })
+  async getAllBookingsForAdmin(@Query() query: QueryBookingDto) {
+    return this.bookingsService.getAllBookingsForAdmin(query);
+  }
+
+  /**
+   * Admin/Staff: Cập nhật trạng thái sự kiện hoặc đánh dấu bàn giao album
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.STAFF)
+  @ApiBearerAuth()
+  @Patch('admin/:id/status')
+  @ApiOperation({ summary: 'Admin/Staff: Cập nhật trạng thái đơn (in_progress, completed...) hoặc giao album' })
+  async updateStatusByAdmin(
+    @Param('id') bookingId: string,
+    @CurrentUser() adminAccount: Account,
+    @Body() dto: UpdateBookingStatusDto,
+  ) {
+    return this.bookingsService.updateStatusByAdmin(bookingId, adminAccount, dto);
+  }
+
+  /**
+   * Admin: Xem danh sách các yêu cầu hoàn tiền
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/refunds')
+  @ApiOperation({ summary: 'Admin: Danh sách các yêu cầu hoàn tiền đang chờ xử lý' })
+  async getAllRefundsForAdmin() {
+    return this.bookingsService.getAllRefundsForAdmin();
+  }
+
+  /**
+   * Admin: Xử lý duyệt hoặc từ chối yêu cầu hoàn tiền
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Post('admin/refunds/:id/process')
+  @ApiOperation({ summary: 'Admin: Xử lý hoàn tiền (Processed hoặc Rejected)' })
+  async processRefundByAdmin(
+    @Param('id') refundId: string,
+    @CurrentUser() adminAccount: Account,
+    @Body() dto: ProcessRefundDto,
+  ) {
+    return this.bookingsService.processRefundByAdmin(refundId, adminAccount, dto);
+  }
+}

@@ -27,6 +27,10 @@ export enum NotificationType {
   POST_RANK_DECREASED = 'post_rank_decreased',
   /** Bài viết thăng hạng trong Top xu hướng (vd từ #07 lên #06, #03 lên #02) */
   POST_RANK_INCREASED = 'post_rank_increased',
+  BOOKING_CONFIRMED = 'booking_confirmed',
+  BOOKING_CANCELLED = 'booking_cancelled',
+  BOOKING_EXPIRED = 'booking_expired',
+  BOOKING_REFUNDED = 'booking_refunded',
 }
 
 @Entity('notification')
@@ -64,7 +68,7 @@ export class Notification {
 
   /** Đối tượng liên quan — đa hình, không cố định FK sang 1 bảng duy nhất */
   @Column({ type: 'varchar', length: 50, nullable: true })
-  entity_type: string | null; // 'post' | 'comment' | 'room' | 'gift' | null
+  entity_type: string | null; // 'post' | 'comment' | 'room' | 'gift' | 'booking' | null
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   entity_id: string | null;

@@ -114,6 +114,12 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
       onClick: () => navigate('/me/saved'),
     },
     {
+      key: 'my-bookings',
+      label: 'Lịch sử đặt lịch',
+      icon: <span className="material-symbols-outlined align-middle mr-2 text-[18px]">calendar_month</span>,
+      onClick: () => navigate('/my-bookings'),
+    },
+    {
       key: 'change-password',
       label: 'Đổi mật khẩu',
       icon: <span className="material-symbols-outlined align-middle mr-2 text-[18px]">lock_reset</span>,
@@ -135,6 +141,8 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
         <ul className="hidden md:flex gap-5 items-center font-headline-lg text-sm lg:text-base list-none">
           <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Trang chủ</li>
           <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Tính năng</li>
+          <li onClick={() => scrollToSection('features-section')} className="text-on-surface-variant font-medium cursor-pointer">Tính năng</li>
+          <li onClick={() => navigate('/booking')} className={`${location.pathname.startsWith('/booking') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Dịch vụ Sự kiện</li>
           <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Đánh giá</li>
           <li onClick={() => navigate('/guide')} className={`${location.pathname === '/guide' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Hướng dẫn</li>
           <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Về chúng tôi</li>
@@ -146,6 +154,14 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
             <button onClick={() => setLang('EN')} className={`bg-transparent border-0 cursor-pointer ${lang === 'EN' ? 'text-secondary font-bold' : 'text-on-surface-variant'}`}>EN</button>
           </div>
           {isAuthenticated && <NotificationButton />}
+          <button
+            onClick={() => navigate('/booking')}
+            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 text-white font-headline-lg-mobile text-xs md:text-sm rounded-full shadow-[0_2px_10px_rgba(219,39,119,0.3)] hover:shadow-[0_4px_16px_rgba(219,39,119,0.45)] hover:scale-105 active:scale-95 transition-all cursor-pointer border-0 whitespace-nowrap"
+            title="Đặt lịch sự kiện Photobooth"
+          >
+            <span className="material-symbols-outlined text-[18px]">calendar_month</span>
+            <span>Đặt Lịch</span>
+          </button>
           {isAuthenticated ? (
             <Dropdown menu={{ items: accountMenuItems }} trigger={['click']} placement="bottomRight">
               <button className="bg-secondary/10 border border-secondary/30 text-secondary font-headline-lg-mobile px-3 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer hover:bg-secondary/20 transition-colors">

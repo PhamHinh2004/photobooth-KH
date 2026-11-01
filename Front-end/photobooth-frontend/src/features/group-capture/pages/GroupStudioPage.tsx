@@ -133,9 +133,6 @@ export default function GroupStudioPage() {
   const { currentRoom, selectedFrameId } = useGroupCaptureStore();
   const { user } = useAuthStore();
 
-  const [, setSocket] = useState<Socket | null>(null);
-  void setSocket;
-
   const [countdown, setCountdown] = useState<number | null>(null);
   const [breakCountdown, setBreakCountdown] = useState<number | null>(null);
   const [roundIndex, setRoundIndex] = useState(0);
