@@ -136,7 +136,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
           <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Trang chủ</li>
           <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Tính năng</li>
           <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Đánh giá</li>
-          <li onClick={() => scrollToSection('how-it-works-section')} className="text-on-surface-variant font-medium cursor-pointer">Hướng dẫn</li>
+          <li onClick={() => navigate('/guide')} className={`${location.pathname === '/guide' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Hướng dẫn</li>
           <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Về chúng tôi</li>
         </ul>
         <div className="flex items-center gap-3 md:gap-4">

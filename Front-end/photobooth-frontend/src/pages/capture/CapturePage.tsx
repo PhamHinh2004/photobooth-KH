@@ -29,6 +29,7 @@ export default function CapturePage() {
 
   const initialFrameId = location.state?.initialFrameId as string | undefined
   const initialFrame = location.state?.initialFrame as Frame | undefined
+  const sourcePostId = location.state?.sourcePostId as string | undefined
 
   const [step, setStep] = useState<'package-select' | 'frame-select' | 'capturing' | 'review' | 'filter' | 'result'>(
     initialFrameId ? 'frame-select' : initialFrame ? 'capturing' : 'package-select'
@@ -272,6 +273,15 @@ export default function CapturePage() {
 
           const sessionResult = await createSessionResult(sessionPayload)
           setCreatedSessionId(sessionResult.id)
+
+          // Ghi nhận 1 lượt áp dụng khung nếu người dùng đến từ nút Áp Dụng Khung của 1 bài viết
+          if (sourcePostId) {
+            try {
+              await socialApi.recordApplyFrame(sourcePostId)
+            } catch (applyErr) {
+              console.warn('Không thể ghi nhận lượt áp dụng khung:', applyErr)
+            }
+          }
 
           // Đồng bộ vào lịch sử chụp (photo_sessions) để hiện trong Profile
           if (photoRes?.processed_file_url) {

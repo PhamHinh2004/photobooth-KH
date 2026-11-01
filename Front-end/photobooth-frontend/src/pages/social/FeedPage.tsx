@@ -42,11 +42,27 @@ export default function FeedPage() {
     setCurrentPage(1);
   };
 
-  const stats = {
-    rating: 4.9,
-    views: '35.2K+',
-    satisfaction: '98.6%',
-  };
+  const [stats, setStats] = useState<{ rating: number; views: string; satisfaction: string }>({
+    rating: 5.0,
+    views: '0',
+    satisfaction: '100%',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStats() {
+      try {
+        const data = await socialApi.getFeedStats();
+        if (!cancelled && data) {
+          setStats(data);
+        }
+      } catch (error) {
+        console.error('Failed to load feed stats', error);
+      }
+    }
+    loadStats();
+    return () => { cancelled = true; };
+  }, []);
 
   // Đảm bảo thứ tự hiển thị luôn ưu tiên Top 1 -> Top 10 xu hướng lên trước, sau đó đến bài mới nhất
   const sortedFeed = [...feed].sort((a, b) => {

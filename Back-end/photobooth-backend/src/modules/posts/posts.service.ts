@@ -86,34 +86,65 @@ export class PostsService implements OnModuleInit {
     const newScore = this.calculateTrendingScore(post);
     await this.postRepository.update(postId, { trending_score: newScore });
 
-    // 2. Bulk recalculate: gán lại rank cho TẤT CẢ bài viết published
-    //    dùng ROW_NUMBER() OVER để đảm bảo thứ tự nhất quán toàn hệ thống
+    // 2. Lấy danh sách các bài viết có khả năng bị ảnh hưởng thứ hạng trước khi bulk update
+    const previousTopPosts = await this.postRepository.find({
+      where: { status: PostStatus.PUBLISHED },
+      select: { id: true, trending_rank: true, is_trending: true, account_id: true },
+    });
+    const prevRankMap = new Map(previousTopPosts.map(p => [p.id, { rank: p.trending_rank, isTrending: p.is_trending }]));
+
+    // Bulk recalculate: gán lại rank cho TẤT CẢ bài viết published
     await this.recalculateAllRanks();
 
-    // 3. Đọc lại bài sau khi bulk update để lấy rank mới nhất
-    const updatedPost = await this.postRepository.findOne({
-      where: { id: postId },
+    // 3. Đọc lại danh sách sau khi update để phát hiện các bài viết bị tăng hoặc tụt hạng
+    const newTopPosts = await this.postRepository.find({
+      where: { status: PostStatus.PUBLISHED },
       relations: { account: true, session: { photo: { frame: true }, room: true } },
     });
-    if (!updatedPost) return post;
 
-    const newRank = updatedPost.trending_rank;
-    const isNowTrending = updatedPost.is_trending;
-    const wasTrending = post.is_trending;
-    const wasRank = post.trending_rank; // hạng CŨ trước khi bulk update
+    for (const p of newTopPosts) {
+      const prev = prevRankMap.get(p.id);
+      if (!prev) continue;
 
-    // 4. Phát sự kiện trending / hạ bậc nếu cần
-    if (!wasTrending && isNowTrending) {
-      this.eventEmitter.emit('post.trending', { post: updatedPost, rank: newRank, score: newScore });
+      const prevRank = prev.rank;
+      const currRank = p.trending_rank;
+      const prevTrending = prev.isTrending;
+      const currTrending = p.is_trending;
+
+      // Trường hợp 1: Lần đầu lọt vào Top 10 xu hướng
+      if (!prevTrending && currTrending) {
+        this.eventEmitter.emit('post.trending', { post: p, rank: currRank, score: p.trending_score });
+      }
+      // Trường hợp 2: Bị rớt khỏi Top 10 xu hướng hoàn toàn
+      else if (prevTrending && !currTrending) {
+        this.eventEmitter.emit('post.rank_decreased', {
+          post: p,
+          previousRank: prevRank,
+          currentRank: null,
+        });
+      }
+      // Trường hợp 3: Vẫn nằm trong Top 10 nhưng có sự thay đổi thứ hạng
+      else if (prevTrending && currTrending && prevRank !== null && currRank !== null) {
+        if (currRank < prevRank) {
+          // Thăng hạng (ví dụ từ #07 lên #06, #03 lên #02)
+          this.eventEmitter.emit('post.rank_increased', {
+            post: p,
+            previousRank: prevRank,
+            currentRank: currRank,
+            score: p.trending_score,
+          });
+        } else if (currRank > prevRank) {
+          // Tụt hạng (ví dụ từ #02 xuống #03, #06 xuống #07)
+          this.eventEmitter.emit('post.rank_decreased', {
+            post: p,
+            previousRank: prevRank,
+            currentRank: currRank,
+          });
+        }
+      }
     }
-    if (wasTrending && !isNowTrending) {
-      this.eventEmitter.emit('post.rank_decreased', {
-        post: updatedPost,
-        previousRank: wasRank,
-        currentRank: newRank,
-      });
-    }
 
+    const updatedPost = newTopPosts.find(p => p.id === postId) || null;
     return updatedPost;
   }
 
@@ -226,6 +257,7 @@ export class PostsService implements OnModuleInit {
       .leftJoinAndSelect('session.photo', 'photo')
       .leftJoinAndSelect('photo.frame', 'frame')
       .leftJoinAndSelect('session.room', 'room')
+      .where('post.status = :publishedStatus', { publishedStatus: PostStatus.PUBLISHED })
       .orderBy('post.trending_rank', 'ASC', 'NULLS LAST')
       .addOrderBy('post.created_at', 'DESC')
       .skip((page - 1) * limit)
@@ -265,12 +297,15 @@ export class PostsService implements OnModuleInit {
   async getMetrics() {
     const totalPosts = await this.postRepository.count();
     const pendingPosts = await this.postRepository.count({ where: { status: PostStatus.HIDDEN as any } });
-    const { sum } = await this.postRepository
+    const { sum, ratedCount } = await this.postRepository
       .createQueryBuilder('post')
       .select('SUM(post.rating)', 'sum')
+      .addSelect('COUNT(post.rating)', 'ratedCount')
+      .where('post.rating IS NOT NULL')
       .getRawOne();
     
-    const averageRating = totalPosts > 0 ? (sum / totalPosts).toFixed(1) : '0.0';
+    const count = parseInt(ratedCount || '0', 10);
+    const averageRating = count > 0 ? (sum / count).toFixed(1) : '5.0';
     
     const { interactions } = await this.postRepository
       .createQueryBuilder('post')
@@ -282,6 +317,46 @@ export class PostsService implements OnModuleInit {
       pendingPosts,
       averageRating: parseFloat(averageRating),
       totalInteractions: parseInt(interactions || '0', 10),
+    };
+  }
+
+  async getFeedStats() {
+    const publishedCondition = { status: PostStatus.PUBLISHED };
+
+    // Tổng lượt xem của các bài viết đã published
+    const { totalViews } = await this.postRepository
+      .createQueryBuilder('post')
+      .select('COALESCE(SUM(post.views_count), 0)', 'totalViews')
+      .where('post.status = :status', { status: PostStatus.PUBLISHED })
+      .getRawOne();
+
+    // Điểm đánh giá trung bình và tỷ lệ khách hài lòng (rating >= 4 sao)
+    const { avgRating, ratedCount, satisfiedCount } = await this.postRepository
+      .createQueryBuilder('post')
+      .select('AVG(post.rating)', 'avgRating')
+      .addSelect('COUNT(post.rating)', 'ratedCount')
+      .addSelect('COUNT(CASE WHEN post.rating >= 4 THEN 1 END)', 'satisfiedCount')
+      .where('post.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('post.rating IS NOT NULL')
+      .getRawOne();
+
+    const countRated = parseInt(ratedCount || '0', 10);
+    const countSatisfied = parseInt(satisfiedCount || '0', 10);
+    const numericAvg = avgRating ? parseFloat(Number(avgRating).toFixed(1)) : 5.0;
+    const satisfactionRate = countRated > 0 
+      ? `${((countSatisfied / countRated) * 100).toFixed(1)}%` 
+      : '100%';
+
+    const viewsNum = parseInt(totalViews || '0', 10);
+    let viewsFormatted = viewsNum.toLocaleString();
+    if (viewsNum >= 1000) {
+      viewsFormatted = `${(viewsNum / 1000).toFixed(1)}K+`;
+    }
+
+    return {
+      rating: numericAvg,
+      views: viewsFormatted,
+      satisfaction: satisfactionRate,
     };
   }
 
@@ -366,6 +441,62 @@ export class PostsService implements OnModuleInit {
     if (!post) throw new NotFoundException('Post not found');
 
     return post;
+  }
+
+  async toggleHide(id: string, accountId: string) {
+    const post = await this.postRepository.findOne({
+      where: { id },
+      relations: { session: { photo: { frame: true }, room: true }, account: true },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    if (post.account_id !== accountId) {
+      throw new ForbiddenException('Bạn chỉ có thể thao tác trên bài viết của chính mình');
+    }
+
+    const isCurrentlyHidden = post.status === PostStatus.HIDDEN;
+
+    if (isCurrentlyHidden) {
+      // Mở ẩn: chuyển về PUBLISHED
+      post.status = PostStatus.PUBLISHED;
+      // Tính lại trending score theo thời điểm hiện tại
+      post.trending_score = this.calculateTrendingScore(post);
+      await this.postRepository.save(post);
+
+      // Cập nhật lại toàn bộ thứ hạng bảng xếp hạng
+      await this.recalculateAllRanks();
+
+      // Đọc lại post sau recalculate để lấy rank mới
+      const updatedPost = await this.postRepository.findOne({
+        where: { id },
+        relations: { session: { photo: { frame: true }, room: true }, account: true },
+      });
+
+      this.eventEmitter.emit('post.updated', updatedPost);
+      return {
+        message: 'Đã hiển thị lại bài viết trên bảng tin và xếp hạng!',
+        post: updatedPost,
+      };
+    } else {
+      // Ẩn bài viết: chuyển về HIDDEN
+      post.status = PostStatus.HIDDEN;
+      post.trending_rank = null;
+      post.is_trending = false;
+      await this.postRepository.save(post);
+
+      // Cập nhật lại toàn bộ bảng xếp hạng: các bài xếp sau sẽ tự động được đôn lên
+      await this.recalculateAllRanks();
+
+      const updatedPost = await this.postRepository.findOne({
+        where: { id },
+        relations: { session: { photo: { frame: true }, room: true }, account: true },
+      });
+
+      this.eventEmitter.emit('post.updated', updatedPost);
+      return {
+        message: 'Đã ẩn bài viết khỏi bảng tin và bảng xếp hạng!',
+        post: updatedPost,
+      };
+    }
   }
 
   async update(id: string, accountId: string, updatePostDto: UpdatePostDto) {
@@ -462,6 +593,26 @@ export class PostsService implements OnModuleInit {
     await this.updatePostTrendingScore(postId);
     const post = await this.postRepository.findOne({ where: { id: postId } });
     return { saved: true, saves_count: post?.saves_count ?? 0 };
+  }
+
+  async recordFrameApplied(postId: string, actorAccountId?: string) {
+    const post = await this.postRepository.findOne({ where: { id: postId } });
+    if (!post) throw new NotFoundException('Post not found');
+
+    // Nếu người áp dụng chính là chủ bài viết thì không tăng để chống tự buff điểm
+    if (actorAccountId && post.account_id === actorAccountId) {
+      return { success: false, message: 'Chính chủ áp dụng khung của mình không tính vào lượt áp dụng' };
+    }
+
+    await this.postRepository.increment({ id: postId }, 'use_frame_count', 1);
+    await this.updatePostTrendingScore(postId);
+
+    const updatedPost = await this.postRepository.findOne({ where: { id: postId } });
+    return {
+      success: true,
+      message: 'Đã ghi nhận 1 lượt áp dụng khung thành công!',
+      use_frame_count: updatedPost?.use_frame_count ?? 0,
+    };
   }
 
   async findMyReposts(accountId: string, page = 1, limit = 10) {

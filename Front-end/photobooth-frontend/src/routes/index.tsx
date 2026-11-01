@@ -9,6 +9,7 @@ import SetupProfilePage from '../pages/auth/SetupProfilePage'
 import HomePage from '../pages/home/HomePage'
 import FeaturesPage from '../pages/features/FeaturesPage'
 import AboutUsPage from '../pages/about/AboutUsPage'
+import GuidePage from '../pages/guide/GuidePage'
 import ProfilePage from '../pages/profile/ProfilePage'
 import ChangePasswordPage from '../pages/profile/ChangePasswordPage'
 import AccountsPage from '../pages/admin/AccountsPage'
@@ -133,6 +134,10 @@ const routes: RouteObject[] = [
       {
         path: 'about-us',
         element: <AboutUsPage />,
+      },
+      {
+        path: 'guide',
+        element: <GuidePage />,
       },
       {
         path: 'profile',

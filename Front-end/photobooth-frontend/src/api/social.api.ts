@@ -61,7 +61,17 @@ export async function attachCustomerProfiles<T extends SocialItem>(items: T[]): 
   });
 }
 
+export interface FeedStats {
+  rating: number;
+  views: string;
+  satisfaction: string;
+}
+
 export const socialApi = {
+  getFeedStats: async (): Promise<FeedStats> => {
+    const { data } = await axiosInstance.get('/posts/feed-stats');
+    return data;
+  },
   getFeed: async (page = 1, limit = 10, sessionType?: 'single' | 'group') => {
     const query = sessionType ? `&sessionType=${encodeURIComponent(sessionType)}` : '';
     const { data } = await axiosInstance.get(`/posts?page=${page}&limit=${limit}${query}`);
@@ -107,6 +117,14 @@ export const socialApi = {
   },
   deletePost: async (id: string) => {
     await axiosInstance.delete(`/posts/${id}`);
+  },
+  toggleHidePost: async (id: string) => {
+    const { data } = await axiosInstance.patch(`/posts/${id}/toggle-hide`);
+    return data;
+  },
+  recordApplyFrame: async (postId: string) => {
+    const { data } = await axiosInstance.post(`/posts/${postId}/apply-frame`);
+    return data;
   },
   toggleSave: async (postId: string) => {
     const { data } = await axiosInstance.post(`/posts/${postId}/save`);

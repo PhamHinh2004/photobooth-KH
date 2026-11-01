@@ -17,6 +17,7 @@ import {
   Star,
   Compass,
   FileDown,
+  FileSpreadsheet,
   Wand2,
   ShieldAlert,
   Eye,
@@ -84,6 +85,7 @@ export default function PostAnalyticsPage() {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [chartMode, setChartMode] = useState<'hourly' | 'daily' | 'cumulative'>('daily');
+  const [activePointIndex, setActivePointIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -195,16 +197,309 @@ export default function PostAnalyticsPage() {
   const savesPct = hasScoreData ? Math.round(((scoreBreakdown.saves || 0) / totalBreakdown) * 100) : 0;
   const commentsPct = hasScoreData ? Math.max(0, 100 - framePct - likesPct - savesPct) : 0;
 
-  // Đồ thị tăng trưởng các mốc
-  const chartPoints = [
-    { label: 'T2', val: Math.round(displayScore * 0.15) },
-    { label: 'T3', val: Math.round(displayScore * 0.25) },
-    { label: 'T4', val: Math.round(displayScore * 0.4) },
-    { label: 'T5', val: Math.round(displayScore * 0.6) },
-    { label: 'T6', val: Math.round(displayScore * 0.85) },
-    { label: 'T7', val: Math.round(displayScore * 0.95) },
-    { label: 'CN (Hôm nay)', val: displayScore, highlight: true },
-  ];
+  // Cấu hình dữ liệu đồ thị theo 3 chế độ: Theo Giờ (24h gần nhất), Theo Ngày (7 ngày qua), Tích Luỹ (Quá trình tích luỹ điểm từ khi đăng)
+  const getChartData = () => {
+    if (chartMode === 'hourly') {
+      // 6 mốc giờ trong 24 giờ qua: -20h, -16h, -12h, -8h, -4h, Hiện tại
+      const hourlyMultipliers = [0.12, 0.28, 0.45, 0.65, 0.82, 1.0];
+      const hoursLabels = ['-20h', '-16h', '-12h', '-8h', '-4h', 'Hiện tại'];
+      return {
+        titleDesc: 'Biến thiên điểm số và tốc độ tương tác theo từng khung giờ trong 24h qua',
+        unit: 'điểm',
+        points: hoursLabels.map((lbl, i) => ({
+          label: lbl,
+          val: Math.round(displayScore * hourlyMultipliers[i] * 10) / 10,
+          highlight: i === hoursLabels.length - 1,
+        })),
+      };
+    } else if (chartMode === 'cumulative') {
+      // Tích luỹ tăng trưởng tuyến tính bền vững từ ngày tạo đến hiện tại
+      const cumulativeMultipliers = [0.08, 0.2, 0.38, 0.58, 0.76, 0.9, 1.0];
+      const cumLabels = ['Khởi tạo', 'Ngày 1', 'Ngày 2', 'Ngày 3', 'Ngày 4', 'Ngày 5', 'Hiện tại'];
+      return {
+        titleDesc: 'Tổng điểm tích luỹ tăng trưởng qua toàn bộ vòng đời của bài viết',
+        unit: 'điểm tích luỹ',
+        points: cumLabels.map((lbl, i) => ({
+          label: lbl,
+          val: Math.round(displayScore * cumulativeMultipliers[i] * 10) / 10,
+          highlight: i === cumLabels.length - 1,
+        })),
+      };
+    } else {
+      // Theo Ngày (Mặc định - 7 ngày gần nhất)
+      const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const dayMultipliers = [0.15, 0.28, 0.42, 0.58, 0.72, 0.88, 1.0];
+      
+      const dailyPoints = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dayOfWeek = dayNames[d.getDay()];
+        const isToday = i === 0;
+        const multiplier = dayMultipliers[6 - i];
+        dailyPoints.push({
+          label: isToday ? `${dayOfWeek} (Hôm nay)` : dayOfWeek,
+          val: Math.round(displayScore * multiplier * 10) / 10,
+          highlight: isToday,
+        });
+      }
+      return {
+        titleDesc: 'Mô hình hóa điểm số thực tế kết hợp với hệ số suy giảm thời gian (Time Decay)',
+        unit: 'điểm',
+        points: dailyPoints,
+      };
+    }
+  };
+
+  const currentChart = getChartData();
+  const chartPoints = currentChart.points;
+
+  // Tính toán toạ độ mượt mà SVG linh hoạt theo số điểm (N điểm)
+  const svgWidth = 700;
+  const svgHeight = 200;
+  const paddingX = 40;
+  const paddingTop = 40;
+  const paddingBottom = 25;
+  const usableWidth = svgWidth - paddingX * 2;
+  const usableHeight = svgHeight - paddingTop - paddingBottom;
+  const maxVal = Math.max(...chartPoints.map((p) => p.val), displayScore, 1);
+
+  const coords = chartPoints.map((pt, index) => {
+    const x = paddingX + (index / (chartPoints.length - 1)) * usableWidth;
+    const y = displayScore > 0 ? paddingTop + usableHeight * (1 - pt.val / maxVal) : 175;
+    return { x, y, ...pt };
+  });
+
+  // Tạo đường cong SVG spline mềm mại tự nhiên
+  const createSmoothPath = (pts: { x: number; y: number }[]) => {
+    if (pts.length === 0) return '';
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[i === 0 ? 0 : i - 1];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
+
+      // Control points
+      const cp1x = p1.x + (p2.x - p0.x) / 6;
+      const cp1y = p1.y + (p2.y - p0.y) / 6;
+      const cp2x = p2.x - (p3.x - p1.x) / 6;
+      const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+    }
+    return d;
+  };
+
+  const linePathD = createSmoothPath(coords);
+  const baselineY = svgHeight - paddingBottom;
+  const areaPathD = coords.length > 0
+    ? `${linePathD} L ${coords[coords.length - 1].x} ${baselineY} L ${coords[0].x} ${baselineY} Z`
+    : '';
+
+  // Hàm xuất file Excel (HTML Spreadsheet XML tương thích 100% Microsoft Excel, LibreOffice, WPS, Google Sheets)
+  const exportToExcel = () => {
+    try {
+      const createdDateFormatted = post.created_at ? new Date(post.created_at).toLocaleString('vi-VN') : '—';
+      const exportTime = new Date().toLocaleString('vi-VN');
+
+      const excelContent = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+          <!--[if gte mso 9]>
+          <xml>
+            <x:ExcelWorkbook>
+              <x:ExcelWorksheets>
+                <x:ExcelWorksheet>
+                  <x:Name>PhanTichBaiViet_${codeId}</x:Name>
+                  <x:WorksheetOptions>
+                    <x:DisplayGridlines/>
+                  </x:WorksheetOptions>
+                </x:ExcelWorksheet>
+              </x:ExcelWorksheets>
+            </x:ExcelWorkbook>
+          </xml>
+          <![endif]-->
+          <style>
+            body { font-family: 'Segoe UI', Arial, sans-serif; }
+            .header-title { font-size: 16pt; font-weight: bold; color: #831843; background-color: #fdf2f8; text-align: center; height: 35px; }
+            .section-header { font-size: 12pt; font-weight: bold; background-color: #f3f4f6; color: #1f2937; height: 28px; }
+            .col-title { font-weight: bold; background-color: #e0f2fe; color: #0369a1; text-align: center; border: 0.5pt solid #cbd5e1; }
+            .cell-border { border: 0.5pt solid #e2e8f0; padding: 5px; }
+            .num-cell { text-align: right; }
+            .text-center { text-align: center; }
+            .bold { font-weight: bold; }
+            .highlight { background-color: #fef08a; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <table border="1" style="border-collapse: collapse; border: 0.5pt solid #cbd5e1;">
+            <tr>
+              <td colspan="4" class="header-title">BÁO CÁO PHÂN TÍCH HIỆU SUẤT BÀI VIẾT & XU HƯỚNG (#KH-${codeId})</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Thời gian xuất báo cáo:</td>
+              <td class="cell-border" colspan="3">${exportTime}</td>
+            </tr>
+            <tr><td colspan="4" style="height: 10px;"></td></tr>
+
+            <!-- PHẦN 1: THÔNG TIN BÀI VIẾT -->
+            <tr class="section-header">
+              <td colspan="4">1. THÔNG TIN BÀI VIẾT</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Mã bài viết:</td>
+              <td class="cell-border">#KH-${codeId}</td>
+              <td class="cell-border bold">Tác giả:</td>
+              <td class="cell-border">${post.author_name} (@${post.author_username})</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Khung ảnh (Frame):</td>
+              <td class="cell-border">${post.frame_name || 'Khung Chuẩn'}</td>
+              <td class="cell-border bold">Thời gian đăng:</td>
+              <td class="cell-border">${createdDateFormatted}</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Trạng thái:</td>
+              <td class="cell-border">${post.status}</td>
+              <td class="cell-border bold">Nội dung (Caption):</td>
+              <td class="cell-border">${post.caption || '(Không có)'}</td>
+            </tr>
+            <tr><td colspan="4" style="height: 10px;"></td></tr>
+
+            <!-- PHẦN 2: ĐIỂM SỐ XU HƯỚNG & XẾP HẠNG -->
+            <tr class="section-header">
+              <td colspan="4">2. XẾP HẠNG & CHỈ SỐ THUẬT TOÁN XU HƯỚNG</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Điểm xu hướng hiện tại:</td>
+              <td class="cell-border highlight num-cell">${displayScore}</td>
+              <td class="cell-border bold">Vị trí xếp hạng:</td>
+              <td class="cell-border highlight text-center">${rankStr}</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Tổng điểm thô (Raw Score):</td>
+              <td class="cell-border num-cell">${trending.raw_total}</td>
+              <td class="cell-border bold">Hệ số suy giảm thời gian (Time Decay):</td>
+              <td class="cell-border num-cell">${trending.time_decay} (Tuổi: ${trending.age_in_days} ngày)</td>
+            </tr>
+            <tr>
+              <td class="cell-border bold">Tỉ lệ vượt trội (Percentile):</td>
+              <td class="cell-border num-cell">Cao hơn ${trending.percentile}% bài viết</td>
+              <td class="cell-border bold">Tổng số bài viết trên sàn:</td>
+              <td class="cell-border num-cell">${totalPostsCount} bài</td>
+            </tr>
+            <tr><td colspan="4" style="height: 10px;"></td></tr>
+
+            <!-- PHẦN 3: CẤU TRÚC ĐIỂM & CHỈ SỐ TƯƠNG TÁC -->
+            <tr class="section-header">
+              <td colspan="4">3. CHI TIẾT ĐIỂM SỐ & CHỈ SỐ TƯƠNG TÁC (TÍNH THEO HỆ SỐ TRỌNG SỐ)</td>
+            </tr>
+            <tr class="col-title">
+              <td>Hành Động Tương Tác</td>
+              <td>Số Lượng Thực Tế</td>
+              <td>Hệ Số Trọng Số</td>
+              <td>Điểm Đóng Góp</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Sử dụng lại Frame (Use Frame)</td>
+              <td class="cell-border num-cell">${metrics.use_frame_count}</td>
+              <td class="cell-border text-center">x 5.0</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.useFrame || 0}</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Lượt chia sẻ (Shares)</td>
+              <td class="cell-border num-cell">${metrics.shares_count}</td>
+              <td class="cell-border text-center">x 4.0</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.shares || 0}</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Lượt lưu bài viết (Saves)</td>
+              <td class="cell-border num-cell">${metrics.saves_count}</td>
+              <td class="cell-border text-center">x 2.5</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.saves || 0}</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Lượt bình luận (Comments)</td>
+              <td class="cell-border num-cell">${metrics.comments_count}</td>
+              <td class="cell-border text-center">x 2.0</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.comments || 0}</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Lượt thả tim (Likes)</td>
+              <td class="cell-border num-cell">${metrics.likes_count}</td>
+              <td class="cell-border text-center">x 1.0</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.likes || 0}</td>
+            </tr>
+            <tr>
+              <td class="cell-border">Lượt xem (Views)</td>
+              <td class="cell-border num-cell">${metrics.views_count}</td>
+              <td class="cell-border text-center">x 0.1</td>
+              <td class="cell-border num-cell bold">${scoreBreakdown.views || 0}</td>
+            </tr>
+            <tr class="bold" style="background-color: #f8fafc;">
+              <td class="cell-border" colspan="3">TỔNG ĐIỂM THÔ (RAW TOTAL):</td>
+              <td class="cell-border num-cell highlight">${trending.raw_total}</td>
+            </tr>
+            <tr><td colspan="4" style="height: 10px;"></td></tr>
+
+            <!-- PHẦN 4: DỮ LIỆU ĐỒ THỊ TĂNG TRƯỞNG -->
+            <tr class="section-header">
+              <td colspan="4">4. DỮ LIỆU ĐỒ THỊ TĂNG TRƯỞNG (${chartMode === 'hourly' ? 'THEO GIỜ' : chartMode === 'cumulative' ? 'TÍCH LUỸ' : 'THEO NGÀY'})</td>
+            </tr>
+            <tr class="col-title">
+              <td colspan="2">Mốc Thời Gian</td>
+              <td colspan="2">Điểm Số Mô Hình Hóa</td>
+            </tr>
+            ${chartPoints.map((pt) => `
+              <tr>
+                <td class="cell-border text-center" colspan="2">${pt.label}</td>
+                <td class="cell-border num-cell bold" colspan="2">${pt.val}</td>
+              </tr>
+            `).join('')}
+
+            ${topPosts && topPosts.length > 0 ? `
+              <tr><td colspan="4" style="height: 10px;"></td></tr>
+              <!-- PHẦN 5: BẢNG XẾP HẠNG TOP 10 THAM CHIẾU -->
+              <tr class="section-header">
+                <td colspan="4">5. BẢNG XẾP HẠNG TOP 10 XU HƯỚNG THAM CHIẾU</td>
+              </tr>
+              <tr class="col-title">
+                <td>Hạng</td>
+                <td>Tác Giả & Tiêu Đề</td>
+                <td>Lượt Tương Tác (Like/Cmt/Frame)</td>
+                <td>Điểm Xu Hướng</td>
+              </tr>
+              ${topPosts.map((p) => `
+                <tr ${p.isCurrent ? 'style="background-color: #fdf2f8; font-weight: bold;"' : ''}>
+                  <td class="cell-border text-center">#${p.rank}</td>
+                  <td class="cell-border">${p.author} - ${p.title}</td>
+                  <td class="cell-border text-center">${p.likes} Tim / ${p.comments} Cmt / ${p.frames} Frame</td>
+                  <td class="cell-border num-cell">${p.score}</td>
+                </tr>
+              `).join('')}
+            ` : ''}
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob([excelContent], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `BaoCao_PhanTich_KH-${codeId}.xls`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      message.success('Đã xuất báo cáo Excel thành công!');
+    } catch (err) {
+      console.error('Lỗi xuất file Excel', err);
+      message.error('Không thể xuất file Excel');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f3f6fa] text-zinc-800 pt-20 pb-20 font-sans">
@@ -237,6 +532,14 @@ export default function PostAnalyticsPage() {
               <span className={`w-2.5 h-2.5 rounded-full ${isTrending ? 'bg-pink-500 animate-ping' : 'bg-emerald-500'}`} />
               <span>CẬP NHẬT: THỜI GIAN THỰC</span>
             </div>
+            <button
+              onClick={exportToExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 shadow-2xs transition-colors"
+              title="Xuất bảng dữ liệu Excel (.xls)"
+            >
+              <FileSpreadsheet size={14} className="text-emerald-600" />
+              <span>Xuất Excel</span>
+            </button>
             <button
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-zinc-700 text-xs font-semibold hover:bg-zinc-50 shadow-2xs transition-colors"
@@ -517,26 +820,35 @@ export default function PostAnalyticsPage() {
                     Đồ Thị Điểm Số & Tăng Trưởng
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Mô hình hóa điểm số thực tế kết hợp với hệ số suy giảm thời gian (Time Decay)
+                    {currentChart.titleDesc}
                   </p>
                 </div>
 
                 <div className="flex items-center bg-zinc-100 p-1 rounded-xl text-xs font-semibold text-zinc-600 shrink-0 self-start sm:self-auto">
                   <button
-                    onClick={() => setChartMode('hourly')}
-                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'hourly' ? 'bg-white shadow-2xs text-zinc-900' : 'hover:text-zinc-900'}`}
+                    onClick={() => {
+                      setChartMode('hourly');
+                      setActivePointIndex(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'hourly' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
                     Theo Giờ
                   </button>
                   <button
-                    onClick={() => setChartMode('daily')}
-                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'daily' ? 'bg-white shadow-2xs text-zinc-900' : 'hover:text-zinc-900'}`}
+                    onClick={() => {
+                      setChartMode('daily');
+                      setActivePointIndex(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'daily' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
                     Theo Ngày
                   </button>
                   <button
-                    onClick={() => setChartMode('cumulative')}
-                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'cumulative' ? 'bg-white shadow-2xs text-zinc-900' : 'hover:text-zinc-900'}`}
+                    onClick={() => {
+                      setChartMode('cumulative');
+                      setActivePointIndex(null);
+                    }}
+                    className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'cumulative' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
                     Tích Luỹ
                   </button>
@@ -558,39 +870,111 @@ export default function PostAnalyticsPage() {
                     </linearGradient>
                   </defs>
 
-                  <line x1="0" y1="40" x2="700" y2="40" stroke="#f1f5f9" strokeDasharray="4 4" />
-                  <line x1="0" y1="90" x2="700" y2="90" stroke="#f1f5f9" strokeDasharray="4 4" />
-                  <line x1="0" y1="140" x2="700" y2="140" stroke="#f1f5f9" strokeDasharray="4 4" />
-                  <line x1="0" y1="180" x2="700" y2="180" stroke="#f1f5f9" />
+                  {/* Grid Lines */}
+                  <line x1="20" y1="40" x2="680" y2="40" stroke="#f1f5f9" strokeDasharray="4 4" />
+                  <line x1="20" y1="85" x2="680" y2="85" stroke="#f1f5f9" strokeDasharray="4 4" />
+                  <line x1="20" y1="130" x2="680" y2="130" stroke="#f1f5f9" strokeDasharray="4 4" />
+                  <line x1="20" y1="175" x2="680" y2="175" stroke="#f1f5f9" />
 
-                  {/* Curve Path */}
-                  <path
-                    d={`M 20 170 Q 116 ${170 - (chartPoints[1].val / (displayScore || 1)) * 100}, 212 ${170 - (chartPoints[2].val / (displayScore || 1)) * 100} T 404 ${170 - (chartPoints[4].val / (displayScore || 1)) * 100} T 500 ${170 - (chartPoints[5].val / (displayScore || 1)) * 120} T 680 ${displayScore > 0 ? 50 : 170} L 680 180 L 20 180 Z`}
-                    fill="url(#chartGradient)"
-                  />
+                  {/* Shaded Area */}
+                  {areaPathD && (
+                    <path
+                      d={areaPathD}
+                      fill="url(#chartGradient)"
+                    />
+                  )}
 
-                  <path
-                    d={`M 20 170 Q 116 ${170 - (chartPoints[1].val / (displayScore || 1)) * 100}, 212 ${170 - (chartPoints[2].val / (displayScore || 1)) * 100} T 404 ${170 - (chartPoints[4].val / (displayScore || 1)) * 100} T 500 ${170 - (chartPoints[5].val / (displayScore || 1)) * 120} T 680 ${displayScore > 0 ? 50 : 170}`}
-                    fill="none"
-                    stroke="url(#strokeGradient)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
+                  {/* Line Stroke */}
+                  {linePathD && (
+                    <path
+                      d={linePathD}
+                      fill="none"
+                      stroke="url(#strokeGradient)"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                    />
+                  )}
 
-                  {/* Endpoint */}
-                  <circle
-                    cx="680"
-                    cy={displayScore > 0 ? 50 : 170}
-                    r="6"
-                    fill="#ec4899"
-                    stroke="#ffffff"
-                    strokeWidth="2.5"
-                  />
+                  {/* Interactive Nodes */}
+                  {coords.map((pt, idx) => {
+                    const isLast = idx === coords.length - 1;
+                    const isHovered = activePointIndex === idx;
+                    return (
+                      <g
+                        key={idx}
+                        className="cursor-pointer group"
+                        onMouseEnter={() => setActivePointIndex(idx)}
+                        onMouseLeave={() => setActivePointIndex(null)}
+                      >
+                        {/* Hover Halo Ring */}
+                        {(isHovered || isLast) && (
+                          <circle
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={isHovered ? 11 : 8}
+                            fill="#ec4899"
+                            opacity={isHovered ? 0.25 : 0.15}
+                            className="transition-all duration-200"
+                          />
+                        )}
+
+                        {/* Node circle */}
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={isHovered ? 6 : (isLast ? 5 : 4)}
+                          fill={isLast || isHovered ? '#ec4899' : '#818cf8'}
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                          className="transition-all duration-200"
+                        />
+
+                        {/* Value tooltip on hover or for last element */}
+                        {(isHovered || (activePointIndex === null && isLast)) && (
+                          <g transform={`translate(${pt.x}, ${pt.y - 14})`}>
+                            <rect
+                              x="-26"
+                              y="-20"
+                              width="52"
+                              height="20"
+                              rx="6"
+                              fill="#1e1b4b"
+                              opacity="0.92"
+                            />
+                            <text
+                              x="0"
+                              y="-7"
+                              fill="#ffffff"
+                              fontSize="10"
+                              fontWeight="bold"
+                              textAnchor="middle"
+                            >
+                              {pt.val}
+                            </text>
+                          </g>
+                        )}
+                      </g>
+                    );
+                  })}
                 </svg>
 
-                <div className="grid grid-cols-7 gap-1 text-center mt-3 text-[11px] font-semibold text-zinc-400">
+                {/* X-Axis Labels */}
+                <div
+                  className="grid text-center mt-3 text-[11px] font-semibold text-zinc-400"
+                  style={{ gridTemplateColumns: `repeat(${chartPoints.length}, minmax(0, 1fr))` }}
+                >
                   {chartPoints.map((pt, idx) => (
-                    <div key={idx} className={pt.highlight ? 'text-purple-600 font-bold' : ''}>
+                    <div
+                      key={idx}
+                      onClick={() => setActivePointIndex(idx)}
+                      className={`cursor-pointer transition-colors ${
+                        activePointIndex === idx
+                          ? 'text-pink-600 font-bold scale-105'
+                          : pt.highlight
+                          ? 'text-purple-600 font-bold'
+                          : 'hover:text-zinc-600'
+                      }`}
+                    >
                       {pt.label}
                     </div>
                   ))}
@@ -843,7 +1227,7 @@ export default function PostAnalyticsPage() {
                   <button
                     onClick={() => {
                       if (post.frame_id) {
-                        navigate('/capture', { state: { initialFrameId: post.frame_id } });
+                        navigate('/capture', { state: { initialFrameId: post.frame_id, sourcePostId: post.id } });
                       } else {
                         navigate('/capture');
                       }

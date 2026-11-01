@@ -50,7 +50,7 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
 
   const handleApplyFrame = () => {
     if (frame?.id) {
-      navigate('/capture', { state: { initialFrameId: frame.id, initialFrame: frame } });
+      navigate('/capture', { state: { initialFrameId: frame.id, initialFrame: frame, sourcePostId: post.id } });
     } else {
       navigate('/capture');
     }

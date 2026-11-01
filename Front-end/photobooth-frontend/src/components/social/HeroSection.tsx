@@ -50,7 +50,7 @@ export function HeroSection({ stats }: { stats: { rating: number; views: string;
         <StatItem 
           icon={<Eye size={20} />} 
           value={stats.views} 
-          label="Lượt xem tuần này" 
+          label="Tổng lượt xem" 
           iconBg="bg-cyan-100" 
           iconColor="text-cyan-600" 
         />
