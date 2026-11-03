@@ -70,10 +70,23 @@ export default function MyPostsPage() {
       title: 'Trạng thái',
       key: 'status',
       render: (_: any, record: any) => {
-        const isHidden = record.status === 'hidden';
+        const isModerationHidden = record.moderation_status === 'rejected';
+        const isCustomerHidden = record.status === 'hidden';
+        if (isModerationHidden) {
+          return (
+            <Space direction="vertical" size={4}>
+              <Tag color="error" className="font-medium">Đã ẩn bởi admin</Tag>
+              {record.moderation_reason && (
+                <span className="max-w-56 whitespace-normal text-xs text-red-600">
+                  Lý do: {record.moderation_reason}
+                </span>
+              )}
+            </Space>
+          );
+        }
         return (
-          <Tag color={isHidden ? 'default' : 'success'} className="font-medium">
-            {isHidden ? 'Đã ẩn' : 'Công khai'}
+          <Tag color={isCustomerHidden ? 'default' : 'success'} className="font-medium">
+            {isCustomerHidden ? 'Bạn đã ẩn' : 'Công khai'}
           </Tag>
         );
       },
@@ -109,7 +122,7 @@ export default function MyPostsPage() {
         <Space size="small" wrap>
           <Tag color="magenta">❤️ {record.likes_count}</Tag>
           <Tag color="blue">💬 {record.comments_count}</Tag>
-          {record.is_trending && record.status !== 'hidden' && (
+          {record.is_trending && record.status !== 'hidden' && record.moderation_status !== 'rejected' && (
             <Tag color="orange" className="font-semibold">
               🔥 Top {record.trending_rank || ''}
             </Tag>
@@ -127,6 +140,7 @@ export default function MyPostsPage() {
       title: 'Hành động',
       key: 'action',
       render: (_: any, record: any) => {
+        const isAdminHidden = record.moderation_status === 'rejected';
         const isHidden = record.status === 'hidden';
         const isTrending = Boolean(record.is_trending);
         const rank = record.trending_rank;
@@ -161,12 +175,13 @@ export default function MyPostsPage() {
 
         return (
           <Space size="small">
-            <Button 
-              type="primary" 
-              onClick={() => navigate(`/reviews/${record.id}`)}
-            >
-              Xem
-            </Button>
+            {isAdminHidden ? (
+              <Button disabled>Đã gỡ</Button>
+            ) : (
+              <Button type="primary" onClick={() => navigate(`/reviews/${record.id}`)}>
+                Xem
+              </Button>
+            )}
             <Button 
               onClick={() => navigate(`/reviews/${record.id}/analytics`)}
               className="border-amber-400 text-amber-700 hover:bg-amber-50"
@@ -174,7 +189,7 @@ export default function MyPostsPage() {
               Phân tích
             </Button>
 
-            {isHidden ? (
+            {!isAdminHidden && isHidden ? (
               <Popconfirm
                 title="Hiển thị lại bài viết"
                 description="Bài viết sẽ xuất hiện trở lại trên bảng tin và được hệ thống tính toán lại thứ hạng xu hướng. Bạn có muốn tiếp tục?"
@@ -186,7 +201,7 @@ export default function MyPostsPage() {
                   Hiện
                 </Button>
               </Popconfirm>
-            ) : (
+            ) : !isAdminHidden ? (
               <Popconfirm
                 title={hideTitle}
                 description={hideDescription}
@@ -199,7 +214,7 @@ export default function MyPostsPage() {
                   Ẩn
                 </Button>
               </Popconfirm>
-            )}
+            ) : null}
 
               <Popconfirm
                 title="Xóa bài viết"

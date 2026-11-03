@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource, EntityManager } from 'typeorm';
+import { Repository, DataSource, EntityManager, In, Not } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Post } from './entities/post.entity';
 import { PostLike } from './entities/post-like.entity';
@@ -12,6 +12,7 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { RepostDto } from './dto/repost.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { PostStatus } from './entities/post.entity';
+import { screenContent } from '../moderation/content-screening';
 
 @Injectable()
 export class PostsService implements OnModuleInit {
@@ -41,6 +42,11 @@ export class PostsService implements OnModuleInit {
   /** Gán lại trending_rank và is_trending cho TẤT CẢ bài viết published
    *  dùng ROW_NUMBER() OVER để đảm bảo thứ tự nhất quán, không bao giờ bị lệch. */
   async recalculateAllRanks(): Promise<{ updated: number }> {
+    await this.dataSource.query(`
+      UPDATE posts
+      SET trending_rank = NULL, is_trending = false
+      WHERE status <> 'published' OR moderation_status IN ('review', 'rejected')
+    `);
     const result = await this.dataSource.query(`
       UPDATE posts AS p
       SET
@@ -53,6 +59,7 @@ export class PostsService implements OnModuleInit {
           ROW_NUMBER() OVER (ORDER BY trending_score DESC, created_at DESC) AS new_rank
         FROM posts
         WHERE status = 'published'
+          AND moderation_status NOT IN ('review', 'rejected')
       ) AS ranked
       WHERE p.id = ranked.id
     `);
@@ -88,7 +95,10 @@ export class PostsService implements OnModuleInit {
 
     // 2. Lấy danh sách các bài viết có khả năng bị ảnh hưởng thứ hạng trước khi bulk update
     const previousTopPosts = await this.postRepository.find({
-      where: { status: PostStatus.PUBLISHED },
+      where: {
+        status: PostStatus.PUBLISHED,
+        moderation_status: Not(In(['review', 'rejected'])),
+      },
       select: { id: true, trending_rank: true, is_trending: true, account_id: true },
     });
     const prevRankMap = new Map(previousTopPosts.map(p => [p.id, { rank: p.trending_rank, isTrending: p.is_trending }]));
@@ -98,7 +108,7 @@ export class PostsService implements OnModuleInit {
 
     // 3. Đọc lại danh sách sau khi update để phát hiện các bài viết bị tăng hoặc tụt hạng
     const newTopPosts = await this.postRepository.find({
-      where: { status: PostStatus.PUBLISHED },
+      where: { status: PostStatus.PUBLISHED, moderation_status: Not('rejected') },
       relations: { account: true, session: { photo: { frame: true }, room: true } },
     });
 
@@ -162,6 +172,13 @@ export class PostsService implements OnModuleInit {
     }
   }
 
+  @OnEvent('post.moderation.updated')
+  async onPostModerationUpdated(postId: string) {
+    await this.recalculateAllRanks();
+    const post = await this.findOneForAdmin(postId);
+    this.eventEmitter.emit('post.updated', post);
+  }
+
   async create(data: CreatePostDto & { account_id: string }) {
     const session = await this.sessionRepository.findOne({
       where: { id: data.session_id },
@@ -179,8 +196,11 @@ export class PostsService implements OnModuleInit {
     }
 
     return this.dataSource.transaction(async (manager) => {
+      const moderationReasons = screenContent(data.caption || '');
       const post = manager.create(Post, {
         ...data,
+        moderation_status: moderationReasons.length > 0 ? 'review' : 'clear',
+        moderation_reason: moderationReasons.length > 0 ? moderationReasons.join('; ') : null,
       });
       const saved = await manager.save(post);
 
@@ -258,6 +278,7 @@ export class PostsService implements OnModuleInit {
       .leftJoinAndSelect('photo.frame', 'frame')
       .leftJoinAndSelect('session.room', 'room')
       .where('post.status = :publishedStatus', { publishedStatus: PostStatus.PUBLISHED })
+      .andWhere('post.moderation_status <> :rejectedStatus', { rejectedStatus: 'rejected' })
       .orderBy('post.trending_rank', 'ASC', 'NULLS LAST')
       .addOrderBy('post.created_at', 'DESC')
       .skip((page - 1) * limit)
@@ -296,7 +317,13 @@ export class PostsService implements OnModuleInit {
 
   async getMetrics() {
     const totalPosts = await this.postRepository.count();
-    const pendingPosts = await this.postRepository.count({ where: { status: PostStatus.HIDDEN as any } });
+    const hiddenPosts = await this.postRepository
+      .createQueryBuilder('post')
+      .where('(post.status <> :publishedStatus OR post.moderation_status = :rejectedStatus)', {
+        publishedStatus: PostStatus.PUBLISHED,
+        rejectedStatus: 'rejected',
+      })
+      .getCount();
     const { sum, ratedCount } = await this.postRepository
       .createQueryBuilder('post')
       .select('SUM(post.rating)', 'sum')
@@ -314,9 +341,174 @@ export class PostsService implements OnModuleInit {
 
     return {
       totalPosts,
-      pendingPosts,
+      hiddenPosts,
       averageRating: parseFloat(averageRating),
       totalInteractions: parseInt(interactions || '0', 10),
+    };
+  }
+
+  async findTrendingForAdmin(page = 1, limit = 10) {
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(50, Math.max(1, Number(limit) || 10));
+    const [data, total] = await this.postRepository
+      .createQueryBuilder('post')
+      .leftJoinAndSelect('post.account', 'account')
+      .leftJoinAndSelect('post.session', 'session')
+      .leftJoinAndSelect('session.photo', 'photo')
+      .leftJoinAndSelect('photo.frame', 'frame')
+      .where('post.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('post.moderation_status NOT IN (:...excludedModerationStatuses)', {
+        excludedModerationStatuses: ['review', 'rejected'],
+      })
+      .andWhere('post.is_trending = :isTrending', { isTrending: true })
+      .orderBy('post.trending_rank', 'ASC')
+      .addOrderBy('post.created_at', 'DESC')
+      .skip((currentPage - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    return {
+      data,
+      total,
+      page: currentPage,
+      limit: pageSize,
+      totalPages: Math.ceil(total / pageSize),
+    };
+  }
+
+  async getPostAnalyticsForAdmin(postId: string) {
+    let post = await this.postRepository.findOne({
+      where: { id: postId },
+      relations: { account: { customer: true }, session: { photo: { frame: true }, room: true } },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+
+    const calculatedScore = this.calculateTrendingScore(post);
+    if (post.trending_score !== calculatedScore) {
+      await this.postRepository.update(postId, { trending_score: calculatedScore });
+    }
+    await this.recalculateAllRanks();
+
+    post = await this.postRepository.findOne({
+      where: { id: postId },
+      relations: { account: { customer: true }, session: { photo: { frame: true }, room: true } },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+
+    const scoreBreakdown = [
+      { key: 'useFrame', label: 'Áp dụng frame', count: post.use_frame_count || 0, weight: 5 },
+      { key: 'shares', label: 'Chia sẻ', count: post.shares_count || 0, weight: 4 },
+      { key: 'saves', label: 'Lưu bài', count: post.saves_count || 0, weight: 2.5 },
+      { key: 'comments', label: 'Bình luận', count: post.comments_count || 0, weight: 2 },
+      { key: 'likes', label: 'Lượt thích', count: post.likes_count || 0, weight: 1 },
+      { key: 'views', label: 'Lượt xem', count: post.views_count || 0, weight: 0.1 },
+    ].map((signal) => ({
+      ...signal,
+      points: Math.round(signal.count * signal.weight * 10) / 10,
+    }));
+
+    const rawScore = scoreBreakdown.reduce((total, signal) => total + signal.points, 0);
+    const weightedScoreBreakdown = scoreBreakdown.map((signal) => ({
+      ...signal,
+      sharePercent: rawScore > 0 ? Math.round((signal.points / rawScore) * 1000) / 10 : 0,
+    }));
+    const createdAt = post.created_at ? new Date(post.created_at).getTime() : Date.now();
+    const ageInDays = Math.max(0, (Date.now() - createdAt) / (1000 * 60 * 60 * 24));
+    const timeDecay = Math.pow(ageInDays + 1, 1.2);
+    const verifiedScore = Math.round((rawScore / timeDecay) * 10) / 10;
+    const totalPublished = await this.postRepository.count({
+      where: { status: PostStatus.PUBLISHED, moderation_status: Not(In(['review', 'rejected'])) },
+    });
+    const lowerScoreCount = await this.postRepository
+      .createQueryBuilder('candidate')
+      .where('candidate.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('candidate.moderation_status NOT IN (:...excludedModerationStatuses)', {
+        excludedModerationStatuses: ['review', 'rejected'],
+      })
+      .andWhere('candidate.id <> :postId', { postId })
+      .andWhere(
+        '(candidate.trending_score < :score OR (candidate.trending_score = :score AND candidate.created_at < :createdAt))',
+        { score: post.trending_score, createdAt: post.created_at },
+      )
+      .getCount();
+    const percentile = totalPublished > 1
+      ? Math.round((lowerScoreCount / (totalPublished - 1)) * 100)
+      : 100;
+    const rankingEligible =
+      post.status === PostStatus.PUBLISHED &&
+      post.moderation_status !== 'review' &&
+      post.moderation_status !== 'rejected';
+    const rawTopPosts = await this.postRepository.find({
+      where: { status: PostStatus.PUBLISHED, moderation_status: Not(In(['review', 'rejected'])) },
+      order: { trending_score: 'DESC', created_at: 'DESC' },
+      take: 10,
+      relations: { account: { customer: true }, session: { photo: { frame: true } } },
+    });
+    const topPosts = rawTopPosts.map((item, index) => ({
+      id: item.id,
+      rank: item.trending_rank || index + 1,
+      title: item.caption
+        ? item.caption.length > 35 ? `${item.caption.slice(0, 35)}...` : item.caption
+        : `Bài viết #${item.id.slice(0, 6).toUpperCase()}`,
+      frame_name: item.session?.photo?.frame?.name || 'Không rõ frame',
+      author: item.account?.customer?.fullName || item.account?.username || 'Người dùng',
+      likes: item.likes_count,
+      comments: item.comments_count,
+      views: item.views_count,
+      score: Math.round((item.trending_score || 0) * 10) / 10,
+      isCurrent: item.id === postId,
+    }));
+    const totalEngagements =
+      (post.likes_count || 0) +
+      (post.comments_count || 0) +
+      (post.saves_count || 0) +
+      (post.shares_count || 0) +
+      (post.repost_count || 0) +
+      (post.use_frame_count || 0);
+    const views = post.views_count || 0;
+    return {
+      post: {
+        id: post.id,
+        caption: post.caption,
+        cover_image_url: post.cover_image_url,
+        created_at: post.created_at,
+        status: post.status,
+        rating: post.rating,
+        moderation_status: post.moderation_status,
+        moderation_reason: post.moderation_reason,
+        frame_id: post.session?.photo?.frame?.id || null,
+        frame_name: post.session?.photo?.frame?.name || null,
+        author_name: post.account?.customer?.fullName || post.account?.username || 'Người dùng',
+        author_username: post.account?.username || 'user',
+      },
+      metrics: {
+        likes_count: post.likes_count || 0,
+        comments_count: post.comments_count || 0,
+        views_count: post.views_count || 0,
+        saves_count: post.saves_count || 0,
+        shares_count: post.shares_count || 0,
+        use_frame_count: post.use_frame_count || 0,
+        repost_count: post.repost_count || 0,
+        total_engagements: totalEngagements,
+        engagements_per_100_views: views > 0
+          ? Math.round((totalEngagements / views) * 10000) / 100
+          : null,
+      },
+      trending: {
+        score: post.trending_score || 0,
+        calculatedScore: verifiedScore,
+        rank: post.is_trending ? post.trending_rank : null,
+        is_trending: Boolean(post.is_trending),
+        rankingEligible,
+        rawScore: Math.round(rawScore * 10) / 10,
+        timeDecay: Math.round(timeDecay * 100) / 100,
+        ageInDays: Math.round(ageInDays * 10) / 10,
+        percentile: rankingEligible ? percentile : null,
+        totalPosts: totalPublished,
+        calculatedAt: new Date().toISOString(),
+      },
+      scoreBreakdown: weightedScoreBreakdown,
+      topPosts,
     };
   }
 
@@ -328,6 +520,7 @@ export class PostsService implements OnModuleInit {
       .createQueryBuilder('post')
       .select('COALESCE(SUM(post.views_count), 0)', 'totalViews')
       .where('post.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('post.moderation_status <> :rejectedStatus', { rejectedStatus: 'rejected' })
       .getRawOne();
 
     // Điểm đánh giá trung bình và tỷ lệ khách hài lòng (rating >= 4 sao)
@@ -337,6 +530,7 @@ export class PostsService implements OnModuleInit {
       .addSelect('COUNT(post.rating)', 'ratedCount')
       .addSelect('COUNT(CASE WHEN post.rating >= 4 THEN 1 END)', 'satisfiedCount')
       .where('post.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('post.moderation_status <> :rejectedStatus', { rejectedStatus: 'rejected' })
       .andWhere('post.rating IS NOT NULL')
       .getRawOne();
 
@@ -362,6 +556,18 @@ export class PostsService implements OnModuleInit {
 
   async findAllForAdmin(query: any) {
     const { page = 1, limit = 10, search, status, rating, sortBy = 'created_at', sortOrder = 'DESC' } = query;
+    const pageNumber = Math.max(1, Number(page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(limit) || 10));
+    const sortableColumns = new Set([
+      'created_at',
+      'likes_count',
+      'comments_count',
+      'views_count',
+      'rating',
+      'trending_score',
+    ]);
+    const safeSortBy = sortableColumns.has(sortBy) ? sortBy : 'created_at';
+    const safeSortOrder = String(sortOrder).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
     const qb = this.postRepository
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.account', 'account')
@@ -369,12 +575,22 @@ export class PostsService implements OnModuleInit {
       .leftJoinAndSelect('post.session', 'session')
       .leftJoinAndSelect('session.photo', 'photo')
       .leftJoinAndSelect('photo.frame', 'frame')
-      .orderBy(`post.${sortBy}`, sortOrder.toUpperCase() as 'ASC' | 'DESC')
-      .skip((page - 1) * limit)
-      .take(limit);
+      .orderBy(`post.${safeSortBy}`, safeSortOrder)
+      .skip((pageNumber - 1) * pageSize)
+      .take(pageSize);
 
     if (status) {
-      qb.andWhere('post.status = :status', { status });
+      if (status === PostStatus.HIDDEN) {
+        qb.andWhere(
+          '(post.status <> :publishedStatus OR post.moderation_status = :rejectedStatus)',
+          { publishedStatus: PostStatus.PUBLISHED, rejectedStatus: 'rejected' },
+        );
+      } else if (status === PostStatus.PUBLISHED) {
+        qb.andWhere('post.status = :publishedStatus', { publishedStatus: PostStatus.PUBLISHED })
+          .andWhere('post.moderation_status <> :rejectedStatus', { rejectedStatus: 'rejected' });
+      } else {
+        qb.andWhere('post.status = :status', { status });
+      }
     }
     if (rating) {
       qb.andWhere('post.rating = :rating', { rating });
@@ -384,7 +600,7 @@ export class PostsService implements OnModuleInit {
     }
 
     const [data, total] = await qb.getManyAndCount();
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page: pageNumber, limit: pageSize, totalPages: Math.ceil(total / pageSize) };
   }
 
   async exportCsv(query: any) {
@@ -396,14 +612,36 @@ export class PostsService implements OnModuleInit {
     return csv;
   }
 
-  async updateStatus(id: string, status: any) {
+  async findOneForAdmin(id: string) {
+    const post = await this.postRepository.findOne({
+      where: { id },
+      relations: { account: { customer: true }, session: { photo: { frame: true }, room: true } },
+    });
+    if (!post) throw new NotFoundException('Post not found');
+    return post;
+  }
+
+  async updateStatus(id: string, status: PostStatus) {
+    if (!Object.values(PostStatus).includes(status)) {
+      throw new BadRequestException('Trạng thái bài viết không hợp lệ');
+    }
+    const post = await this.postRepository.findOne({ where: { id } });
+    if (!post) throw new NotFoundException('Post not found');
+
     await this.postRepository.update(id, { status });
-    return this.findOne(id);
+    await this.recalculateAllRanks();
+    const updatedPost = await this.findOneForAdmin(id);
+    this.eventEmitter.emit('post.updated', updatedPost);
+    return updatedPost;
   }
 
   async updatePin(id: string, is_pinned: boolean) {
+    const post = await this.postRepository.findOne({ where: { id } });
+    if (!post) throw new NotFoundException('Post not found');
     await this.postRepository.update(id, { is_pinned });
-    return this.findOne(id);
+    const updatedPost = await this.findOneForAdmin(id);
+    this.eventEmitter.emit('post.updated', updatedPost);
+    return updatedPost;
   }
 
   async findOne(id: string) {
@@ -412,6 +650,7 @@ export class PostsService implements OnModuleInit {
       relations: { account: true, session: { photo: { frame: true }, room: true } },
     });
     if (!post) throw new NotFoundException('Post not found');
+    if (post.moderation_status === 'rejected') throw new NotFoundException('Post not found');
 
     // Increment view count và kiểm tra mốc 100 lượt xem
     const prevViews = post.views_count;
@@ -439,6 +678,7 @@ export class PostsService implements OnModuleInit {
       relations: { account: true },
     });
     if (!post) throw new NotFoundException('Post not found');
+    if (post.moderation_status === 'rejected') throw new NotFoundException('Post not found');
 
     return post;
   }
@@ -451,6 +691,11 @@ export class PostsService implements OnModuleInit {
     if (!post) throw new NotFoundException('Post not found');
     if (post.account_id !== accountId) {
       throw new ForbiddenException('Bạn chỉ có thể thao tác trên bài viết của chính mình');
+    }
+    if (post.moderation_status === 'rejected') {
+      throw new ForbiddenException(
+        'Bài viết đã bị admin ẩn do vi phạm và không thể tự hiển thị lại',
+      );
     }
 
     const isCurrentlyHidden = post.status === PostStatus.HIDDEN;
@@ -504,8 +749,18 @@ export class PostsService implements OnModuleInit {
     if (!post) throw new NotFoundException('Post not found');
     if (post.account_id !== accountId) throw new ForbiddenException('You can only update your own posts');
 
+    const previousModerationStatus = post.moderation_status;
     Object.assign(post, updatePostDto);
+    const moderationReasons = screenContent(post.caption || '');
+    if (moderationReasons.length > 0) {
+      post.moderation_status = 'review';
+      post.moderation_reason = moderationReasons.join('; ');
+      post.moderation_reviewed_at = null;
+    }
     const updatedPost = await this.postRepository.save(post);
+    if (post.moderation_status !== previousModerationStatus) {
+      await this.recalculateAllRanks();
+    }
 
     const postWithRelations = await this.postRepository.findOne({
       where: { id: updatedPost.id },
@@ -735,7 +990,10 @@ export class PostsService implements OnModuleInit {
 
     // Get total published posts for comparison
     const totalPublished = await this.postRepository.count({
-      where: { status: PostStatus.PUBLISHED },
+      where: {
+        status: PostStatus.PUBLISHED,
+        moderation_status: Not(In(['review', 'rejected'])),
+      },
     });
 
     // Ensure fresh global ranks are computed across all posts
@@ -758,6 +1016,9 @@ export class PostsService implements OnModuleInit {
     const lowerScoreCount = await this.postRepository
       .createQueryBuilder('p')
       .where('p.status = :status', { status: PostStatus.PUBLISHED })
+      .andWhere('p.moderation_status NOT IN (:...excludedModerationStatuses)', {
+        excludedModerationStatuses: ['review', 'rejected'],
+      })
       .andWhere('p.id != :id', { id: postId })
       .andWhere('(p.trending_score < :score OR (p.trending_score = :score AND p.created_at < :createdAt))', {
         score: post.trending_score,
@@ -771,7 +1032,10 @@ export class PostsService implements OnModuleInit {
 
     // Get real top trending posts from DB with identical ORDER BY as recalculateAllRanks
     const rawTopPosts = await this.postRepository.find({
-      where: { status: PostStatus.PUBLISHED },
+      where: {
+        status: PostStatus.PUBLISHED,
+        moderation_status: Not(In(['review', 'rejected'])),
+      },
       order: { trending_score: 'DESC', created_at: 'DESC' },
       take: 10,
       relations: { account: { customer: true }, session: { photo: { frame: true } } },

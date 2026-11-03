@@ -6,6 +6,7 @@ import { Heart, MessageSquare, ChevronDown, ChevronUp, MoreHorizontal, Trash2 } 
 import { socialApi } from '../../api/social.api';
 import { useAuthStore } from '../../stores/auth.store';
 import { useSocialStore } from '../../stores/social.store';
+import { ReportContentModal } from './ReportContentModal';
 
 export type { CommentNode } from './commentTree';
 
@@ -75,6 +76,7 @@ export function CommentThread({
   const [showReactions, setShowReactions] = useState(false);
   const [reaction, setReaction] = useState<string | null>(isLikedInStore ? '❤️' : null);
   const [showOptions, setShowOptions] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const currentAccountId = useAuthStore((state) => state.user?.id);
   const commentAccountId = comment.account_id ?? comment.account?.id;
   const isOwner = currentAccountId != null && String(commentAccountId) === String(currentAccountId);
@@ -256,9 +258,21 @@ export function CommentThread({
                   <button className="w-full text-left px-3 py-2 text-[12px] text-zinc-600 hover:bg-zinc-50 font-medium">
                     📋 Sao chép
                   </button>
-                  <button className="w-full text-left px-3 py-2 text-[12px] text-zinc-600 hover:bg-zinc-50 font-medium">
-                    🚩 Báo cáo
-                  </button>
+                  {!isOwner && (
+                    <button
+                      onClick={() => {
+                        if (!currentAccountId) {
+                          message.warning('Vui lòng đăng nhập để báo cáo nội dung');
+                          return;
+                        }
+                        setShowOptions(false);
+                        setReportOpen(true);
+                      }}
+                      className="w-full text-left px-3 py-2 text-[12px] text-zinc-600 hover:bg-zinc-50 font-medium"
+                    >
+                      🚩 Báo cáo
+                    </button>
+                  )}
                   {isOwner && (
                     <Popconfirm
                       title="Xóa bình luận này?"
@@ -329,6 +343,12 @@ export function CommentThread({
           )}
         </div>
       </div>
+      <ReportContentModal
+        open={reportOpen}
+        targetType="comment"
+        targetId={comment.id}
+        onClose={() => setReportOpen(false)}
+      />
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Comment, CommentType } from './entities/comment.entity';
 import { Post } from '../posts/entities/post.entity';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { UpdateCommentDto } from './dto/update-comment.dto';
+import { screenContent } from '../moderation/content-screening';
 
 @Injectable()
 export class CommentsService {
@@ -20,6 +21,11 @@ export class CommentsService {
       ...data,
       type: CommentType.COMMENT,
     });
+    const flags = screenContent(comment.content);
+    if (flags.length > 0) {
+      comment.moderation_status = 'review';
+      comment.moderation_reason = flags.join('; ');
+    }
     const saved = await this.commentRepository.save(comment);
     await this.postRepository.increment({ id: data.post_id }, 'comments_count', 1);
 
@@ -34,7 +40,11 @@ export class CommentsService {
 
   async findByPost(postId: string) {
     return this.commentRepository.find({
-      where: { post_id: postId, type: CommentType.COMMENT },
+      where: {
+        post_id: postId,
+        type: CommentType.COMMENT,
+        moderation_status: Not('rejected'),
+      },
       order: { created_at: 'ASC' },
       relations: { account: true },
     });
@@ -46,6 +56,12 @@ export class CommentsService {
     if (comment.account_id !== accountId) throw new ForbiddenException('You can only update your own comments');
 
     Object.assign(comment, updateCommentDto);
+    const flags = screenContent(comment.content);
+    if (flags.length > 0) {
+      comment.moderation_status = 'review';
+      comment.moderation_reason = flags.join('; ');
+      comment.moderation_reviewed_at = null;
+    }
     const updatedComment = await this.commentRepository.save(comment);
 
     const commentWithRelations = await this.commentRepository.findOne({
@@ -66,7 +82,9 @@ export class CommentsService {
     // Xóa các lượt like / reply của comment này
     await this.commentRepository.delete({ parent_comment_id: id });
     await this.commentRepository.remove(comment);
-    await this.postRepository.decrement({ id: postId }, 'comments_count', 1);
+    if (comment.moderation_status !== 'rejected') {
+      await this.postRepository.decrement({ id: postId }, 'comments_count', 1);
+    }
 
     this.eventEmitter.emit('comment.deleted', { id, postId });
   }

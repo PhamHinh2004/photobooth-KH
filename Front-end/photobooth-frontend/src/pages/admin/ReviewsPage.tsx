@@ -9,13 +9,15 @@ import {
   HeartFilled,
   MessageFilled,
   EyeFilled,
-  CheckCircleOutlined,
-  StopOutlined,
   DeleteOutlined,
+  StopOutlined,
   PushpinOutlined,
-  PushpinFilled
+  PushpinFilled,
+  BarChartOutlined,
 } from '@ant-design/icons';
-import { Spin, Select, message, Popconfirm } from 'antd';
+import { Alert, Spin, Select, message, Popconfirm } from 'antd';
+import { Link } from 'react-router-dom';
+import { ModerationDecisionActions } from '@/components/admin/ModerationDecisionActions';
 
 const { Option } = Select;
 
@@ -50,15 +52,6 @@ const ReviewsPage = () => {
     queryKey: ['adminReviews', params],
     queryFn: () => reviewsAdminApi.getReviews(params),
     placeholderData: keepPreviousData,
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string, status: string }) => reviewsAdminApi.updateStatus(id, status),
-    onSuccess: () => {
-      message.success('Cập nhật trạng thái thành công');
-      queryClient.invalidateQueries({ queryKey: ['adminReviews'] });
-      queryClient.invalidateQueries({ queryKey: ['adminReviewsMetrics'] });
-    }
   });
 
   const pinMutation = useMutation({
@@ -115,21 +108,33 @@ const ReviewsPage = () => {
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
           <div>
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight">Danh Sách Đánh Giá & Bài Viết</h1>
+            <h1 className="text-2xl font-black text-gray-900 tracking-tight">Bài viết & đánh giá</h1>
             <div className="flex items-center gap-2 mt-1">
               <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">HỆ THỐNG</span>
               <span className="text-gray-300">•</span>
-              <span className="text-xs font-bold text-[#e94560] uppercase tracking-wider">QUẢN LÝ ĐÁNH GIÁ & BÀI VIẾT</span>
+              <span className="text-xs font-bold text-[#e94560] uppercase tracking-wider">CỘNG ĐỒNG</span>
             </div>
+            <p className="mt-2 max-w-3xl text-sm text-gray-500">
+              Quản lý bài đăng, rating frame và trạng thái hiển thị. Rating thấp là phản hồi của khách,
+              không tự động đồng nghĩa bài viết vi phạm.
+            </p>
           </div>
         </div>
+
+        <Alert
+          className="mb-6"
+          type="info"
+          showIcon
+          message="Bài đăng được hiển thị ngay; kiểm duyệt là luồng riêng"
+          description="Bài có thể bị ẩn do chính khách hàng chọn ẩn hoặc do admin xác nhận vi phạm tại mục Kiểm duyệt. Bộ lọc “Đang ẩn” bao gồm cả hai trường hợp. Gắn cờ và rating thấp không tự động kết luận vi phạm."
+        />
 
         {/* Metrics Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between relative overflow-hidden">
             <div className="relative z-10">
               <div className="flex justify-between items-center mb-4">
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">TỔNG BÀI ĐÁNH GIÁ</span>
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">TỔNG BÀI VIẾT</span>
                 <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" /></svg>
                 </div>
@@ -145,17 +150,17 @@ const ReviewsPage = () => {
           <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between relative overflow-hidden">
             <div className="relative z-10">
               <div className="flex justify-between items-center mb-4">
-                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">BÀI ĐÃ ẨN</span>
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">BÀI KHÔNG CÔNG KHAI</span>
                 <div className="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-500">
                   <StopOutlined />
                 </div>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-black text-red-500">
-                  {isMetricsLoading ? <Spin size="small" /> : metrics?.pendingPosts.toLocaleString()}
+                  {isMetricsLoading ? <Spin size="small" /> : metrics?.hiddenPosts.toLocaleString()}
                 </span>
                 <span className="text-xs font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-full">
-                  cần xử lý
+                  trạng thái ẩn
                 </span>
               </div>
             </div>
@@ -232,8 +237,8 @@ const ReviewsPage = () => {
             <div className="flex bg-gray-100 rounded-lg p-1">
               {[
                 { label: 'Tất cả', value: '' },
-                { label: 'Đã duyệt', value: 'published' },
-                { label: 'Đã ẩn', value: 'hidden' }
+                { label: 'Đang hiển thị', value: 'published' },
+                { label: 'Đang ẩn / bị gỡ', value: 'hidden' }
               ].map(opt => (
                 <button
                   key={opt.label}
@@ -359,15 +364,33 @@ const ReviewsPage = () => {
                          </div>
                       </td>
                       <td className="px-6 py-4 text-center">
-                        {post.status === 'published' ? (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#36c2ce] bg-opacity-10 text-[#2597a1] uppercase border border-[#36c2ce]/20">
-                            ĐANG HIỂN THỊ
+                        <div className="flex flex-col items-center gap-1">
+                          <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase ${
+                            post.moderation_status === 'rejected'
+                              ? 'border-red-200 bg-red-50 text-red-700'
+                              : post.status === 'published'
+                                ? 'border-[#36c2ce]/20 bg-[#36c2ce] bg-opacity-10 text-[#2597a1]'
+                                : 'border-gray-200 bg-gray-100 text-gray-500'
+                          }`}>
+                            {post.moderation_status === 'rejected'
+                              ? 'ẨN DO VI PHẠM'
+                              : post.status === 'published'
+                                ? 'ĐANG HIỂN THỊ'
+                                : post.status === 'hidden'
+                                  ? 'KHÁCH ĐANG ẨN'
+                                  : 'CHƯA CÔNG KHAI'}
                           </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500 uppercase border border-gray-200">
-                            ĐÃ ẨN
-                          </span>
-                        )}
+                          {post.moderation_status === 'review' && (
+                            <span className="inline-flex items-center rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[10px] font-bold uppercase text-orange-700">
+                              CẦN ADMIN XEM XÉT
+                            </span>
+                          )}
+                          {post.moderation_status === 'approved' && (
+                            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase text-emerald-700">
+                              ĐÃ KIỂM TRA · KHÔNG VI PHẠM
+                            </span>
+                          )}
+                        </div>
                         {post.is_pinned && (
                           <div className="mt-1">
                             <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold bg-yellow-400 text-white uppercase">
@@ -378,6 +401,22 @@ const ReviewsPage = () => {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-1.5">
+                          {post.moderation_status === 'rejected' && (
+                            <ModerationDecisionActions
+                              targetType="post"
+                              targetId={post.id}
+                              canApprove
+                              canReject={false}
+                              approveLabel="Hiển thị lại"
+                            />
+                          )}
+                          <Link
+                            to={`/admin/trending/${post.id}`}
+                            className="w-7 h-7 rounded border border-gray-200 text-indigo-500 hover:border-indigo-300 hover:bg-indigo-50 flex items-center justify-center transition-colors shadow-sm"
+                            title="Xem phân tích bài viết"
+                          >
+                            <BarChartOutlined className="text-xs" />
+                          </Link>
                           <button 
                             onClick={() => pinMutation.mutate({ id: post.id, isPinned: !post.is_pinned })}
                             className={`w-7 h-7 rounded border flex items-center justify-center transition-colors shadow-sm ${post.is_pinned ? 'bg-yellow-50 border-yellow-300 text-yellow-500 hover:bg-yellow-100' : 'bg-white border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-600'}`}
@@ -386,26 +425,6 @@ const ReviewsPage = () => {
                             {post.is_pinned ? <PushpinFilled className="text-xs" /> : <PushpinOutlined className="text-xs" />}
                           </button>
                           
-                          {post.status === 'hidden' && (
-                            <button 
-                              onClick={() => statusMutation.mutate({ id: post.id, status: 'published' })}
-                              className="w-7 h-7 rounded bg-white border border-gray-200 text-green-500 hover:border-green-300 hover:bg-green-50 flex items-center justify-center transition-colors shadow-sm"
-                              title="Hiện bài"
-                            >
-                              <CheckCircleOutlined className="text-xs" />
-                            </button>
-                          )}
-                          
-                          {post.status === 'published' && (
-                            <button 
-                              onClick={() => statusMutation.mutate({ id: post.id, status: 'hidden' })}
-                              className="w-7 h-7 rounded bg-white border border-gray-200 text-orange-500 hover:border-orange-300 hover:bg-orange-50 flex items-center justify-center transition-colors shadow-sm"
-                              title="Ẩn bài"
-                            >
-                              <StopOutlined className="text-xs" />
-                            </button>
-                          )}
-
                           <Popconfirm
                             title="Xóa bài viết"
                             description="Bạn có chắc chắn muốn xóa bài viết này không?"

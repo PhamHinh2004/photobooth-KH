@@ -22,6 +22,12 @@ export class AdminPostsController {
     return this.postsService.getMetrics();
   }
 
+  @Get('trending')
+  @ApiOperation({ summary: 'Lấy danh sách bài viết đang thịnh hành' })
+  findTrending(@Query('page') page = 1, @Query('limit') limit = 10) {
+    return this.postsService.findTrendingForAdmin(+page, +limit);
+  }
+
   @Get('export')
   @ApiOperation({ summary: 'Xuất danh sách bài viết ra CSV' })
   async exportCsv(@Query() query: any, @Res() res: Response) {
@@ -40,7 +46,13 @@ export class AdminPostsController {
   @Get(':id')
   @ApiOperation({ summary: 'Xem chi tiết bài viết' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.postsService.findOne(id);
+    return this.postsService.findOneForAdmin(id);
+  }
+
+  @Get(':id/analytics')
+  @ApiOperation({ summary: 'Xem phân tích xu hướng của bài viết' })
+  getAnalytics(@Param('id', ParseUUIDPipe) id: string) {
+    return this.postsService.getPostAnalyticsForAdmin(id);
   }
 
   @Patch(':id/status')

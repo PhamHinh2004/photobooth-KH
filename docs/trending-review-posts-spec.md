@@ -11,10 +11,10 @@ Tài liệu phân biệt hành vi đang có và hành vi đề xuất. Các ngư
 - **Bài đánh giá / post**: bài do khách đăng sau lượt chụp, có ảnh, caption, frame đã dùng và có thể có điểm rating.
 - **Rating sao**: điểm 1–5 mà khách chấm cho frame. Đây không phải điểm thịnh hành của bài.
 - **Tín hiệu tương tác**: lượt xem hợp lệ, lượt thích đang hiệu lực, bình luận hợp lệ và lượt áp dụng frame đã hoàn tất.
-- **Điểm thịnh hành**: điểm tổng hợp tín hiệu trong một cửa sổ thời gian, dùng để xác định điều kiện và xếp hạng bài.
+- **Điểm thịnh hành (đang triển khai)**: điểm tính từ các bộ đếm tương tác hiện tại, sau đó giảm theo tuổi bài; hiện chưa phải điểm trên một cửa sổ thời gian.
 - **Lượt áp dụng hoàn tất**: người xem bắt đầu lượt chụp mới bằng frame từ bài nguồn. Chỉ nhấn nút dẫn tới màn capture chưa được tính là áp dụng thành công.
 
-Phạm vi gồm đo lường tương tác, xếp hạng bài, thông báo trong ứng dụng, cập nhật realtime và trạng thái hiển thị. Không gồm thay đổi công thức rating trung bình của frame, đề xuất cá nhân hóa, quảng cáo hoặc xây mới hệ thống kiểm duyệt.
+Phạm vi gồm đo lường tương tác, xếp hạng bài, thông báo trong ứng dụng, cập nhật realtime, trạng thái hiển thị, báo cáo và kiểm duyệt nội dung. Không gồm thay đổi công thức rating trung bình của frame, đề xuất cá nhân hóa hoặc quảng cáo.
 
 ## 3. Hiện trạng đọc từ codebase
 
@@ -184,6 +184,20 @@ Response post dự kiến:
 - Bổ sung view, apply, trạng thái thịnh hành và rank hiện tại.
 - Bài chưa đủ điều kiện hiển thị `Chưa vào mục thịnh hành`, không hiển thị rank giả.
 - Ghi rõ khoảng thời gian của số liệu, ví dụ “7 ngày qua”, tách biệt với tổng lifetime.
+
+### Khu vực admin Cộng đồng
+
+- Dùng chung một nhóm điều hướng `Cộng đồng`, gồm `Bài viết & đánh giá` và `Xu hướng`; không tạo social riêng cho admin.
+- Bảng xu hướng chỉ cho xem thứ hạng do hệ thống tính. Làm nổi bật Top 1–3; admin không sửa điểm hoặc kéo thả hạng.
+- Mỗi bài xu hướng có trang phân tích hiển thị điểm lưu để xếp hạng, số liệu tương tác hiện có, đóng góp theo trọng số và hệ số giảm theo tuổi bài.
+- Không dựng biểu đồ lịch sử từ tổng bộ đếm. Chỉ hiển thị biểu đồ theo giờ/ngày sau khi backend có event/aggregate theo thời điểm.
+- Điểm rating frame phải được trình bày riêng, không cộng vào trend score.
+- Tách trạng thái hiển thị (`published`/`hidden`, do khách hàng tự ẩn/hiện) khỏi trạng thái kiểm duyệt (`clear`/`review`/`approved`/`rejected`).
+- Nội dung bị hệ thống gắn cờ hoặc được báo cáo vẫn xuất bản và hiển thị trong lúc chờ admin; nó chưa được tính vào thứ hạng xu hướng cho đến khi được xử lý. Bộ lọc chỉ là tín hiệu cần kiểm tra, không phải kết luận vi phạm.
+- Admin chọn “Không vi phạm – giữ hiển thị” để đóng báo cáo mà không gỡ nội dung; chọn “Xác nhận vi phạm – ẩn nội dung” để lưu lý do, ẩn nội dung khỏi công chúng và loại khỏi xu hướng. Bài bị kết luận vi phạm xuất hiện trong bộ lọc “Đang ẩn / bị gỡ”; admin có thể khôi phục hiển thị sau khi xem xét lại.
+- Rating thấp là phản hồi về frame, không phải tiêu chí vi phạm.
+- Phân tích admin hiển thị đóng góp điểm theo trọng số, tổng hành động tương tác, hành động trên 100 lượt xem và đối chiếu bộ đếm với trung bình của các bài công khai đủ điều kiện xếp hạng. Thống kê kiểm duyệt/báo cáo lấy từ toàn bộ dữ liệu; chỉ danh sách bình luận chi tiết giới hạn 100 bình luận mới nhất.
+- Trước khi triển khai với `DB_SYNCHRONIZE=false`, chạy script `../Back-end/photobooth-backend/src/database/social-moderation-migration.sql` để bổ sung cột và bảng báo cáo.
 
 ### Notification
 
