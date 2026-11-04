@@ -522,7 +522,7 @@ export default function AiFrameAssistant() {
           <header className="ai-assistant-header">
             <div className="ai-assistant-brandmark"><Bot size={21} strokeWidth={2.2} /><span className="ai-assistant-online-dot" /></div>
             <div className="ai-assistant-heading">
-              <div className="ai-assistant-title-row"><strong>KH AI Studio</strong><span className="ai-assistant-version">GEMINI AI</span></div>
+              <div className="ai-assistant-title-row"><strong>KH AI Studio</strong></div>
               <span className="ai-assistant-presence">AI Stylist &amp; Photobooth Copilot · Sẵn sàng</span>
             </div>
             <div className="ai-assistant-header-actions">

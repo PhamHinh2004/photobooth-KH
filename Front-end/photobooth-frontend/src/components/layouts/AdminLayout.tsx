@@ -11,6 +11,8 @@ import {
   PictureOutlined,
   TagsOutlined,
   FormatPainterOutlined,
+  FireOutlined,
+  SafetyCertificateOutlined,
 } from '@ant-design/icons'
 import { useAuthStore } from '@/stores/auth.store'
 import { Dropdown } from 'antd'
@@ -33,48 +35,25 @@ const AdminLayout = () => {
     navigate('/login')
   }
 
-  const menuItems = [
+  const menuSections = [
     {
-      key: 'dashboard',
-      icon: <DashboardOutlined />,
-      label: 'Dashboard',
-      path: '/admin',
+      title: '',
+      items: [
+        { key: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard', path: '/admin' },
+        { key: 'create-frame', icon: <PictureOutlined />, label: 'Tạo Frame Mới', path: '/admin/create-frame' },
+        { key: 'frame-editor', icon: <FormatPainterOutlined />, label: 'Thiết kế Frame (Canvas)', path: '/admin/frame-editor' },
+        { key: 'type-styles', icon: <TagsOutlined />, label: 'Quản lý Type Style', path: '/admin/type-styles' },
+        { key: 'accounts', icon: <UserOutlined />, label: 'Quản lý tài khoản', path: '/admin/accounts' },
+        { key: 'customers', icon: <TeamOutlined />, label: 'Quản lý khách hàng', path: '/admin/customers' },
+      ],
     },
     {
-      key: 'create-frame',
-      icon: <PictureOutlined />,
-      label: 'Tạo Frame Mới',
-      path: '/admin/create-frame',
-    },
-    {
-      key: 'frame-editor',
-      icon: <FormatPainterOutlined />,
-      label: 'Thiết kế Frame (Canvas)',
-      path: '/admin/frame-editor',
-    },
-    {
-      key: 'type-styles',
-      icon: <TagsOutlined />,
-      label: 'Quản lý Type Style',
-      path: '/admin/type-styles',
-    },
-    {
-      key: 'accounts',
-      icon: <UserOutlined />,
-      label: 'Quản lý tài khoản',
-      path: '/admin/accounts',
-    },
-    {
-      key: 'customers',
-      icon: <TeamOutlined />,
-      label: 'Quản lý khách hàng',
-      path: '/admin/customers',
-    },
-    {
-      key: 'reviews',
-      icon: <StarOutlined />,
-      label: 'Quản lý đánh giá',
-      path: '/admin/reviews',
+      title: 'CỘNG ĐỒNG',
+      items: [
+        { key: 'community-posts', icon: <StarOutlined />, label: 'Bài viết & đánh giá', path: '/admin/reviews' },
+        { key: 'community-moderation', icon: <SafetyCertificateOutlined />, label: 'Kiểm duyệt', path: '/admin/moderation' },
+        { key: 'community-trending', icon: <FireOutlined />, label: 'Xu hướng', path: '/admin/trending' },
+      ],
     },
   ]
 
@@ -113,24 +92,34 @@ const AdminLayout = () => {
         </div>
 
         <nav className="flex-1 py-4 flex flex-col gap-1 px-3 overflow-y-auto">
-          {menuItems.map((item) => {
-            const isActive = location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(item.path))
-            return (
-              <NavLink
-                key={item.key}
-                to={item.path}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                  isActive
-                    ? 'bg-red-50 text-red-600 font-medium'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`}
-                title={collapsed ? item.label : undefined}
-              >
-                <span className="text-lg flex-shrink-0">{item.icon}</span>
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
-            )
-          })}
+          {menuSections.map((section) => (
+            <div key={section.title || 'main-menu'} className="mb-2">
+              {!collapsed && section.title && (
+                <p className="px-3 pb-2 pt-3 text-[10px] font-black tracking-[0.16em] text-gray-400">
+                  {section.title}
+                </p>
+              )}
+              {section.items.map((item) => {
+                const isActive = location.pathname === item.path ||
+                  (item.path !== '/admin' && location.pathname.startsWith(item.path))
+                return (
+                  <NavLink
+                    key={item.key}
+                    to={item.path}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+                      isActive
+                        ? 'bg-red-50 text-red-600 font-medium'
+                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    }`}
+                    title={collapsed ? item.label : undefined}
+                  >
+                    <span className="text-lg flex-shrink-0">{item.icon}</span>
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </NavLink>
+                )
+              })}
+            </div>
+          ))}
         </nav>
       </aside>
 

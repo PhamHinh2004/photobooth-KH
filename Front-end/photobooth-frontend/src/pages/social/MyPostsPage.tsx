@@ -46,6 +46,17 @@ export default function MyPostsPage() {
     }
   };
 
+  const handleToggleHide = async (post: any) => {
+    try {
+      const res = await socialApi.toggleHidePost(post.id);
+      message.success(res.message || 'Cập nhật trạng thái bài viết thành công');
+      fetchPosts(pagination.current, pagination.pageSize);
+    } catch (error) {
+      console.error('Failed to toggle hide post', error);
+      message.error('Có lỗi xảy ra khi cập nhật trạng thái');
+    }
+  };
+
   const columns = [
     {
       title: 'Hình ảnh',
@@ -54,6 +65,31 @@ export default function MyPostsPage() {
       render: (url: string) => (
         <img src={url} alt="Cover" className="w-16 h-20 object-cover rounded-md border border-gray-200" />
       ),
+    },
+    {
+      title: 'Trạng thái',
+      key: 'status',
+      render: (_: any, record: any) => {
+        const isModerationHidden = record.moderation_status === 'rejected';
+        const isCustomerHidden = record.status === 'hidden';
+        if (isModerationHidden) {
+          return (
+            <Space direction="vertical" size={4}>
+              <Tag color="error" className="font-medium">Đã ẩn bởi admin</Tag>
+              {record.moderation_reason && (
+                <span className="max-w-56 whitespace-normal text-xs text-red-600">
+                  Lý do: {record.moderation_reason}
+                </span>
+              )}
+            </Space>
+          );
+        }
+        return (
+          <Tag color={isCustomerHidden ? 'default' : 'success'} className="font-medium">
+            {isCustomerHidden ? 'Bạn đã ẩn' : 'Công khai'}
+          </Tag>
+        );
+      },
     },
     {
       title: 'Loại chụp',
@@ -86,7 +122,7 @@ export default function MyPostsPage() {
         <Space size="small" wrap>
           <Tag color="magenta">❤️ {record.likes_count}</Tag>
           <Tag color="blue">💬 {record.comments_count}</Tag>
-          {record.is_trending && (
+          {record.is_trending && record.status !== 'hidden' && record.moderation_status !== 'rejected' && (
             <Tag color="orange" className="font-semibold">
               🔥 Top {record.trending_rank || ''}
             </Tag>
@@ -103,34 +139,98 @@ export default function MyPostsPage() {
     {
       title: 'Hành động',
       key: 'action',
-      render: (_: any, record: any) => (
-        <Space size="small">
-          <Button 
-            type="primary" 
-            onClick={() => navigate(`/reviews/${record.id}`)}
-          >
-            Xem
-          </Button>
-          <Button 
-            onClick={() => navigate(`/reviews/${record.id}/analytics`)}
-            className="border-amber-400 text-amber-700 hover:bg-amber-50"
-          >
-            Phân tích
-          </Button>
-          <Popconfirm
-            title="Xóa bài viết"
-            description="Bạn có chắc chắn muốn xóa bài viết này không?"
-            onConfirm={() => handleDelete(record.id)}
-            okText="Đồng ý"
-            cancelText="Hủy"
-            okButtonProps={{ danger: true }}
-          >
-            <Button danger>Xóa</Button>
-          </Popconfirm>
-        </Space>
-      ),
-    },
-  ];
+      render: (_: any, record: any) => {
+        const isAdminHidden = record.moderation_status === 'rejected';
+        const isHidden = record.status === 'hidden';
+        const isTrending = Boolean(record.is_trending);
+        const rank = record.trending_rank;
+
+        const hideTitle = isTrending
+          ? 'CẢNH BÁO: BÀI VIẾT ĐANG TRÊN XU HƯỚNG!'
+          : 'Xác nhận ẩn bài viết';
+
+        const hideDescription = isTrending ? (
+          <div className="max-w-xs text-sm text-zinc-700 space-y-1.5 py-1">
+            <p className="font-semibold text-amber-600 flex items-center gap-1">
+              🔥 Bài viết này đang giữ vị trí Top {rank || ''} trên Bảng xếp hạng xu hướng!
+            </p>
+            <p className="text-xs text-zinc-600 leading-relaxed">
+              Nếu bạn ẩn bài viết:
+            </p>
+            <ul className="list-disc list-inside text-xs text-zinc-500 space-y-0.5">
+              <li>Bài viết sẽ bị <b>gỡ khỏi Bảng xếp hạng ngay lập tức</b>.</li>
+              <li>Bài viết Top {rank ? rank + 1 : 'kế tiếp'} sẽ được đôn lên thay thế.</li>
+              <li>Khi mở ẩn lại, thứ hạng sẽ được tính toán lại theo điểm cạnh tranh thực tế.</li>
+            </ul>
+            <p className="text-xs font-medium text-zinc-800 pt-1">
+              Bạn có chắc chắn vẫn muốn ẩn bài viết này không?
+            </p>
+          </div>
+        ) : (
+          <div className="max-w-xs text-sm text-zinc-600 py-1">
+            <p>Bài viết sẽ không còn hiển thị công khai trên bảng tin và trang cộng đồng.</p>
+            <p className="text-xs text-zinc-400 mt-1">Bạn có thể mở hiển thị lại bài viết bất kỳ lúc nào.</p>
+          </div>
+        );
+
+        return (
+          <Space size="small">
+            {isAdminHidden ? (
+              <Button disabled>Đã gỡ</Button>
+            ) : (
+              <Button type="primary" onClick={() => navigate(`/reviews/${record.id}`)}>
+                Xem
+              </Button>
+            )}
+            <Button 
+              onClick={() => navigate(`/reviews/${record.id}/analytics`)}
+              className="border-amber-400 text-amber-700 hover:bg-amber-50"
+            >
+              Phân tích
+            </Button>
+
+            {!isAdminHidden && isHidden ? (
+              <Popconfirm
+                title="Hiển thị lại bài viết"
+                description="Bài viết sẽ xuất hiện trở lại trên bảng tin và được hệ thống tính toán lại thứ hạng xu hướng. Bạn có muốn tiếp tục?"
+                onConfirm={() => handleToggleHide(record)}
+                okText="Hiện lại"
+                cancelText="Hủy"
+              >
+                <Button className="border-emerald-500 text-emerald-600 hover:bg-emerald-50">
+                  Hiện
+                </Button>
+              </Popconfirm>
+            ) : !isAdminHidden ? (
+              <Popconfirm
+                title={hideTitle}
+                description={hideDescription}
+                onConfirm={() => handleToggleHide(record)}
+                okText={isTrending ? "Vẫn ẩn bài này" : "Đồng ý ẩn"}
+                cancelText="Hủy"
+                okButtonProps={{ danger: isTrending }}
+              >
+                <Button danger={isTrending} className={!isTrending ? "border-zinc-400 text-zinc-600 hover:bg-zinc-100" : ""}>
+                  Ẩn
+                </Button>
+              </Popconfirm>
+            ) : null}
+
+              <Popconfirm
+                title="Xóa bài viết"
+                description="Bạn có chắc chắn muốn xóa bài viết này không?"
+                onConfirm={() => handleDelete(record.id)}
+                okText="Đồng ý"
+                cancelText="Hủy"
+                okButtonProps={{ danger: true }}
+              >
+                <Button danger>Xóa</Button>
+              </Popconfirm>
+            </Space>
+          );
+        },
+      },
+    ];
 
   return (
     <div className="bg-zinc-50 min-h-screen pt-24 pb-16">

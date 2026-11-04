@@ -23,8 +23,10 @@ export enum NotificationType {
   POST_TRENDING = 'post_trending',
   /** Bài viết đạt mốc 100 lượt xem đầu tiên */
   POST_VIEW_MILESTONE = 'post_view_milestone',
-  /** Bài viết bị hạ bậc / rớt khỏi Top xu hướng */
+  /** Bài viết bị hạ bậc / rớt khỏi Top xu hướng hoặc tụt hạng trong Top 10 */
   POST_RANK_DECREASED = 'post_rank_decreased',
+  /** Bài viết thăng hạng trong Top xu hướng (vd từ #07 lên #06, #03 lên #02) */
+  POST_RANK_INCREASED = 'post_rank_increased',
   BOOKING_CONFIRMED = 'booking_confirmed',
   BOOKING_CANCELLED = 'booking_cancelled',
   BOOKING_EXPIRED = 'booking_expired',

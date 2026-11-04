@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { DiscussionSection } from './DiscussionSection';
 import { LikeButton } from './LikeButton';
 import { useNavigate } from 'react-router-dom';
-import { Download, Share2, Maximize2, Users, UserRound, ArrowLeft, MessageCircle, TrendingUp, BarChart3 } from 'lucide-react';
+import { Download, Share2, Maximize2, Users, UserRound, ArrowLeft, MessageCircle, TrendingUp, BarChart3, Flag } from 'lucide-react';
 import { sharePostToFacebook } from '../../utils/facebookShare';
 import { SaveButton } from './SaveButton';
 import { useSocialStore } from '../../stores/social.store';
 import { useAuthStore } from '@/stores/auth.store';
+import { ReportContentModal } from './ReportContentModal';
+import { message } from 'antd';
 
 interface PostDetailLayoutProps {
   post: any;
@@ -38,6 +40,7 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
   const { user } = useAuthStore();
   const isOwner = Boolean(user?.id && (String(user.id) === String(post.account_id || post.account?.id)));
   const [shareMessage, setShareMessage] = useState('');
+  const [reportOpen, setReportOpen] = useState(false);
   const frame = post.session?.photo?.frame;
   const isGroupCapture = post.session?.session_type === 'group';
   const groupName = post.session?.room?.name || post.session?.room?.room_code;
@@ -50,7 +53,7 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
 
   const handleApplyFrame = () => {
     if (frame?.id) {
-      navigate('/capture', { state: { initialFrameId: frame.id, initialFrame: frame } });
+      navigate('/capture', { state: { initialFrameId: frame.id, initialFrame: frame, sourcePostId: post.id } });
     } else {
       navigate('/capture');
     }
@@ -182,6 +185,22 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
             <span>Xem Phân Tích & Điểm Xu Hướng</span>
           </button>
         )}
+        {!isOwner && (
+          <button
+            onClick={() => {
+              if (!user?.id) {
+                message.warning('Vui lòng đăng nhập để báo cáo nội dung');
+                return;
+              }
+              setReportOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-1.5 text-xs font-semibold text-zinc-600 transition-all hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+            title="Báo cáo bài viết"
+          >
+            <Flag size={14} />
+            <span>Báo cáo</span>
+          </button>
+        )}
 
         {shareMessage && <p className="text-center text-xs font-medium text-emerald-600">{shareMessage}</p>}
       </div>
@@ -264,6 +283,12 @@ export function PostDetailLayout({ post, onCommentDeleted }: PostDetailLayoutPro
           <DiscussionSection postId={post.id} onCommentDeleted={onCommentDeleted} />
         </div>
       </div>
+      <ReportContentModal
+        open={reportOpen}
+        targetType="post"
+        targetId={post.id}
+        onClose={() => setReportOpen(false)}
+      />
     </div>
   );
 }

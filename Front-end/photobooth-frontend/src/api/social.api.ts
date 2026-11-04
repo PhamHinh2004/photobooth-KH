@@ -26,6 +26,9 @@ type SocialComment = SocialItem & {
   likes_count?: number;
 };
 
+export type ReportTargetType = 'post' | 'comment';
+export type ContentReportReason = 'spam' | 'abuse' | 'profanity' | 'harassment' | 'other';
+
 const profileCache = new Map<string, any>();
 
 export async function attachCustomerProfiles<T extends SocialItem>(items: T[]): Promise<T[]> {
@@ -61,7 +64,17 @@ export async function attachCustomerProfiles<T extends SocialItem>(items: T[]): 
   });
 }
 
+export interface FeedStats {
+  rating: number;
+  views: string;
+  satisfaction: string;
+}
+
 export const socialApi = {
+  getFeedStats: async (): Promise<FeedStats> => {
+    const { data } = await axiosInstance.get('/posts/feed-stats');
+    return data;
+  },
   getFeed: async (page = 1, limit = 10, sessionType?: 'single' | 'group') => {
     const query = sessionType ? `&sessionType=${encodeURIComponent(sessionType)}` : '';
     const { data } = await axiosInstance.get(`/posts?page=${page}&limit=${limit}${query}`);
@@ -107,6 +120,14 @@ export const socialApi = {
   },
   deletePost: async (id: string) => {
     await axiosInstance.delete(`/posts/${id}`);
+  },
+  toggleHidePost: async (id: string) => {
+    const { data } = await axiosInstance.patch(`/posts/${id}/toggle-hide`);
+    return data;
+  },
+  recordApplyFrame: async (postId: string) => {
+    const { data } = await axiosInstance.post(`/posts/${postId}/apply-frame`);
+    return data;
   },
   toggleSave: async (postId: string) => {
     const { data } = await axiosInstance.post(`/posts/${postId}/save`);
@@ -158,6 +179,15 @@ export const socialApi = {
   toggleCommentLike: async (commentId: string) => {
     const { data } = await axiosInstance.post(`/comments/${commentId}/like`);
     return data as { liked: boolean; likesCount: number };
+  },
+  reportContent: async (payload: {
+    target_type: ReportTargetType;
+    target_id: string;
+    reason: ContentReportReason;
+    details?: string;
+  }) => {
+    const { data } = await axiosInstance.post('/content-reports', payload);
+    return data as { message: string };
   },
   getMyLikedComments: async () => {
     const { data } = await axiosInstance.get('/comments/my-likes');

@@ -48,6 +48,15 @@ export class Comment {
   @Column({ type: 'int', default: 0 })
   likes_count: number;
 
+  @Column({ type: 'varchar', length: 20, default: 'clear' })
+  moderation_status: 'clear' | 'review' | 'approved' | 'rejected';
+
+  @Column({ type: 'text', nullable: true })
+  moderation_reason: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  moderation_reviewed_at: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   created_at: Date;
 }

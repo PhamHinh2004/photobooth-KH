@@ -184,7 +184,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
       const frame = fullPost?.session?.photo?.frame;
       
       if (frame?.id) {
-        navigate(`/capture`, { state: { initialFrameId: frame.id, initialFrame: frame } });
+        navigate(`/capture`, { state: { initialFrameId: frame.id, initialFrame: frame, sourcePostId: post.id } });
       } else {
         navigate(`/capture`);
       }

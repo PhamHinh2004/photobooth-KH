@@ -9,6 +9,7 @@ import SetupProfilePage from '../pages/auth/SetupProfilePage'
 import HomePage from '../pages/home/HomePage'
 import FeaturesPage from '../pages/features/FeaturesPage'
 import AboutUsPage from '../pages/about/AboutUsPage'
+import GuidePage from '../pages/guide/GuidePage'
 import ProfilePage from '../pages/profile/ProfilePage'
 import ChangePasswordPage from '../pages/profile/ChangePasswordPage'
 import AccountsPage from '../pages/admin/AccountsPage'
@@ -16,6 +17,9 @@ import AccountDetailPage from '../pages/admin/AccountDetailPage'
 import CustomersPage from '../pages/admin/CustomersPage'
 import CustomerDetailPage from '../pages/admin/CustomerDetailPage'
 import ReviewsPage from '../pages/admin/ReviewsPage'
+import TrendingPostsPage from '../pages/admin/TrendingPostsPage'
+import TrendingPostAnalyticsPage from '../pages/admin/TrendingPostAnalyticsPage'
+import ModerationQueuePage from '../pages/admin/ModerationQueuePage'
 import CreateFramePage from '../pages/admin/CreateFramePage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
 import TypeStylesPage from '../pages/admin/TypeStylesPage'
@@ -111,6 +115,18 @@ const routes: RouteObject[] = [
         element: <ReviewsPage />,
       },
       {
+        path: 'trending',
+        element: <TrendingPostsPage />,
+      },
+      {
+        path: 'trending/:id',
+        element: <TrendingPostAnalyticsPage />,
+      },
+      {
+        path: 'moderation',
+        element: <ModerationQueuePage />,
+      },
+      {
         path: 'type-styles',
         element: <TypeStylesPage />,
       },
@@ -137,6 +153,10 @@ const routes: RouteObject[] = [
       {
         path: 'about-us',
         element: <AboutUsPage />,
+      },
+      {
+        path: 'guide',
+        element: <GuidePage />,
       },
       {
         path: 'profile',

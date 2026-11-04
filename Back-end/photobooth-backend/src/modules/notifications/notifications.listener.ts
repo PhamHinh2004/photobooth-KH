@@ -387,24 +387,60 @@ export class NotificationListener {
   async onPostRankDecreased(payload: {
     post: Post;
     previousRank: number | null;
-    currentRank: number;
+    currentRank: number | null;
   }) {
     try {
       if (!payload?.post?.account_id) return;
 
-      const prevRankText = payload.previousRank ? `#${payload.previousRank}` : 'Top xu hướng';
+      const prevRankText = payload.previousRank ? `#${payload.previousRank < 10 ? '0' + payload.previousRank : payload.previousRank}` : 'Top xu hướng';
+      const isStillInTop = payload.currentRank && payload.currentRank <= 10;
+      const newRankText = isStillInTop ? `#${payload.currentRank! < 10 ? '0' + payload.currentRank : payload.currentRank}` : 'khỏi Top 10';
+
+      const title = isStillInTop ? '📉 Thứ hạng xu hướng bị giảm' : '📉 Bài viết rớt khỏi Top 10 xu hướng';
+      const message = isStillInTop
+        ? `Bài viết của bạn đã bị tụt từ ${prevRankText} xuống ${newRankText} do các bài viết khác vừa nhận thêm nhiều tương tác. Hãy tăng cường tương tác để lấy lại vị thế nhé!`
+        : `Bài viết của bạn đã rớt khỏi Top 10 xu hướng (trước đó là ${prevRankText}). Hãy tương tác nhiều hơn để khôi phục vị trí nhé!`;
+
       await this.notificationsService.create({
         recipient_account_id: payload.post.account_id,
         actor_account_id: null,
         type: NotificationType.POST_RANK_DECREASED,
-        title: '📉 Bài viết bị hạ bậc',
-        message: `Bài viết của bạn đã rờt khỏi Top 10 xu hướng (trước đó ${prevRankText}). Hãy tương tác nhiều hơn để khôi phục vị trí nhé!`,
+        title,
+        message,
         entity_type: 'post',
         entity_id: payload.post.id,
         action_url: `/reviews/${payload.post.id}/analytics`,
       });
     } catch (err: any) {
       this.logger.error(`Error in onPostRankDecreased: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('post.rank_increased')
+  async onPostRankIncreased(payload: {
+    post: Post;
+    previousRank: number | null;
+    currentRank: number;
+    score?: number;
+  }) {
+    try {
+      if (!payload?.post?.account_id) return;
+
+      const prevRankText = payload.previousRank ? `#${payload.previousRank < 10 ? '0' + payload.previousRank : payload.previousRank}` : '';
+      const newRankText = `#${payload.currentRank < 10 ? '0' + payload.currentRank : payload.currentRank}`;
+
+      await this.notificationsService.create({
+        recipient_account_id: payload.post.account_id,
+        actor_account_id: null,
+        type: NotificationType.POST_RANK_INCREASED,
+        title: '🚀 Bài viết vừa thăng hạng xu hướng!',
+        message: `Tuyệt vời! Bài viết của bạn đã bứt phá từ ${prevRankText} lên ${newRankText} trên Bảng xếp hạng xu hướng!`,
+        entity_type: 'post',
+        entity_id: payload.post.id,
+        action_url: `/reviews/${payload.post.id}/analytics`,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onPostRankIncreased: ${err?.message}`, err?.stack);
     }
   }
 }
