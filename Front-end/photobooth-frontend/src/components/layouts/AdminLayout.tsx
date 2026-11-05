@@ -9,8 +9,8 @@ import {
   TeamOutlined,
   StarOutlined,
   PictureOutlined,
-  TagsOutlined,
-  FormatPainterOutlined,
+
+
   FireOutlined,
   SafetyCertificateOutlined,
 } from '@ant-design/icons'
@@ -40,9 +40,9 @@ const AdminLayout = () => {
       title: '',
       items: [
         { key: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard', path: '/admin' },
-        { key: 'create-frame', icon: <PictureOutlined />, label: 'Tạo Frame Mới', path: '/admin/create-frame' },
-        { key: 'frame-editor', icon: <FormatPainterOutlined />, label: 'Thiết kế Frame (Canvas)', path: '/admin/frame-editor' },
-        { key: 'type-styles', icon: <TagsOutlined />, label: 'Quản lý Type Style', path: '/admin/type-styles' },
+        { key: 'frames', icon: <PictureOutlined />, label: 'Quản lý Frame', path: '/admin/frames' },
+
+
         { key: 'accounts', icon: <UserOutlined />, label: 'Quản lý tài khoản', path: '/admin/accounts' },
         { key: 'customers', icon: <TeamOutlined />, label: 'Quản lý khách hàng', path: '/admin/customers' },
       ],
