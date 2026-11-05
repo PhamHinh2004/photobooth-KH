@@ -443,4 +443,61 @@ export class NotificationListener {
       this.logger.error(`Error in onPostRankIncreased: ${err?.message}`, err?.stack);
     }
   }
+
+  @OnEvent('frame.released')
+  async onFrameReleased(payload: { frame: any; actorId?: string }) {
+    try {
+      if (!payload?.frame?.id) return;
+      const frameName = payload.frame.name || 'Mới';
+      await this.notificationsService.broadcastToAllUsers({
+        type: NotificationType.FRAME_RELEASED,
+        title: `✨ Frame mới phát hành: ${frameName}`,
+        message: `Khung ảnh mới "${frameName}" vừa chính thức ra mắt! Bấm vào đây để chọn chụp đơn ngay.`,
+        entity_type: 'frame',
+        entity_id: payload.frame.id,
+        action_url: `/capture?frameId=${payload.frame.id}`,
+        actor_account_id: null,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onFrameReleased: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('frame.activated')
+  async onFrameActivated(payload: { frame: any; actorId?: string }) {
+    try {
+      if (!payload?.frame?.id) return;
+      const frameName = payload.frame.name || '';
+      await this.notificationsService.broadcastToAllUsers({
+        type: NotificationType.FRAME_ACTIVATED,
+        title: `🎉 Khung ảnh đã mở lại: ${frameName}`,
+        message: `Khung ảnh "${frameName}" đã được mở lại! Bấm vào đây để chọn chụp đơn ngay.`,
+        entity_type: 'frame',
+        entity_id: payload.frame.id,
+        action_url: `/capture?frameId=${payload.frame.id}`,
+        actor_account_id: null,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onFrameActivated: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('frame.deactivated')
+  async onFrameDeactivated(payload: { frame: any; actorId?: string }) {
+    try {
+      if (!payload?.frame?.id) return;
+      const frameName = payload.frame.name || '';
+      await this.notificationsService.broadcastToAllUsers({
+        type: NotificationType.FRAME_DEACTIVATED,
+        title: `ℹ️ Khung ảnh tạm ẩn: ${frameName}`,
+        message: `Khung ảnh "${frameName}" hiện đang tạm thời được đóng để bảo trì.`,
+        entity_type: 'frame',
+        entity_id: payload.frame.id,
+        action_url: null,
+        actor_account_id: null,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onFrameDeactivated: ${err?.message}`, err?.stack);
+    }
+  }
 }

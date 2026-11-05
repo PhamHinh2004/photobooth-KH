@@ -15,6 +15,11 @@ export async function getFramesByAspectRatio(aspectRatio: string, name?: string)
   return res.data
 }
 
+export async function getFrameById(id: string): Promise<Frame> {
+  const res = await axiosInstance.get<Frame>(`/frames/${id}`)
+  return res.data
+}
+
 export async function getCustomerByAccountId(accountId: string) {
   const res = await axiosInstance.get(`/customers/account/${accountId}`)
   return res.data

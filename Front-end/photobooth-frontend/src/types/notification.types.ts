@@ -10,6 +10,9 @@ export enum NotificationType {
   SYSTEM_ANNOUNCEMENT = 'system_announcement',
   ADMIN_FEEDBACK_REPLIED = 'admin_feedback_replied',
   POST_TRENDING = 'post_trending',
+  FRAME_RELEASED = 'frame_released',
+  FRAME_ACTIVATED = 'frame_activated',
+  FRAME_DEACTIVATED = 'frame_deactivated',
 }
 
 export interface NotificationActor {

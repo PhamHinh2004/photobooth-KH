@@ -19,6 +19,7 @@ import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
 import { StorageService } from '../storage/storage.service';
+import { FramesService } from '../frames/frames.service';
 import { PhotosService } from './photos.service';
 import { CreatePhotoDto } from './dto/create-photo.dto';
 import { PhotoStatus } from './entities/photo.entity';
@@ -29,6 +30,7 @@ export class PhotosController {
   constructor(
     private readonly storageService: StorageService,
     private readonly photosService: PhotosService,
+    private readonly framesService: FramesService,
   ) {}
 
   @Post()
@@ -78,7 +80,7 @@ export class PhotosController {
     );
 
     // 2. Tạo record Photo
-    return this.photosService.create({
+    const photo = await this.photosService.create({
       account_id: dto.accountId,
       frame_id: dto.frameId ?? undefined,
       media_type: dto.mediaType,
@@ -89,6 +91,13 @@ export class PhotosController {
       file_size_bytes: processedFile.size,
       share_token: crypto.randomUUID(),
     });
+
+    // 3. Tự động tăng số lượt chụp của frame lên 1
+    if (dto.frameId) {
+      await this.framesService.incrementUsageCount(dto.frameId);
+    }
+
+    return photo;
   }
 
   @Post('frame-asset')
