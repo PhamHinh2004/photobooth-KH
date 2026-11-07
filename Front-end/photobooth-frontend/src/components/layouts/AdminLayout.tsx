@@ -13,6 +13,7 @@ import {
 
   FireOutlined,
   SafetyCertificateOutlined,
+  CustomerServiceOutlined,
 } from '@ant-design/icons'
 import { useAuthStore } from '@/stores/auth.store'
 import { Dropdown } from 'antd'
@@ -45,6 +46,7 @@ const AdminLayout = () => {
 
         { key: 'accounts', icon: <UserOutlined />, label: 'Quản lý tài khoản', path: '/admin/accounts' },
         { key: 'customers', icon: <TeamOutlined />, label: 'Quản lý khách hàng', path: '/admin/customers' },
+        { key: 'chat', icon: <CustomerServiceOutlined />, label: 'Hỗ trợ khách hàng', path: '/admin/chat' },
       ],
     },
     {
@@ -73,6 +75,8 @@ const AdminLayout = () => {
   ]
 
   if (!user || user.role?.toLowerCase() !== 'admin') return null
+
+  const isChatPage = location.pathname.startsWith('/admin/chat')
 
   return (
     <div className="flex h-screen bg-gray-50 font-sans text-gray-900">
@@ -150,7 +154,7 @@ const AdminLayout = () => {
         </header>
 
         {/* Page Content */}
-        <div className="flex-1 overflow-auto p-4 lg:p-8">
+        <div className={`flex-1 min-h-0 ${isChatPage ? 'overflow-hidden p-0' : 'overflow-auto p-4 lg:p-8'}`}>
           <Outlet />
         </div>
       </main>

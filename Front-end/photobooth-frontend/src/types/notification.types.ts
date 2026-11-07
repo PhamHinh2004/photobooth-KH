@@ -13,6 +13,9 @@ export enum NotificationType {
   FRAME_RELEASED = 'frame_released',
   FRAME_ACTIVATED = 'frame_activated',
   FRAME_DEACTIVATED = 'frame_deactivated',
+  CHAT_HANDOFF_REQUESTED = 'chat_handoff_requested',
+  CHAT_ADMIN_REPLIED = 'chat_admin_replied',
+  CHAT_RESOLVED = 'chat_resolved',
 }
 
 export interface NotificationActor {
