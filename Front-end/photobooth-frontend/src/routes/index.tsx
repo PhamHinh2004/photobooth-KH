@@ -23,6 +23,7 @@ import ModerationQueuePage from '../pages/admin/ModerationQueuePage'
 import CreateFramePage from '../pages/admin/CreateFramePage'
 import FramesManagementPage from '../pages/admin/frames/FramesManagementPage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
+import AdminChatPage from '../pages/admin/AdminChatPage'
 
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
@@ -130,6 +131,10 @@ const routes: RouteObject[] = [
       {
         path: 'moderation',
         element: <ModerationQueuePage />,
+      },
+      {
+        path: 'chat',
+        element: <AdminChatPage />,
       },
       {
         path: 'type-styles',

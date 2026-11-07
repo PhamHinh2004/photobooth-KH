@@ -1,13 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { NotificationsService } from './notifications.service';
 import { Notification, NotificationType } from './entities/notification.entity';
 import { Post } from '../posts/entities/post.entity';
 import { Comment } from '../comments/entities/comment.entity';
 import { Room } from '../rooms/entities/room.entity';
 import { RoomParticipant } from '../rooms/entities/room-participant.entity';
+import { Account } from '../accounts/entities/account.entity';
+import { Role } from '../../common/enums/role.enum';
 
 @Injectable()
 export class NotificationListener {
@@ -25,6 +27,8 @@ export class NotificationListener {
     private readonly roomRepository: Repository<Room>,
     @InjectRepository(RoomParticipant)
     private readonly roomParticipantRepository: Repository<RoomParticipant>,
+    @InjectRepository(Account)
+    private readonly accountRepository: Repository<Account>,
   ) {}
 
   @OnEvent('comment.created')
@@ -498,6 +502,85 @@ export class NotificationListener {
       });
     } catch (err: any) {
       this.logger.error(`Error in onFrameDeactivated: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('chat.handoff_requested')
+  async onChatHandoffRequested(session: any) {
+    try {
+      if (!session || !session.id) return;
+
+      const admins = await this.accountRepository.find({
+        where: {
+          role: In([Role.ADMIN, Role.STAFF]),
+          isActive: true,
+        },
+      });
+
+      const categoryLabels: Record<string, string> = {
+        booking: 'Đổi / Hủy lịch booking',
+        payment: 'Sự cố thanh toán',
+        refund: 'Yêu cầu hoàn tiền',
+        complaint: 'Khiếu nại dịch vụ',
+        other: 'Hỗ trợ khách hàng',
+        explicit: 'Yêu cầu gặp Admin',
+      };
+
+      const categoryName = categoryLabels[session.handoffCategory] || 'Hỗ trợ khách hàng';
+
+      for (const admin of admins) {
+        if (!admin.id) continue;
+
+        // Chống spam: Nếu admin này đã có thông báo chưa đọc cho cùng phiên chat thì bỏ qua
+        const existingUnread = await this.notificationRepository.findOne({
+          where: {
+            recipient_account_id: admin.id,
+            type: NotificationType.CHAT_HANDOFF_REQUESTED,
+            entity_id: session.id,
+            is_read: false,
+          },
+        });
+
+        if (existingUnread) continue;
+
+        await this.notificationsService.create({
+          recipient_account_id: admin.id,
+          actor_account_id: session.accountId,
+          type: NotificationType.CHAT_HANDOFF_REQUESTED,
+          title: `🎧 Có khách cần hỗ trợ (${categoryName})`,
+          message: session.handoffReason || `Khách hàng đang chờ Admin tiếp nhận cuộc trò chuyện.`,
+          entity_type: 'chat_session',
+          entity_id: session.id,
+          action_url: `/admin/chat?sessionId=${session.id}`,
+        });
+      }
+    } catch (err: any) {
+      this.logger.error(`Error in onChatHandoffRequested: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('chat.admin_replied')
+  async onChatAdminReplied(payload: { session: any; message: any }) {
+    try {
+      if (!payload?.session?.accountId || !payload?.message?.content) return;
+
+      const contentSnippet =
+        payload.message.content.length > 60
+          ? `${payload.message.content.substring(0, 60)}...`
+          : payload.message.content;
+
+      await this.notificationsService.create({
+        recipient_account_id: payload.session.accountId,
+        actor_account_id: payload.message.senderAccountId || null,
+        type: NotificationType.CHAT_ADMIN_REPLIED,
+        title: '💬 Admin đã phản hồi tin nhắn của bạn',
+        message: contentSnippet,
+        entity_type: 'chat_session',
+        entity_id: payload.session.id,
+        action_url: `/chat?sessionId=${payload.session.id}`,
+      });
+    } catch (err: any) {
+      this.logger.error(`Error in onChatAdminReplied: ${err?.message}`, err?.stack);
     }
   }
 }

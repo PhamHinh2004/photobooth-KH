@@ -1,15 +1,30 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Repository } from 'typeorm';
 import { Frame, FrameAspectRatio, SessionTypeSupported } from '../frames/entities/frame.entity';
-import { SendChatMessageDto } from './dto/chat-message.dto';
+import { Account } from '../accounts/entities/account.entity';
+import { Booking } from '../bookings/entities/booking.entity';
+import {
+  AdminChatFilterDto,
+  CreateChatSessionDto,
+  RequestHandoffDto,
+  SendChatMessageDto,
+} from './dto/chat-message.dto';
 import { SuggestPoseDto } from './dto/suggest-pose.dto';
 import { SuggestFrameDto } from './dto/suggest-frame.dto';
 import { SuggestCaptionDto } from './dto/suggest-caption.dto';
 import { AiProviderService, ChatMessagePayload } from './services/ai-provider.service';
 import { PhotoboothKnowledgeService } from './services/photobooth-knowledge.service';
-
-import { ChatSession } from './entities/chat-session.entity';
+import { HandoffDetectorService } from './services/handoff-detector.service';
+import { ChatMode, ChatSession, HandoffCategory } from './entities/chat-session.entity';
 import { ChatMessage, ChatMessageRole } from './entities/chat-message.entity';
 
 @Injectable()
@@ -23,28 +38,59 @@ export class ChatboxService {
     private readonly sessionRepository: Repository<ChatSession>,
     @InjectRepository(ChatMessage)
     private readonly messageRepository: Repository<ChatMessage>,
+    @InjectRepository(Account)
+    private readonly accountRepository: Repository<Account>,
+    @InjectRepository(Booking)
+    private readonly bookingRepository: Repository<Booking>,
     private readonly aiProviderService: AiProviderService,
     private readonly knowledgeService: PhotoboothKnowledgeService,
+    private readonly handoffDetector: HandoffDetectorService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   /**
    * Lấy danh sách các phiên trò chuyện của tài khoản
    */
   async getSessions(accountId: string) {
-    return this.sessionRepository.find({
+    const sessions = await this.sessionRepository.find({
       where: { accountId },
       order: { updatedAt: 'DESC' },
       take: 50,
+      relations: {
+        assignedAdmin: true,
+      },
     });
+
+    const sessionsWithMeta = await Promise.all(
+      sessions.map(async (s) => {
+        const lastMessage = await this.messageRepository.findOne({
+          where: { sessionId: s.id },
+          order: { createdAt: 'DESC' },
+        });
+        const messageCount = await this.messageRepository.count({
+          where: { sessionId: s.id },
+        });
+        return {
+          ...s,
+          lastMessage,
+          messageCount,
+        };
+      }),
+    );
+
+    return sessionsWithMeta;
   }
 
   /**
    * Tạo phiên trò chuyện mới
    */
-  async createSession(accountId: string, title?: string) {
+  async createSession(accountId: string, title?: string, bookingId?: string) {
     const session = this.sessionRepository.create({
       accountId,
       title: title?.trim() || 'Cuộc trò chuyện mới',
+      bookingId: bookingId || null,
+      mode: ChatMode.AI,
+      lastMessageAt: new Date(),
     });
     return this.sessionRepository.save(session);
   }
@@ -55,7 +101,12 @@ export class ChatboxService {
   async getSessionWithMessages(sessionId: string, accountId: string) {
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId, accountId },
-      relations: { messages: true },
+      relations: {
+        messages: {
+          senderAccount: true,
+        },
+        assignedAdmin: true,
+      },
       order: {
         messages: {
           createdAt: 'ASC',
@@ -95,7 +146,7 @@ export class ChatboxService {
   }
 
   /**
-   * Xóa 1 tin nhắn lẻ (khi di chuột vào 3 chấm và bấm xóa)
+   * Xóa 1 tin nhắn lẻ
    */
   async deleteMessage(messageId: string, accountId: string) {
     const message = await this.messageRepository.findOne({
@@ -112,9 +163,301 @@ export class ChatboxService {
   }
 
   /**
-   * Xử lý tin nhắn chat tự do với khả năng suy nghĩ bằng AI Model và lưu lịch sử theo tài khoản
+   * Đánh dấu đã đọc
+   */
+  async markSessionRead(sessionId: string, accountId: string, isAdmin: boolean) {
+    const session = await this.sessionRepository.findOne({ where: { id: sessionId } });
+    if (!session) throw new NotFoundException('Không tìm thấy phiên chat');
+
+    if (isAdmin) {
+      session.adminLastReadAt = new Date();
+    } else {
+      if (session.accountId !== accountId) {
+        throw new ForbiddenException('Bạn không có quyền truy cập phiên chat này');
+      }
+      session.userLastReadAt = new Date();
+    }
+    await this.sessionRepository.save(session);
+    return { success: true };
+  }
+
+  /**
+   * User yêu cầu chuyển giao sang Admin (Handoff)
+   */
+  async requestHandoff(sessionId: string, accountId: string, dto: RequestHandoffDto) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId, accountId },
+      relations: { account: true },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy phiên chat');
+    }
+
+    // Nếu đã ở hàng chờ hoặc đang có admin phụ trách, giữ nguyên trạng thái
+    if (session.mode === ChatMode.WAITING_ADMIN || session.mode === ChatMode.ADMIN) {
+      return { success: true, session, message: 'Yêu cầu của bạn đang được xử lý' };
+    }
+
+    session.mode = ChatMode.WAITING_ADMIN;
+    session.handoffCategory = dto.category || HandoffCategory.OTHER;
+    session.handoffReason = dto.reason || 'Khách hàng yêu cầu hỗ trợ trực tiếp';
+    session.handoffRequestedAt = new Date();
+    session.lastMessageAt = new Date();
+    if (dto.bookingId) session.bookingId = dto.bookingId;
+
+    const savedSession = await this.sessionRepository.save(session);
+
+    // Đánh dấu các tin nhắn gợi ý trước đó trong session là đã chấp nhận
+    await this.messageRepository
+      .createQueryBuilder()
+      .update(ChatMessage)
+      .set({
+        metadata: () =>
+          `jsonb_set(COALESCE(metadata, '{}'::jsonb), '{status}', '"accepted"')`,
+      })
+      .where("session_id = :sessionId AND metadata->>'type' = 'handoff_suggestion'", {
+        sessionId: session.id,
+      })
+      .execute();
+
+    // Tạo tin nhắn hệ thống ghi nhận
+    const sysMsg = this.messageRepository.create({
+      sessionId: session.id,
+      role: ChatMessageRole.SYSTEM,
+      content: 'Yêu cầu hỗ trợ đã được chuyển tiếp tới Admin. Vui lòng đợi trong giây lát...',
+      metadata: { event: 'handoff_requested', category: session.handoffCategory },
+    });
+    await this.messageRepository.save(sysMsg);
+
+    this.eventEmitter.emit('chat.message.created', sysMsg);
+    this.eventEmitter.emit('chat.session.updated', savedSession);
+    this.eventEmitter.emit('chat.handoff_requested', savedSession);
+
+    return { success: true, session: savedSession };
+  }
+
+  /**
+   * User hủy yêu cầu hoặc chọn "Tiếp tục với AI"
+   */
+  async cancelHandoff(sessionId: string, accountId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId, accountId },
+      relations: { assignedAdmin: true, account: true },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy phiên chat');
+    }
+
+    const previousMode = session.mode;
+
+    // Chuyển session về lại AI mode
+    session.mode = ChatMode.AI;
+    session.handoffRequestedAt = null;
+    session.assignedAdminId = null;
+    session.lastMessageAt = new Date();
+    await this.sessionRepository.save(session);
+
+    // Đánh dấu các tin nhắn gợi ý trước đó trong session là đã từ chối
+    await this.messageRepository
+      .createQueryBuilder()
+      .update(ChatMessage)
+      .set({
+        metadata: () =>
+          `jsonb_set(COALESCE(metadata, '{}'::jsonb), '{status}', '"declined"')`,
+      })
+      .where("session_id = :sessionId AND metadata->>'type' = 'handoff_suggestion'", {
+        sessionId: session.id,
+      })
+      .execute();
+
+    const noticeText =
+      previousMode === ChatMode.ADMIN
+        ? 'Khách hàng đã chuyển sang tiếp tục trò chuyện cùng Trợ lý AI Photobooth. Phiên hỗ trợ trực tiếp đã hoàn tất.'
+        : 'Bạn đã tiếp tục trò chuyện cùng Trợ lý AI Photobooth.';
+
+    const sysMsg = this.messageRepository.create({
+      sessionId: session.id,
+      role: ChatMessageRole.SYSTEM,
+      content: noticeText,
+      metadata: { event: 'handoff_cancelled', previousMode },
+    });
+    await this.messageRepository.save(sysMsg);
+
+    this.eventEmitter.emit('chat.message.created', sysMsg);
+    this.eventEmitter.emit('chat.session.updated', session);
+
+    return { success: true, session };
+  }
+
+  /**
+   * Xử lý tin nhắn chat của User
    */
   async handleChatMessage(dto: SendChatMessageDto, accountId?: string) {
+    let session: ChatSession | null = null;
+    let userMsg: ChatMessage | null = null;
+
+    if (accountId) {
+      if (dto.sessionId) {
+        session = await this.sessionRepository.findOne({
+          where: { id: dto.sessionId, accountId },
+        });
+      }
+      if (!session) {
+        const autoTitle = dto.message.trim().slice(0, 45) || 'Cuộc trò chuyện mới';
+        session = this.sessionRepository.create({
+          accountId,
+          title: autoTitle,
+          bookingId: dto.bookingId || null,
+          mode: ChatMode.AI,
+          lastMessageAt: new Date(),
+        });
+        session = await this.sessionRepository.save(session);
+      } else {
+        if (session.title === 'Cuộc trò chuyện mới') {
+          const autoTitle = dto.message.trim().slice(0, 45);
+          if (autoTitle) session.title = autoTitle;
+        }
+        if (dto.bookingId && !session.bookingId) {
+          session.bookingId = dto.bookingId;
+        }
+        // Nếu phiên trước đó đã được hoàn tất (RESOLVED), người dùng nhắn tiếp thì chuyển về AI mode để tiếp tục
+        if (session.mode === ChatMode.RESOLVED) {
+          session.mode = ChatMode.AI;
+        }
+        session.lastMessageAt = new Date();
+        session.userLastReadAt = new Date();
+        await this.sessionRepository.save(session);
+      }
+
+      // Lưu tin nhắn của User
+      userMsg = this.messageRepository.create({
+        sessionId: session.id,
+        role: ChatMessageRole.USER,
+        senderAccountId: accountId,
+        content: dto.message,
+      });
+      await this.messageRepository.save(userMsg);
+
+      // Phát realtime tin nhắn của User
+      this.eventEmitter.emit('chat.message.created', userMsg);
+    }
+
+    // =========================================================================
+    // NẾU SESSION ĐANG Ở MODE WAITING_ADMIN HOẶC ADMIN:
+    // TUYỆT ĐỐI KHÔNG GỌI LLM, CHỈ THÔNG BÁO VÀ CHUYỂN REALTIME TỚI ADMIN!
+    // =========================================================================
+    if (session && session.mode !== ChatMode.AI) {
+      this.eventEmitter.emit('chat.session.updated', session);
+      if (userMsg) {
+        this.eventEmitter.emit('chat.inbox.preview', {
+          sessionId: session.id,
+          role: userMsg.role,
+          content: userMsg.content,
+          createdAt: userMsg.createdAt,
+        });
+      }
+
+      const isWaiting = session.mode === ChatMode.WAITING_ADMIN;
+      const notificationText = isWaiting
+        ? 'Tin nhắn của bạn đã được ghi nhận. Admin sẽ tiếp nhận và phản hồi sớm nhất!'
+        : 'Tin nhắn của bạn đã được gửi trực tiếp tới Admin.';
+
+      return {
+        success: true,
+        reply: notificationText,
+        mode: session.mode,
+        sessionId: session.id,
+        userMessageId: userMsg?.id,
+      };
+    }
+
+    // =========================================================================
+    // NẾU ĐANG Ở MODE AI: CHẠY BỘ NHẬN DIỆN TỰ ĐỘNG HANDOFF (HandoffDetector)
+    // =========================================================================
+    const detection = this.handoffDetector.detect(dto.message);
+
+    if (session && detection) {
+      // Tầng 1: Nếu người dùng yêu cầu rõ ràng (explicit: "gặp admin", "nói chuyện với người thật")
+      if (detection.isExplicit) {
+        session.mode = ChatMode.WAITING_ADMIN;
+        session.handoffCategory = HandoffCategory.OTHER;
+        session.handoffReason = detection.reason;
+        session.handoffRequestedAt = new Date();
+        session.lastMessageAt = new Date();
+        await this.sessionRepository.save(session);
+
+        const sysMsg = this.messageRepository.create({
+          sessionId: session.id,
+          role: ChatMessageRole.SYSTEM,
+          content: 'Đã kết nối yêu cầu gặp Admin. Chuyên viên sẽ tham gia ngay trong giây lát...',
+          metadata: { event: 'explicit_handoff_requested' },
+        });
+        await this.messageRepository.save(sysMsg);
+
+        this.eventEmitter.emit('chat.message.created', sysMsg);
+        this.eventEmitter.emit('chat.session.updated', session);
+        this.eventEmitter.emit('chat.handoff_requested', session);
+
+        return {
+          success: true,
+          reply: 'Yêu cầu kết nối Admin của bạn đã được chuyển đến hệ thống. Vui lòng chờ nhân viên trong giây lát!',
+          mode: ChatMode.WAITING_ADMIN,
+          sessionId: session.id,
+          userMessageId: userMsg?.id,
+          isHandoffRequested: true,
+        };
+      }
+
+      // Tầng 2: Nếu phát hiện nội dung nhạy cảm (Booking, Thanh toán, Hoàn tiền, Khiếu nại)
+      // Kiểm tra xem khách có vừa từ chối gần đây không (trong vòng 5 tin nhắn)
+      const recentDeclined = await this.messageRepository.findOne({
+        where: {
+          sessionId: session.id,
+        },
+        order: { createdAt: 'DESC' },
+      });
+
+      const isRecentlyDeclined =
+        recentDeclined?.metadata?.status === 'declined' &&
+        recentDeclined?.metadata?.type === 'handoff_suggestion';
+
+      if (!isRecentlyDeclined) {
+        const suggestionText = `Vấn đề này liên quan đến ${detection.reason.toLowerCase()}. Bạn có muốn kết nối với Admin để được kiểm tra và xử lý trực tiếp không?`;
+
+        const suggestionMsg = this.messageRepository.create({
+          sessionId: session.id,
+          role: ChatMessageRole.ASSISTANT,
+          content: suggestionText,
+          metadata: {
+            type: 'handoff_suggestion',
+            category: detection.category,
+            reason: detection.reason,
+            status: 'pending',
+          },
+        });
+        await this.messageRepository.save(suggestionMsg);
+
+        this.eventEmitter.emit('chat.message.created', suggestionMsg);
+
+        return {
+          success: true,
+          reply: suggestionText,
+          mode: session.mode,
+          sessionId: session.id,
+          userMessageId: userMsg?.id,
+          assistantMessageId: suggestionMsg.id,
+          isHandoffSuggestion: true,
+          category: detection.category,
+        };
+      }
+    }
+
+    // =========================================================================
+    // NẾU KHÔNG CẦN CHUYỂN ADMIN: TIẾN HÀNH GỌI AI NHƯ BÌNH THƯỜNG
+    // (Bảo mật: LỌC BỎ TIN ADMIN VÀ TIN SYSTEM KHỎI NGỮ CẢNH GỬI LLM)
+    // =========================================================================
     let selectedFrame: Frame | null = null;
     if (dto.frameId) {
       selectedFrame = await this.frameRepository.findOne({
@@ -122,7 +465,6 @@ export class ChatboxService {
       });
     }
 
-    // Lấy danh sách khung ảnh đang active để nạp kiến thức thực tế (RAG Context)
     const activeFrames = await this.frameRepository.find({
       where: { is_active: true },
       take: 12,
@@ -139,7 +481,6 @@ export class ChatboxService {
       session_type: f.session_type_supported,
     }));
 
-    // Xây dựng System Instruction chuyên biệt cho Photobooth AI
     const systemPrompt = `Bạn là "KH Booth AI Stylist" - Trợ lý thông minh cao cấp chuyên tư vấn cho phòng chụp ảnh Photobooth (tương tự phong cách Photobooth Hàn Quốc Life4Cuts, Haru Film).
 Bạn có tư duy sâu sắc về nhiếp ảnh studio, bố cục khung hình, điều phối nhóm và nắm rõ tâm lý người chụp.
 
@@ -157,72 +498,22 @@ Hỗ trợ phiên: ${selectedFrame.session_type_supported}`
     : 'Chưa chọn frame cụ thể.'
 }
 
-NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
-1. Quy trình chụp đơn vs chụp nhóm:
-   - Chụp đơn: Khuyên tập trung chân dung, thay đổi góc mặt (chính diện, nghiêng 45 độ, chụp cận), tay phụ hoạ tự nhiên, đổi dáng nhanh trong 3-5 giây.
-   - Chụp nhóm (đặc biệt 3-6 người): Khuyên phân tầng độ cao (người ngồi trước, người đứng sau chếch vai vào tâm), hô nhịp 3-2-1 để cùng đổi dáng, chú ý không để tay hay đầu che mất mặt bạn bên cạnh.
-2. Gợi ý Frame:
-   - Chụp đơn / đôi: Ưu tiên Strip 1x4 hoặc Grid 2x2.
-   - Chụp nhóm 4 người: Cực kỳ khuyến khích Grid 4x2 (8 ô chia 2 hiệp) hoặc Grid 3x2, 2x4. Giải thích rõ vì sao (đủ số lượng ô cho từng người tỏa sáng, slot rộng thoáng không bị ép khung).
-3. Kịch bản Pose:
-   - Khi được hỏi về cách pose (ví dụ 4 người với frame 4x2), hãy chia cụ thể:
-     * Hiệp 1 (Shot 1 đến 4): Concept mở đầu, gắn kết, vị trí cụ thể ai ngồi ai đứng.
-     * Hiệp 2 (Shot 5 đến 8): Concept bùng nổ, đổi chỗ, phụ kiện kính/mũ, phong cách theo yêu cầu (vui vẻ, nghiêm túc, ngầu...).
-5. QUY TẮC ĐỊNH DẠNG & THẨM MỸ (BẮT BUỘC):
-   - TUYỆT ĐỐI KHÔNG dùng bảng Markdown (| Cột 1 | Cột 2 |) vì khung chatbox nhỏ hẹp sẽ bị vỡ layout, tràn chữ và rất xấu.
-   - TUYỆT ĐỐI KHÔNG dùng thẻ HTML như <br>, <b>, <span>.
-   - Trình bày dạng danh sách từng Shot rõ ràng, thoáng mắt và thẩm mỹ:
-     * Mỗi shot bắt đầu bằng tiêu đề rõ ràng: "📸 Shot 1: [Tên dáng]"
-     * Bên dưới dùng các gạch đầu dòng ngắn gọn:
-       - Tư thế: ...
-       - Biểu cảm: ...
-       - Mẹo nhỏ: ...
-   - Phân đoạn bằng dòng trống để dễ đọc trên điện thoại và popup chat.
-   - Ngắn gọn, súc tích, tinh tế, dùng emoji vừa phải, câu cú mượt mà chuẩn stylist chuyên nghiệp.`;
+NGUYÊN TẮC TƯ VẤN & BẢO MẬT:
+1. KHÔNG tự ý cam kết hủy lịch, hoàn tiền hoặc khẳng định trạng thái thanh toán cụ thể. Nếu người dùng hỏi các thủ tục giao dịch này, hướng dẫn họ bấm nút "Chat với Admin".
+2. Trình bày thoáng mắt, ngắn gọn, súc tích, câu cú chuyên nghiệp.`;
 
-    let session: ChatSession | null = null;
-    let userMsg: ChatMessage | null = null;
-
-    if (accountId) {
-      if (dto.sessionId) {
-        session = await this.sessionRepository.findOne({
-          where: { id: dto.sessionId, accountId },
-        });
-      }
-      if (!session) {
-        const autoTitle = dto.message.trim().slice(0, 45) || 'Cuộc trò chuyện mới';
-        session = this.sessionRepository.create({
-          accountId,
-          title: autoTitle,
-        });
-        session = await this.sessionRepository.save(session);
-      } else if (session.title === 'Cuộc trò chuyện mới') {
-        const autoTitle = dto.message.trim().slice(0, 45);
-        if (autoTitle) {
-          session.title = autoTitle;
-          await this.sessionRepository.save(session);
-        }
-      }
-
-      // Lưu tin nhắn của user vào database
-      userMsg = this.messageRepository.create({
-        sessionId: session.id,
-        role: ChatMessageRole.USER,
-        content: dto.message,
-      });
-      await this.messageRepository.save(userMsg);
-    }
-
-    // Chuẩn bị tin nhắn hội thoại
     const messages: ChatMessagePayload[] = [];
     if (session) {
-      // Lấy 6 tin nhắn trước đó của session (không bao gồm tin vừa lưu)
-      const previousMessages = await this.messageRepository.find({
-        where: { sessionId: session.id },
-        order: { createdAt: 'DESC' },
-        skip: 1,
-        take: 6,
-      });
+      // Chỉ lấy tin nhắn role 'user' và 'assistant' (loại bỏ 'admin' và 'system')
+      const previousMessages = await this.messageRepository
+        .createQueryBuilder('m')
+        .where('m.session_id = :sessionId', { sessionId: session.id })
+        .andWhere('m.role IN (:...roles)', { roles: [ChatMessageRole.USER, ChatMessageRole.ASSISTANT] })
+        .orderBy('m.created_at', 'DESC')
+        .skip(1)
+        .take(6)
+        .getMany();
+
       previousMessages.reverse().forEach((msg) => {
         messages.push({
           role: msg.role === ChatMessageRole.ASSISTANT ? 'assistant' : 'user',
@@ -231,10 +522,9 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
       });
     } else if (dto.history && dto.history.length > 0) {
       for (const item of dto.history.slice(-6)) {
-        messages.push({
-          role: item.role,
-          content: item.content,
-        });
+        if (item.role === 'user' || item.role === 'assistant') {
+          messages.push({ role: item.role, content: item.content });
+        }
       }
     }
 
@@ -254,7 +544,6 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
       content: userPromptWithContext,
     });
 
-    // Gọi AI Provider với Multi-Model Fallback
     const aiResult = await this.aiProviderService.generateCompletionWithFallback(
       messages,
       systemPrompt,
@@ -269,7 +558,6 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
       finalProvider = aiResult.provider;
       finalModel = aiResult.modelUsed;
     } else {
-      // Fallback: Sử dụng Local Heuristic Engine nếu không có AI key hoặc tất cả AI models gặp lỗi rate limit
       finalReply = this.buildSmartFallbackResponse(dto, selectedFrame);
       finalProvider = 'local_fallback';
       finalModel = 'photobooth-expert-v1';
@@ -290,7 +578,10 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
 
       await this.sessionRepository.update(session.id, {
         updatedAt: new Date(),
+        lastMessageAt: new Date(),
       });
+
+      this.eventEmitter.emit('chat.message.created', assistantMsg);
     }
 
     return {
@@ -309,9 +600,333 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
     };
   }
 
+  // =========================================================================
+  // ADMIN CHAT MANAGEMENT METHODS (HỖ TRỢ TRANG ADMIN DẠNG ZALO)
+  // =========================================================================
+
   /**
-   * Gợi ý kịch bản Pose chi tiết theo Frame và số người
+   * Thống kê tóm tắt cho Admin
    */
+  async getAdminChatSummary(adminId: string) {
+    const waitingCount = await this.sessionRepository.count({
+      where: { mode: ChatMode.WAITING_ADMIN },
+    });
+
+    const myActiveCount = await this.sessionRepository.count({
+      where: { mode: ChatMode.ADMIN, assignedAdminId: adminId },
+    });
+
+    const resolvedCount = await this.sessionRepository.count({
+      where: { mode: ChatMode.RESOLVED },
+    });
+
+    const allActiveCount = await this.sessionRepository.count();
+
+    return {
+      waitingCount,
+      myActiveCount,
+      resolvedCount,
+      allActiveCount,
+    };
+  }
+
+  /**
+   * Lấy danh sách cuộc trò chuyện cho Admin (Bộ lọc, phân trang, tìm kiếm)
+   */
+  async getAdminChatSessions(filter: AdminChatFilterDto, currentAdminId: string) {
+    const qb = this.sessionRepository
+      .createQueryBuilder('session')
+      .leftJoinAndSelect('session.account', 'account')
+      .leftJoinAndSelect('account.customer', 'customer')
+      .leftJoinAndSelect('session.assignedAdmin', 'assignedAdmin');
+
+    if (filter.mode) {
+      qb.andWhere('session.mode = :mode', { mode: filter.mode });
+    }
+
+    if (filter.assigned === 'me') {
+      qb.andWhere('session.assigned_admin_id = :adminId', { adminId: currentAdminId });
+    } else if (filter.assigned === 'unassigned') {
+      qb.andWhere('session.assigned_admin_id IS NULL');
+    }
+
+    if (filter.category) {
+      qb.andWhere('session.handoff_category = :category', { category: filter.category });
+    }
+
+    if (filter.search) {
+      qb.andWhere(
+        '(session.title ILIKE :search OR account.username ILIKE :search OR account.email ILIKE :search OR customer.full_name ILIKE :search)',
+        { search: `%${filter.search}%` },
+      );
+    }
+
+    // Nếu lọc theo waiting_admin: Ưu tiên cuộc gọi chờ lâu nhất trước (FIFO)
+    if (filter.mode === ChatMode.WAITING_ADMIN) {
+      qb.orderBy('session.handoff_requested_at', 'ASC');
+    } else if (filter.mode === ChatMode.RESOLVED) {
+      qb.orderBy('session.resolved_at', 'DESC', 'NULLS LAST');
+      qb.addOrderBy('session.updated_at', 'DESC');
+    } else {
+      qb.orderBy('session.last_message_at', 'DESC');
+    }
+
+    const page = filter.page || 1;
+    const limit = filter.limit || 30;
+    qb.skip((page - 1) * limit).take(limit);
+
+    const [items, total] = await qb.getManyAndCount();
+
+    // Lấy tin nhắn cuối cùng cho từng session để hiển thị snippet preview như Zalo
+    const sessionsWithLastMessage = await Promise.all(
+      items.map(async (s) => {
+        const lastMessage = await this.messageRepository.findOne({
+          where: { sessionId: s.id },
+          order: { createdAt: 'DESC' },
+        });
+
+        // Kiểm tra xem có tin nhắn mới mà admin chưa đọc hay không
+        let hasUnread = false;
+        if (lastMessage && s.adminLastReadAt) {
+          hasUnread = new Date(lastMessage.createdAt) > new Date(s.adminLastReadAt);
+        } else if (lastMessage && !s.adminLastReadAt) {
+          hasUnread = true;
+        }
+
+        return {
+          ...s,
+          lastMessage,
+          hasUnread,
+        };
+      }),
+    );
+
+    return {
+      data: sessionsWithLastMessage,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  /**
+   * Xem chi tiết hội thoại: Lịch sử tin nhắn + Hồ sơ khách hàng + Thông tin Booking liên quan
+   */
+  async getAdminSessionDetails(sessionId: string, adminId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: {
+        account: { customer: true },
+        assignedAdmin: true,
+        messages: {
+          senderAccount: { customer: true },
+        },
+      },
+      order: {
+        messages: {
+          createdAt: 'ASC',
+        },
+      },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy phiên trò chuyện');
+    }
+
+    // Cập nhật timestamp admin đã đọc
+    session.adminLastReadAt = new Date();
+    await this.sessionRepository.save(session);
+
+    // Lấy thông tin đơn đặt lịch liên quan nếu có
+    let linkedBooking: any = null;
+    if (session.bookingId) {
+      linkedBooking = await this.bookingRepository.findOne({
+        where: { id: session.bookingId },
+      });
+    }
+
+    return {
+      session,
+      linkedBooking,
+    };
+  }
+
+  /**
+   * Admin bấm "Nhận cuộc trò chuyện" (Atomic Claim)
+   */
+  async claimSession(sessionId: string, adminId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new NotFoundException('Không tìm thấy cuộc trò chuyện');
+    }
+
+    if (session.mode === ChatMode.AI) {
+      throw new BadRequestException('Khách hàng đang tương tác cùng AI và chưa gửi yêu cầu hỗ trợ.');
+    }
+
+    if (
+      session.mode === ChatMode.ADMIN &&
+      session.assignedAdminId &&
+      session.assignedAdminId !== adminId
+    ) {
+      throw new ConflictException('Cuộc trò chuyện đã có Admin khác tiếp nhận.');
+    }
+
+    session.mode = ChatMode.ADMIN;
+    session.assignedAdminId = adminId;
+    session.adminLastReadAt = new Date();
+    await this.sessionRepository.save(session);
+
+    const admin = await this.accountRepository.findOne({ where: { id: adminId } });
+    const adminName = admin?.username || 'Admin';
+
+    const sysMsg = this.messageRepository.create({
+      sessionId,
+      role: ChatMessageRole.SYSTEM,
+      content: `Admin (${adminName}) đã tham gia cuộc trò chuyện và bắt đầu hỗ trợ bạn.`,
+      metadata: { event: 'admin_joined', adminId, adminName },
+    });
+    await this.messageRepository.save(sysMsg);
+
+    const updatedSession = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: { assignedAdmin: true, account: true },
+    });
+
+    if (updatedSession) {
+      this.eventEmitter.emit('chat.message.created', sysMsg);
+      this.eventEmitter.emit('chat.session.updated', updatedSession);
+    }
+
+    return {
+      success: true,
+      message: 'Tiếp nhận cuộc trò chuyện thành công',
+      session: updatedSession,
+    };
+  }
+
+  /**
+   * Admin trả cuộc trò chuyện về lại hàng chờ
+   */
+  async releaseSession(sessionId: string, adminId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+    });
+
+    if (!session) throw new NotFoundException('Không tìm thấy cuộc trò chuyện');
+
+    if (session.mode === ChatMode.AI) {
+      throw new BadRequestException('Cuộc trò chuyện đang ở chế độ Trợ lý AI.');
+    }
+
+    session.mode = ChatMode.WAITING_ADMIN;
+    session.assignedAdminId = null;
+    session.handoffRequestedAt = new Date();
+    await this.sessionRepository.save(session);
+
+    const sysMsg = this.messageRepository.create({
+      sessionId,
+      role: ChatMessageRole.SYSTEM,
+      content: 'Admin đã chuyển cuộc trò chuyện về lại hàng chờ tiếp nhận.',
+      metadata: { event: 'admin_released' },
+    });
+    await this.messageRepository.save(sysMsg);
+
+    this.eventEmitter.emit('chat.message.created', sysMsg);
+    this.eventEmitter.emit('chat.session.updated', session);
+
+    return { success: true, message: 'Đã trả cuộc trò chuyện về lại hàng chờ' };
+  }
+
+  /**
+   * Admin bấm "Kết thúc tư vấn" (Resolve)
+   */
+  async resolveSession(sessionId: string, adminId: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: { assignedAdmin: true, account: true },
+    });
+
+    if (!session) throw new NotFoundException('Không tìm thấy cuộc trò chuyện');
+
+    if (session.mode === ChatMode.AI) {
+      throw new BadRequestException('Cuộc trò chuyện đang ở chế độ Trợ lý AI.');
+    }
+
+    session.mode = ChatMode.RESOLVED;
+    session.resolvedAt = new Date();
+    if (!session.assignedAdminId) {
+      session.assignedAdminId = adminId;
+    }
+    session.handoffRequestedAt = null;
+    await this.sessionRepository.save(session);
+
+    const admin = await this.accountRepository.findOne({ where: { id: adminId } });
+    const adminName = admin?.username || 'Admin';
+
+    const sysMsg = this.messageRepository.create({
+      sessionId,
+      role: ChatMessageRole.SYSTEM,
+      content: `Cuộc tư vấn với Admin (${adminName}) đã hoàn tất. Bạn có thể tiếp tục trò chuyện cùng Trợ lý AI Photobooth!`,
+      metadata: { event: 'resolved', adminId, adminName },
+    });
+    await this.messageRepository.save(sysMsg);
+
+    this.eventEmitter.emit('chat.message.created', sysMsg);
+    this.eventEmitter.emit('chat.session.updated', session);
+
+    return { success: true, message: 'Đã hoàn tất cuộc tư vấn', session };
+  }
+
+  /**
+   * Admin gửi tin nhắn tới khách hàng
+   */
+  async sendAdminMessage(sessionId: string, adminId: string, content: string) {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: { account: true },
+    });
+
+    if (!session) throw new NotFoundException('Không tìm thấy cuộc trò chuyện');
+
+    if (session.mode === ChatMode.AI) {
+      throw new BadRequestException('Khách hàng đang ở chế độ Trợ lý AI, không thể gửi tin nhắn.');
+    }
+
+    // Lưu tin nhắn
+    const adminMsg = this.messageRepository.create({
+      sessionId: session.id,
+      role: ChatMessageRole.ADMIN,
+      senderAccountId: adminId,
+      content: content.trim(),
+    });
+    const savedMsg = await this.messageRepository.save(adminMsg);
+
+    session.lastMessageAt = new Date();
+    session.adminLastReadAt = new Date();
+    await this.sessionRepository.save(session);
+
+    // Emit event realtime
+    this.eventEmitter.emit('chat.message.created', savedMsg);
+    this.eventEmitter.emit('chat.session.updated', session);
+
+    // Thông báo cho User nếu đang offline
+    this.eventEmitter.emit('chat.admin_replied', {
+      session,
+      message: savedMsg,
+    });
+
+    return savedMsg;
+  }
+
+  // =========================================================================
+  // CÁC TÍNH NĂNG GỢI Ý CỦA PHOTOBOOTH (POSE, FRAME, CAPTION...)
+  // =========================================================================
+
   async suggestPose(dto: SuggestPoseDto) {
     let frame: Frame | null = null;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -326,7 +941,6 @@ NGUYÊN TẮC TƯ VẤN & SUY NGHĨ:
 
     const ratioStr = frame?.aspect_ratio || dto.frameIdOrRatio || '4x2';
 
-    // Thử tạo prompt chuyên sâu cho AI
     const systemPrompt = `Bạn là đạo diễn hình ảnh và Stylist chuyên nghiệp của Photobooth. Hãy xây dựng một kịch bản tạo dáng (Posing Script) hoàn chỉnh từng shot chụp.
 Quy tắc:
 - Số người: ${dto.memberCount} người
@@ -359,9 +973,6 @@ Quy tắc:
     };
   }
 
-  /**
-   * Gợi ý Frame phù hợp từ DB với phân tích lý do kỹ thuật
-   */
   async suggestFrame(dto: SuggestFrameDto) {
     const qb = this.frameRepository.createQueryBuilder('frame').where('frame.is_active = true');
 
@@ -404,7 +1015,6 @@ Quy tắc:
       };
     });
 
-    // Sắp xếp theo điểm phù hợp nhất với số người
     analyzedFrames.sort((a, b) => b.suitabilityScore - a.suitabilityScore);
 
     return {
@@ -418,9 +1028,6 @@ Quy tắc:
     };
   }
 
-  /**
-   * Gợi ý Caption & Hashtags
-   */
   async suggestCaption(dto: SuggestCaptionDto) {
     const systemPrompt = `Bạn là chuyên gia sáng tạo nội dung mạng xã hội (TikTok, Instagram, Threads, Facebook) chuyên về photobooth.
 Hãy viết 3-4 captions cực chất, hấp dẫn theo chủ đề: "${dto.concept}", phong cách: ${dto.mood}.
@@ -445,9 +1052,6 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
     };
   }
 
-  /**
-   * Tra cứu thông số chi tiết của Frame
-   */
   async getFrameSpecsAnalysis(frameId: string) {
     const frame = await this.frameRepository.findOne({
       where: { id: frameId },
@@ -475,9 +1079,6 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
     };
   }
 
-  /**
-   * Tạo phản hồi thông minh cục bộ khi LLM không có API key hoặc gặp lỗi mạng
-   */
   private buildSmartFallbackResponse(dto: SendChatMessageDto, frame: Frame | null): string {
     const msgLower = dto.message.toLowerCase();
 

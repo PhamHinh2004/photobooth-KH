@@ -19,6 +19,8 @@ import {
   Sparkles,
   EyeOff,
   Image as ImageIcon,
+  Headphones,
+  UserCheck,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
 import { useNotificationStore } from '@/stores/notification.store';
@@ -111,6 +113,24 @@ const getActionBadgeIcon = (type: NotificationType) => {
       return (
         <div className="w-5 h-5 rounded-full bg-slate-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
           <EyeOff className="w-3 h-3 text-white" />
+        </div>
+      );
+    case NotificationType.CHAT_HANDOFF_REQUESTED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Headphones className="w-3 h-3 text-white" />
+        </div>
+      );
+    case NotificationType.CHAT_ADMIN_REPLIED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-500 to-blue-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <MessageCircle className="w-3 h-3 fill-white" />
+        </div>
+      );
+    case NotificationType.CHAT_RESOLVED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <UserCheck className="w-3 h-3 text-white" />
         </div>
       );
     case NotificationType.SYSTEM_ANNOUNCEMENT:

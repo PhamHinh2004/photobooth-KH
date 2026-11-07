@@ -5,16 +5,20 @@ import {
   CreateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
+import { Account } from '../../accounts/entities/account.entity';
 import { ChatSession } from './chat-session.entity';
 
 export enum ChatMessageRole {
   USER = 'user',
   ASSISTANT = 'assistant',
   SYSTEM = 'system',
+  ADMIN = 'admin',
 }
 
 @Entity('chat_messages')
+@Index(['sessionId', 'createdAt'])
 export class ChatMessage {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -27,11 +31,18 @@ export class ChatMessage {
   session: ChatSession;
 
   @Column({
-    type: 'enum',
-    enum: ChatMessageRole,
+    type: 'varchar',
+    length: 20,
     default: ChatMessageRole.USER,
   })
   role: ChatMessageRole;
+
+  @Column({ name: 'sender_account_id', type: 'uuid', nullable: true })
+  senderAccountId: string | null;
+
+  @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'sender_account_id' })
+  senderAccount: Account | null;
 
   @Column({ type: 'text' })
   content: string;
