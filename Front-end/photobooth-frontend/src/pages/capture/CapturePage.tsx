@@ -4,6 +4,7 @@ import { Spin, Modal, Input, Rate } from 'antd'
 import { useAuthStore } from '@/stores/auth.store'
 import {
   getCustomerByAccountId,
+  getFrameById,
   savePhoto,
   saveRecording,
   saveGif,
@@ -27,9 +28,12 @@ export default function CapturePage() {
   const location = useLocation()
   const { user, isAuthenticated } = useAuthStore()
 
-  const initialFrameId = location.state?.initialFrameId as string | undefined
-  const initialFrame = location.state?.initialFrame as Frame | undefined
-  const sourcePostId = location.state?.sourcePostId as string | undefined
+  const queryFrameId = new URLSearchParams(location.search).get('frameId');
+  const initialFrameId = location.state?.initialFrameId as string | undefined;
+  const targetFrameId = queryFrameId || initialFrameId;
+  const initialFrame = location.state?.initialFrame as Frame | undefined;
+  const sourcePostId = location.state?.sourcePostId as string | undefined;
+  const [frameLoading, setFrameLoading] = useState(false);
 
   const [step, setStep] = useState<'package-select' | 'frame-select' | 'capturing' | 'review' | 'filter' | 'result'>(
     initialFrameId ? 'frame-select' : initialFrame ? 'capturing' : 'package-select'
@@ -171,6 +175,43 @@ export default function CapturePage() {
     setSelectedPackage(matchingPackage || PACKAGE_OPTIONS[0])
     setStep('frame-select')
   }, [initialFrame, initialFrameId])
+
+  // Tự động tải khung ảnh và chuyển ngay vào phiên chụp đơn khi đến từ thông báo (?frameId=...)
+  useEffect(() => {
+    const frameIdToLoad = new URLSearchParams(location.search).get('frameId') || location.state?.initialFrameId;
+    if (!frameIdToLoad) return;
+    if (selectedFrame?.id === frameIdToLoad) return;
+
+    let isMounted = true;
+    setFrameLoading(true);
+
+    getFrameById(frameIdToLoad)
+      .then((frame) => {
+        if (!isMounted || !frame) return;
+
+        let matchedPackage = PACKAGE_OPTIONS.find((p) => p.id === frame.aspect_ratio);
+        if (!matchedPackage && frame.layout_config?.slots) {
+          matchedPackage = PACKAGE_OPTIONS.find((p) => p.slotsCount === frame.layout_config.slots.length);
+        }
+        if (!matchedPackage) {
+          matchedPackage = PACKAGE_OPTIONS[0];
+        }
+
+        setSelectedPackage(matchedPackage);
+        setSelectedFrame(frame);
+        setStep('capturing');
+      })
+      .catch((err) => {
+        console.error('Không tải được khung ảnh từ thông báo:', err);
+      })
+      .finally(() => {
+        if (isMounted) setFrameLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [location.search, location.state?.initialFrameId]);
 
   function handleSelectPackage(pkg: PackageOption) {
     setSelectedPackage(pkg)
@@ -444,18 +485,25 @@ export default function CapturePage() {
 
         {!customerLoading && !customerError && (
           <div className="min-h-[500px]">
-            {step === 'package-select' && (
-              <PackageSelector onSelectPackage={handleSelectPackage} />
-            )}
+            {frameLoading ? (
+              <div className="flex flex-col items-center justify-center py-24 gap-3 bg-white/70 backdrop-blur-sm rounded-3xl border border-gray-100 shadow-sm">
+                <Spin size="large" />
+                <p className="text-sm text-gray-600 font-medium">Đang chuẩn bị phòng chụp đơn với khung ảnh...</p>
+              </div>
+            ) : (
+              <>
+                {step === 'package-select' && (
+                  <PackageSelector onSelectPackage={handleSelectPackage} />
+                )}
 
-            {step === 'frame-select' && (
-              <FrameSelector
-                selectedPackage={selectedPackage}
-                initialFrameId={initialFrameId}
-                onSelect={handleSelectFrame}
-                onBack={() => handleStepBack('frame-select')}
-              />
-            )}
+                {step === 'frame-select' && (
+                  <FrameSelector
+                    selectedPackage={selectedPackage}
+                    initialFrameId={targetFrameId}
+                    onSelect={handleSelectFrame}
+                    onBack={() => handleStepBack('frame-select')}
+                  />
+                )}
 
             {step === 'capturing' && selectedPackage && selectedFrame && (
               <CameraCapture
@@ -558,6 +606,8 @@ export default function CapturePage() {
                   </>
                 ) : null}
               </div>
+            )}
+              </>
             )}
           </div>
         )}

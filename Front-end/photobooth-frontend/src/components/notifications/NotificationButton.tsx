@@ -16,6 +16,11 @@ import {
   MoreHorizontal,
   Inbox,
   TrendingUp,
+  Sparkles,
+  EyeOff,
+  Image as ImageIcon,
+  Headphones,
+  UserCheck,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
 import { useNotificationStore } from '@/stores/notification.store';
@@ -90,6 +95,42 @@ const getActionBadgeIcon = (type: NotificationType) => {
       return (
         <div className="w-5 h-5 rounded-full bg-gradient-to-br from-orange-400 to-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
           <TrendingUp className="w-3 h-3" />
+        </div>
+      );
+    case NotificationType.FRAME_RELEASED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Sparkles className="w-3 h-3 fill-white" />
+        </div>
+      );
+    case NotificationType.FRAME_ACTIVATED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Camera className="w-3 h-3 text-white" />
+        </div>
+      );
+    case NotificationType.FRAME_DEACTIVATED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-slate-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <EyeOff className="w-3 h-3 text-white" />
+        </div>
+      );
+    case NotificationType.CHAT_HANDOFF_REQUESTED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-amber-500 to-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Headphones className="w-3 h-3 text-white" />
+        </div>
+      );
+    case NotificationType.CHAT_ADMIN_REPLIED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-500 to-blue-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <MessageCircle className="w-3 h-3 fill-white" />
+        </div>
+      );
+    case NotificationType.CHAT_RESOLVED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <UserCheck className="w-3 h-3 text-white" />
         </div>
       );
     case NotificationType.SYSTEM_ANNOUNCEMENT:
@@ -261,18 +302,26 @@ export const NotificationButton: React.FC = () => {
                 : 'Bạn chưa có thông báo nào'}
             </p>
             <p className="text-xs text-gray-400 mt-1 mb-0 max-w-[240px]">
-              Khi có người bình luận, like bài hoặc tham gia phòng chụp, bạn sẽ nhận được thông báo tại đây.
+              Khi có khung ảnh mới phát hành, mở lại hoặc bài viết tương tác, bạn sẽ nhận được thông báo tại đây.
             </p>
           </div>
         ) : (
           displayedNotifications.map((item) => {
-            const actorName =
-              item.actor?.customer?.fullName ||
-              item.actor?.customer?.full_name ||
-              item.actor?.username ||
-              'KH Booth';
-            const avatarUrl =
-              item.actor?.customer?.image || item.actor?.avatarUrl;
+            const isFrameNotif =
+              item.type === NotificationType.FRAME_RELEASED ||
+              item.type === NotificationType.FRAME_ACTIVATED ||
+              item.type === NotificationType.FRAME_DEACTIVATED ||
+              item.entity_type === 'frame';
+
+            const actorName = isFrameNotif
+              ? 'KH Photobooth'
+              : (item.actor?.customer?.fullName ||
+                 item.actor?.customer?.full_name ||
+                 item.actor?.username ||
+                 'KH Booth');
+            const avatarUrl = isFrameNotif
+              ? null
+              : (item.actor?.customer?.image || item.actor?.avatarUrl);
 
             const itemMenu: MenuProps['items'] = [
               {
@@ -314,6 +363,10 @@ export const NotificationButton: React.FC = () => {
                       alt={actorName}
                       className="w-12 h-12 rounded-full object-cover border border-gray-200 dark:border-neutral-700 shadow-sm"
                     />
+                  ) : isFrameNotif ? (
+                    <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-pink-500 via-rose-500 to-amber-400 text-white flex items-center justify-center shadow-sm">
+                      <ImageIcon className="w-6 h-6 text-white" />
+                    </div>
                   ) : (
                     <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-pink-500 via-rose-400 to-amber-300 text-white flex items-center justify-center font-bold text-base shadow-sm">
                       {actorName.charAt(0).toUpperCase()}
@@ -329,13 +382,24 @@ export const NotificationButton: React.FC = () => {
                 {/* Nội dung thông báo */}
                 <div className="flex-1 min-w-0 pr-6">
                   <div className="text-[13.5px] leading-snug text-gray-800 dark:text-gray-200">
-                    <span className="font-semibold text-gray-900 dark:text-white mr-1">
-                      {actorName}
+                    <span className="font-semibold text-gray-900 dark:text-white mr-1.5">
+                      {isFrameNotif ? 'KH Photobooth:' : (item.actor ? `${actorName}:` : 'Hệ thống:')}
                     </span>
                     <span className={!item.is_read ? 'font-medium' : 'text-gray-600 dark:text-gray-300'}>
                       {item.message || item.title}
                     </span>
                   </div>
+
+                  {/* Nút hành động nhanh: Cho phép user click chụp đơn ngay với frame này */}
+                  {item.action_url &&
+                    (item.type === NotificationType.FRAME_RELEASED ||
+                      item.type === NotificationType.FRAME_ACTIVATED) && (
+                      <div className="mt-1.5 flex items-center">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-sm hover:opacity-90 transition-all">
+                          <Camera className="w-3.5 h-3.5" /> Chụp đơn với frame này
+                        </span>
+                      </div>
+                    )}
 
                   {/* Thời gian */}
                   <div className="flex items-center gap-2 mt-1">

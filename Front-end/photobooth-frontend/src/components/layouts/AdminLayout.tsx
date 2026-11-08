@@ -9,10 +9,11 @@ import {
   TeamOutlined,
   StarOutlined,
   PictureOutlined,
-  TagsOutlined,
-  FormatPainterOutlined,
+
+
   FireOutlined,
   SafetyCertificateOutlined,
+  CustomerServiceOutlined,
 } from '@ant-design/icons'
 import { useAuthStore } from '@/stores/auth.store'
 import { Dropdown } from 'antd'
@@ -40,11 +41,12 @@ const AdminLayout = () => {
       title: '',
       items: [
         { key: 'dashboard', icon: <DashboardOutlined />, label: 'Dashboard', path: '/admin' },
-        { key: 'create-frame', icon: <PictureOutlined />, label: 'Tạo Frame Mới', path: '/admin/create-frame' },
-        { key: 'frame-editor', icon: <FormatPainterOutlined />, label: 'Thiết kế Frame (Canvas)', path: '/admin/frame-editor' },
-        { key: 'type-styles', icon: <TagsOutlined />, label: 'Quản lý Type Style', path: '/admin/type-styles' },
+        { key: 'frames', icon: <PictureOutlined />, label: 'Quản lý Frame', path: '/admin/frames' },
+
+
         { key: 'accounts', icon: <UserOutlined />, label: 'Quản lý tài khoản', path: '/admin/accounts' },
         { key: 'customers', icon: <TeamOutlined />, label: 'Quản lý khách hàng', path: '/admin/customers' },
+        { key: 'chat', icon: <CustomerServiceOutlined />, label: 'Hỗ trợ khách hàng', path: '/admin/chat' },
       ],
     },
     {
@@ -73,6 +75,8 @@ const AdminLayout = () => {
   ]
 
   if (!user || user.role?.toLowerCase() !== 'admin') return null
+
+  const isChatPage = location.pathname.startsWith('/admin/chat')
 
   return (
     <div className="flex h-screen bg-gray-50 font-sans text-gray-900">
@@ -150,7 +154,7 @@ const AdminLayout = () => {
         </header>
 
         {/* Page Content */}
-        <div className="flex-1 overflow-auto p-4 lg:p-8">
+        <div className={`flex-1 min-h-0 ${isChatPage ? 'overflow-hidden p-0' : 'overflow-auto p-4 lg:p-8'}`}>
           <Outlet />
         </div>
       </main>

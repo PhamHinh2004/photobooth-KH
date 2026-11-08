@@ -21,8 +21,10 @@ import TrendingPostsPage from '../pages/admin/TrendingPostsPage'
 import TrendingPostAnalyticsPage from '../pages/admin/TrendingPostAnalyticsPage'
 import ModerationQueuePage from '../pages/admin/ModerationQueuePage'
 import CreateFramePage from '../pages/admin/CreateFramePage'
+import FramesManagementPage from '../pages/admin/frames/FramesManagementPage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
-import TypeStylesPage from '../pages/admin/TypeStylesPage'
+import AdminChatPage from '../pages/admin/AdminChatPage'
+
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
 import FeedPage from '../pages/social/FeedPage'
@@ -87,6 +89,10 @@ const routes: RouteObject[] = [
         element: <Navigate to="/admin/accounts" replace />,
       },
       {
+        path: 'frames',
+        element: <FramesManagementPage />,
+      },
+      {
         path: 'create-frame',
         element: <CreateFramePage />,
       },
@@ -127,8 +133,12 @@ const routes: RouteObject[] = [
         element: <ModerationQueuePage />,
       },
       {
+        path: 'chat',
+        element: <AdminChatPage />,
+      },
+      {
         path: 'type-styles',
-        element: <TypeStylesPage />,
+        element: <Navigate to="/admin/frames?tab=type-styles" replace />,
       },
       {
         path: 'type-styles/:id',

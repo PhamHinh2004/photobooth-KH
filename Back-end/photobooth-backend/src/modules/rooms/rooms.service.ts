@@ -460,7 +460,12 @@ export class RoomsService {
     const resultCount = await this.sessionResultRepository.count({ where: { room_id: roomId, session_type: SessionType.GROUP } });
     if (resultCount >= room.max_participants) {
       await this.roomRepository.update(roomId, { status: RoomStatus.COMPLETED, completed_at: new Date() });
-      this.frameSelectionStore.clear(roomId);
+      if (frameId) {
+      try {
+        await this.frameRepository.increment({ id: frameId }, 'usage_count', 1);
+      } catch {}
+    }
+    this.frameSelectionStore.clear(roomId);
       const participants = await this.participantRepository.find({
         where: { room_id: roomId },
         relations: { account: true },
@@ -544,6 +549,11 @@ export class RoomsService {
       status: RoomStatus.POST_PRODUCTION,
       completed_at: new Date(),
     });
+    if (frameId) {
+      try {
+        await this.frameRepository.increment({ id: frameId }, 'usage_count', 1);
+      } catch {}
+    }
     this.frameSelectionStore.clear(roomId);
     const sequence = this.captureSequences.get(roomId);
     if (sequence?.timer) clearTimeout(sequence.timer);
