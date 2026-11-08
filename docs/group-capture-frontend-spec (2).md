@@ -251,6 +251,8 @@ Luồng của mỗi participant ở lobby:
 | Thành phần | Hành vi |
 |---|---|
 | Preview ảnh ghép + "Đồng bộ N/N thiết bị" | Ảnh `photo.processed_file_url`; lấy lại bằng `GET /rooms/:id/result` khi refresh |
+| Box các phiên bản đã chỉnh sửa | Khi `edit_policy = all_participants`, lấy `GET /rooms/:id/results` và hiển thị ảnh cùng tên thành viên đã tạo phiên bản |
+| Mở lịch sử chụp nhóm trong profile | Ảnh nhóm có `room_id` mở danh sách tất cả phiên bản của buổi chụp; các ảnh solo và chế độ `host_only` giữ hành vi xem ảnh hiện tại |
 | "Đang online trong phòng" | Danh sách avatar từ participants/LiveKit |
 | Hậu kỳ cộng tác theo lượt (bộ lọc màu, AR particle, sticker, "Slot #1 của bạn") | Backend chưa hỗ trợ chỉnh sửa từng slot → MVP chỉ xem (mục 11) |
 | Đánh giá trải nghiệm (5 sao + góp ý) + "Gửi đánh giá & Hoàn tất" | Chưa có endpoint → ẩn hoặc lưu tạm cục bộ (mục 11) |

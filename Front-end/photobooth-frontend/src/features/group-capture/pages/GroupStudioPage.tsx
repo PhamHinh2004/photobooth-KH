@@ -138,7 +138,7 @@ export default function GroupStudioPage() {
   const [roundIndex, setRoundIndex] = useState(0);
   const [totalRounds, setTotalRounds] = useState(1);
   const [captureSequenceStarted, setCaptureSequenceStarted] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'composing' | 'editing'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'composing' | 'editing' | 'saving'>('idle');
   const [postProduction, setPostProduction] = useState<GroupPostProduction | null>(null);
   const [capturedSlots, setCapturedSlots] = useState<Set<number>>(() => new Set());
   const capturedCount = capturedSlots.size;
@@ -149,6 +149,7 @@ export default function GroupStudioPage() {
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const canCreateGroupMedia = isHost || currentRoom?.edit_policy === 'all_participants';
+  const isWaitingForHost = currentRoom?.edit_policy === 'host_only' && !isHost;
   const currentRoomRef = useRef(currentRoom);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
   const frameDetailsRef = useRef<Frame | null>(null);
@@ -623,7 +624,7 @@ export default function GroupStudioPage() {
           onNext={async (processedCanvas, originalCanvas) => {
             if (!currentRoom) return;
             try {
-              setPhase('composing');
+              setPhase('saving');
               const [originalBlob, processedBlob] = await Promise.all([
                 canvasToPngBlob(originalCanvas),
                 canvasToPngBlob(processedCanvas),
@@ -723,10 +724,20 @@ export default function GroupStudioPage() {
               </div>
             )}
 
-            {phase === 'composing' && (
+            {(phase === 'composing' || phase === 'saving') && (
               <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-40">
                 <Spin size="large" />
-                <div className="mt-4 font-bold text-lg">{isHost ? 'Đang chuẩn bị ảnh hậu kỳ...' : 'Chủ phòng đang chỉnh sửa ảnh nhóm...'}</div>
+                <div className="mt-4 font-bold text-lg">
+                  {phase === 'saving'
+                    ? isWaitingForHost
+                      ? 'Đang chờ trưởng phòng hoàn tất ảnh nhóm...'
+                      : 'Đang lưu phiên bản ảnh của bạn...'
+                    : isWaitingForHost
+                      ? 'Đang chờ trưởng phòng chỉnh sửa ảnh nhóm...'
+                      : currentRoom?.edit_policy === 'all_participants'
+                        ? 'Đang chuẩn bị ảnh riêng của bạn để chỉnh sửa...'
+                        : 'Đang chuẩn bị ảnh hậu kỳ...'}
+                </div>
               </div>
             )}
           </Card>

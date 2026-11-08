@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { message } from 'antd'
+import { message, Modal, Spin } from 'antd'
 import { authApi } from '@/api/auth.api'
 import { socialApi } from '@/api/social.api'
+import { roomsApi, type RoomResultVariant } from '@/features/group-capture/api/rooms.api'
 import { useAuthStore } from '@/stores/auth.store'
 import type { CustomerProfile, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
@@ -22,6 +23,7 @@ type MemoryItem = {
   createdAt: string
   source: 'history' | 'post'
   isPosted: boolean
+  roomId: string | null
 }
 
 const provinceApiUrl = 'https://provinces.open-api.vn/api/?depth=1'
@@ -44,6 +46,9 @@ const ProfilePage = () => {
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [form, setForm] = useState({ fullName: '', birthday: '', city: '', gender: 'others' as CustomerProfile['gender'], image: '' })
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [selectedGroupSession, setSelectedGroupSession] = useState<MemoryItem | null>(null)
+  const [groupVariants, setGroupVariants] = useState<RoomResultVariant[]>([])
+  const [groupVariantsLoading, setGroupVariantsLoading] = useState(false)
 
   useEffect(() => {
     const load = async () => {
@@ -85,6 +90,7 @@ const ProfilePage = () => {
               createdAt: typeof s.createdAt === 'string' ? s.createdAt : new Date(s.createdAt).toISOString(),
               source: 'history' as const,
               isPosted: false,
+              roomId: s.roomId || null,
             }))
           : []
 
@@ -98,6 +104,7 @@ const ProfilePage = () => {
               createdAt: p.created_at,
               source: 'post' as const,
               isPosted: p.status === 'published',
+              roomId: null,
             })).filter((item: MemoryItem) => filter === 'all' || item.sessionType === filter)
           : []
 
@@ -143,6 +150,25 @@ const ProfilePage = () => {
   const hasMore = visibleCount < history.length
 
   const updateField = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }))
+
+  const openGroupSession = async (session: MemoryItem) => {
+    if (!session.roomId) {
+      window.open(session.imageUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    setSelectedGroupSession(session)
+    setGroupVariants([])
+    setGroupVariantsLoading(true)
+    try {
+      const response = await roomsApi.results(session.roomId)
+      setGroupVariants(response.results)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể tải các phiên bản ảnh nhóm.')
+    } finally {
+      setGroupVariantsLoading(false)
+    }
+  }
 
   const handleAvatar = (file: File | undefined) => {
     if (!file) return
@@ -284,9 +310,11 @@ const ProfilePage = () => {
                           <span className="photo-source-badge">{photo.isPosted ? 'Đã đăng' : 'Chỉ lưu'}</span>
                           <button
                             className="photo-view-btn"
-                            onClick={() => window.open(photo.imageUrl, '_blank')}
+                            onClick={() => photo.sessionType === 'group'
+                              ? void openGroupSession(photo)
+                              : window.open(photo.imageUrl, '_blank', 'noopener,noreferrer')}
                           >
-                            🔍 Xem ảnh
+                            {photo.sessionType === 'group' && photo.roomId ? '🔍 Xem các phiên bản' : '🔍 Xem ảnh'}
                           </button>
                         </div>
                       </div>
@@ -333,6 +361,33 @@ const ProfilePage = () => {
           </article>
         </section>
       </main>
+      <Modal
+        title="Các phiên bản ảnh nhóm"
+        open={Boolean(selectedGroupSession)}
+        onCancel={() => setSelectedGroupSession(null)}
+        footer={null}
+        width={840}
+      >
+        {groupVariantsLoading ? (
+          <div className="flex justify-center py-12"><Spin /></div>
+        ) : groupVariants.length ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {groupVariants.map((variant) => (
+              <a key={variant.id} href={variant.photoUrl} target="_blank" rel="noreferrer" className="text-center">
+                <img
+                  src={variant.photoUrl}
+                  alt={`Ảnh do ${variant.username} chỉnh sửa`}
+                  className="mb-2 aspect-square w-full rounded-lg object-cover"
+                />
+                <strong className="block">{variant.username}</strong>
+                <small>{formatDate(variant.createdAt)}</small>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="py-8 text-center text-slate-500">Chưa có phiên bản ảnh nào được lưu.</p>
+        )}
+      </Modal>
     </div>
   )
 }

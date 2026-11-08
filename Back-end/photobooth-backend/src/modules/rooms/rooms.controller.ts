@@ -138,4 +138,9 @@ export class RoomsController {
   getResult(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
     return this.roomsService.getResult(roomId, user.id);
   }
+
+  @Get(':id/results')
+  getResults(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+    return this.roomsService.getResults(roomId, user.id);
+  }
 }

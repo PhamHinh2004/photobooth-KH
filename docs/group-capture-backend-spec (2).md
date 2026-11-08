@@ -25,16 +25,22 @@ Backend chỉ cấp **token** để client kết nối vào phòng video LiveKit
 
 ## 2. Nguyên tắc phân quyền cốt lõi
 
-**Chỉ Host của phòng được quyền rate/đăng bài (Post)** — dù phòng có nhiều `RoomParticipant`, kết quả cuối cùng (`Photo`, `Session_Result`) chỉ thuộc về **1 account duy nhất: host**. Participant khác chỉ là người tham gia tạo nội dung, không sở hữu kết quả.
+Quyền tạo kết quả phụ thuộc vào `edit_policy`:
+
+- `host_only`: host tạo và sở hữu kết quả nhóm duy nhất.
+- `all_participants`: mỗi participant có thể lưu một `Photo` và `Session_Result` riêng cho cùng `room_id`; người tạo sở hữu phiên bản của mình. Các phiên bản được liệt kê cho thành viên phòng qua `GET /rooms/:id/results`.
+
+Mỗi lịch sử ảnh nhóm (`photo_sessions`) lưu thêm `room_id` để từ hồ sơ có thể mở toàn bộ phiên bản của buổi chụp. Chế độ `host_only` không gom các kết quả riêng vào lịch sử của participant.
 
 ```
 Room (nhiều participant)
-   └── finalizeRoomPhoto()   ← host gửi ảnh đã ghép lên POST /rooms/:id/compose
-          └── Photo.account_id = room.host_account_id   ← chỉ 1 chủ sở hữu
-          └── Session_Result.account_id = room.host_account_id
+   ├── host_only → finalizeRoomPhoto() → kết quả thuộc host
+   └── all_participants → mỗi participant gửi ảnh đã chỉnh qua POST /rooms/:id/compose
+          └── Photo + Session_Result.account_id = participant
+          └── Session_Result.room_id = room.id
 ```
 
-Nhờ đặt `account_id` trực tiếp trên `Session_Result`, logic kiểm tra quyền đăng bài **dùng chung được cho cả chụp đơn lẫn chụp nhóm**, không cần rẽ nhánh riêng ở tầng `PostsService`.
+Nhờ đặt `account_id` trực tiếp trên `Session_Result`, quyền đăng bài tiếp tục được kiểm tra theo chủ sở hữu của từng kết quả.
 
 ---
 

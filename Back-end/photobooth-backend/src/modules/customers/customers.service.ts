@@ -276,12 +276,12 @@ export class CustomersService {
     return { data: photos, total: photos.length };
   }
 
-  async savePhotoSession(accountId: string, dto: CreatePhotoSessionDto) {
-    const photo = this.photoSessionRepository.create({ accountId, ...dto });
+  async savePhotoSession(accountId: string, dto: CreatePhotoSessionDto, roomId?: string) {
+    const photo = this.photoSessionRepository.create({ accountId, ...dto, roomId: roomId ?? null });
     return this.photoSessionRepository.save(photo);
   }
 
-  async ensurePhotoSession(accountId: string, dto: CreatePhotoSessionDto) {
+  async ensurePhotoSession(accountId: string, dto: CreatePhotoSessionDto, roomId?: string) {
     // Kiểm tra nếu đã có bản ghi cùng accountId, sessionType, imageUrl
     // trong vòng 30 giây gần đây để tránh tạo trùng
     const existing = await this.photoSessionRepository.findOne({
@@ -300,12 +300,16 @@ export class CustomersService {
       const timeDiffInSeconds = (now.getTime() - existingCreatedAt.getTime()) / 1000;
       
       if (timeDiffInSeconds < 30) {
+        if (roomId && existing.roomId !== roomId) {
+          existing.roomId = roomId;
+          return this.photoSessionRepository.save(existing);
+        }
         return existing;
       }
     }
     
     // Nếu không có bản ghi hoặc bản ghi cũ hơn 30 giây, tạo mới
-    return this.savePhotoSession(accountId, dto);
+    return this.savePhotoSession(accountId, dto, roomId);
   }
 
   async remove(id: string): Promise<{ message: string }> {

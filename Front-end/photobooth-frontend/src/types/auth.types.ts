@@ -64,6 +64,7 @@ export interface PhotoSession {
   accountId: string
   sessionType: 'solo' | 'group'
   imageUrl: string
+  roomId?: string | null
   title: string | null
   createdAt: string
 }

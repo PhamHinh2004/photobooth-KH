@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
-import { roomsApi } from '../api/rooms.api';
+import { roomsApi, type RoomResultVariant } from '../api/rooms.api';
 import { Button, Typography, message, Card, Spin, Modal, Input, Rate } from 'antd';
 import { useAuthStore } from '@/stores/auth.store';
 import { QRCodeSVG } from 'qrcode.react';
@@ -21,6 +21,8 @@ export default function GroupResultPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'photo' | 'video' | 'gif'>('photo');
   const [sessionResultId, setSessionResultId] = useState<string | null>(null);
+  const [variants, setVariants] = useState<RoomResultVariant[]>([]);
+  const [variantsLoading, setVariantsLoading] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [hasShared, setHasShared] = useState(false);
@@ -29,23 +31,33 @@ export default function GroupResultPage() {
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
 
+  async function loadVariants(roomId: string) {
+    setVariantsLoading(true);
+    try {
+      const allResults = await roomsApi.results(roomId);
+      setVariants(allResults.results);
+    } catch {
+      message.error('Không tải được các phiên bản ảnh nhóm');
+    } finally {
+      setVariantsLoading(false);
+    }
+  }
+
   useEffect(() => {
     async function fetchResult() {
       if (!currentRoom) return;
       try {
         const res = await roomsApi.result(currentRoom.id);
-        // @ts-ignore
         setPhotoUrl(res.photo?.processed_file_url || null);
-        // @ts-ignore
         setRecordingUrl(res.recording?.file_url || null);
-        // @ts-ignore
         setGifUrl(res.gif?.image_url || null);
         setSessionResultId(res.sessionResult?.id || null);
-      } catch (e: any) {
+      } catch {
         message.error('Không tải được kết quả');
-      } finally {
-        setLoading(false);
       }
+
+      await loadVariants(currentRoom.id);
+      setLoading(false);
     }
     fetchResult();
   }, [currentRoom]);
@@ -162,6 +174,23 @@ export default function GroupResultPage() {
           </Button>
         </div>
       </div>
+
+      {currentRoom?.edit_policy === 'all_participants' && variants.length > 0 && (
+        <Card
+          title={`Các phiên bản đã chỉnh sửa (${variants.length})`}
+          extra={<Button loading={variantsLoading} onClick={() => currentRoom && void loadVariants(currentRoom.id)}>Làm mới</Button>}
+          className="mt-8 rounded-2xl shadow-sm"
+        >
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+            {variants.map((variant) => (
+              <a key={variant.id} href={variant.photoUrl} target="_blank" rel="noreferrer" className="text-center">
+                <img src={variant.photoUrl} alt={`Ảnh do ${variant.username} chỉnh sửa`} className="mb-2 aspect-square w-full rounded-lg object-cover" />
+                <Text strong>{variant.username}</Text>
+              </a>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Modal
         title="Đánh giá buổi chụp nhóm"

@@ -10,10 +10,18 @@ export class ApiError extends Error {
 }
 
 export interface RoomResultPayload {
-  photo?: { processed_file_url?: string | null };
-  recording?: { file_url?: string | null };
-  gif?: { image_url?: string | null };
-  sessionResult?: { id: string };
+  photo?: { processed_file_url?: string | null } | null;
+  recording?: { file_url?: string | null } | null;
+  gif?: { image_url?: string | null } | null;
+  sessionResult?: { id: string } | null;
+}
+
+export interface RoomResultVariant {
+  id: string;
+  accountId: string;
+  username: string;
+  createdAt: string;
+  photoUrl: string;
 }
 
 function getToken() {
@@ -100,4 +108,7 @@ export const roomsApi = {
   },
 
   result: (id: string) => req<RoomResultPayload>(`/rooms/${id}/result`),
+
+  results: (id: string) =>
+    req<{ results: RoomResultVariant[] }>(`/rooms/${id}/results`),
 };

@@ -50,9 +50,27 @@ CREATE TABLE IF NOT EXISTS photo_sessions (
     account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     session_type VARCHAR(10) NOT NULL CHECK (session_type IN ('solo', 'group')),
     image_url VARCHAR(1000) NOT NULL,
+    room_id UUID,
     title VARCHAR(255),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE photo_sessions ADD COLUMN IF NOT EXISTS room_id UUID;
+
+DO $$
+BEGIN
+    IF to_regclass('session_results') IS NOT NULL AND to_regclass('photo') IS NOT NULL THEN
+        UPDATE photo_sessions AS history
+        SET room_id = result.room_id
+        FROM session_results AS result
+        JOIN photo AS result_photo ON result_photo.id = result.photo_id
+        WHERE history.session_type = 'group'
+          AND history.room_id IS NULL
+          AND history.account_id = result.account_id
+          AND history.image_url = result_photo.processed_file_url
+          AND result.room_id IS NOT NULL;
+    END IF;
+END $$;
 
 -- 4. Create Table: password reset sessions
 CREATE TABLE IF NOT EXISTS password_resets (
@@ -84,6 +102,7 @@ CREATE INDEX IF NOT EXISTS idx_accounts_username ON accounts(username);
 CREATE INDEX IF NOT EXISTS idx_customers_account_id ON customers(account_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone) WHERE phone IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_photo_sessions_account_created ON photo_sessions(account_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_photo_sessions_room_id ON photo_sessions(room_id);
 CREATE INDEX IF NOT EXISTS idx_password_resets_account_id ON password_resets(account_id);
 CREATE INDEX IF NOT EXISTS idx_registration_otps_email ON registration_otps(email);
 

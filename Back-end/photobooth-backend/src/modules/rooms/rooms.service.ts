@@ -423,7 +423,7 @@ export class RoomsService {
         await this.customersService.ensurePhotoSession(accountId, {
           sessionType: 'group',
           imageUrl: existingPhoto.processed_file_url,
-        });
+        }, roomId);
       }
       return existing;
     }
@@ -455,7 +455,7 @@ export class RoomsService {
     await this.customersService.ensurePhotoSession(accountId, {
       sessionType: 'group',
       imageUrl: processedUrl,
-    });
+    }, roomId);
 
     const resultCount = await this.sessionResultRepository.count({ where: { room_id: roomId, session_type: SessionType.GROUP } });
     if (resultCount >= room.max_participants) {
@@ -578,6 +578,34 @@ export class RoomsService {
       recording: sessionResult.recording,
       gif: sessionResult.gif,
       sessionResult
+    };
+  }
+
+  async getResults(roomId: string, accountId: string) {
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+
+    const participant = await this.participantRepository.findOne({
+      where: { room_id: roomId, account_id: accountId },
+    });
+    if (!participant) throw new ForbiddenException('Bạn không ở trong phòng này');
+
+    const results = await this.sessionResultRepository.find({
+      where: { room_id: roomId, session_type: SessionType.GROUP },
+      relations: { photo: true, account: true },
+      order: { created_at: 'ASC' },
+    });
+
+    return {
+      results: results
+        .filter((result) => result.photo?.processed_file_url)
+        .map((result) => ({
+          id: result.id,
+          accountId: result.account_id,
+          username: result.account?.username || 'Thành viên',
+          createdAt: result.created_at,
+          photoUrl: result.photo.processed_file_url!,
+        })),
     };
   }
 }
