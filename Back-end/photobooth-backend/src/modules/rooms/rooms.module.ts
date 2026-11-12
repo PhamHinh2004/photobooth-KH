@@ -8,18 +8,21 @@ import { RoomsController } from './rooms.controller';
 import { RoomGateway } from './room.gateway';
 import { Room } from './entities/room.entity';
 import { RoomParticipant } from './entities/room-participant.entity';
+import { RoomSharedDocument } from './entities/room-shared-document.entity';
 import { RoomFrameSelectionStore } from './room-frame-selection.store';
 import { RoomCaptureStore } from './room-capture.store';
 import { StorageModule } from '../storage/storage.module';
 import { Photo } from '../photos/entities/photo.entity';
 import { SessionResult } from '../session-results/entities/session-result.entity';
 import { Frame } from '../frames/entities/frame.entity';
+import { Recording } from '../recordings/entities/recording.entity';
+import { Gif } from '../gifs/entities/gif.entity';
 import { RedisModule } from '../redis/redis.module';
 import { CustomersModule } from '../customers/customers.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Room, RoomParticipant, Photo, SessionResult, Frame]),
+    TypeOrmModule.forFeature([Room, RoomParticipant, RoomSharedDocument, Photo, SessionResult, Frame, Recording, Gif]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (configService: ConfigService) => ({

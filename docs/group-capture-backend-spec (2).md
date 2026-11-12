@@ -29,8 +29,11 @@ Quyền tạo kết quả phụ thuộc vào `edit_policy`:
 
 - `host_only`: host tạo và sở hữu kết quả nhóm duy nhất.
 - `all_participants`: mỗi participant có thể lưu một `Photo` và `Session_Result` riêng cho cùng `room_id`; người tạo sở hữu phiên bản của mình. Các phiên bản được liệt kê cho thành viên phòng qua `GET /rooms/:id/results`.
+- `collaborative`: các thành viên cùng sửa một canvas; một `Photo`/`Session_Result` thuộc host được tạo khi chốt. Ảnh chung được ghi vào `photo_sessions` của mọi thành viên; recording/GIF do host tạo trước khi sửa được gắn vào kết quả chung; chỉ host có quyền đăng bài.
 
-Mỗi lịch sử ảnh nhóm (`photo_sessions`) lưu thêm `room_id` để từ hồ sơ có thể mở toàn bộ phiên bản của buổi chụp. Chế độ `host_only` không gom các kết quả riêng vào lịch sử của participant.
+Chế độ chỉnh sửa chung lưu tài liệu canvas vào `room_shared_documents` và đồng bộ qua Socket.IO; icon tùy chỉnh được upload bằng `POST /rooms/:id/shared-edit/assets` vào R2; chạy [`../Back-end/photobooth-backend/src/database/group-shared-editing-migration.sql`](../Back-end/photobooth-backend/src/database/group-shared-editing-migration.sql) trước khi deploy backend. Thời gian chỉnh sửa là 180 giây; host có thể chốt sớm.
+
+Mỗi lịch sử ảnh nhóm (`photo_sessions`) lưu thêm `room_id` để từ hồ sơ có thể mở các kết quả của buổi chụp. Chế độ `host_only` không gom các kết quả riêng vào lịch sử của participant.
 
 ```
 Room (nhiều participant)
@@ -38,6 +41,9 @@ Room (nhiều participant)
    └── all_participants → mỗi participant gửi ảnh đã chỉnh qua POST /rooms/:id/compose
           └── Photo + Session_Result.account_id = participant
           └── Session_Result.room_id = room.id
+   └── collaborative → room_shared_documents → Socket.IO operations
+          └── một ảnh chung, Photo + Session_Result.account_id = host
+          └── photo_sessions cho mọi thành viên trỏ cùng ảnh
 ```
 
 Nhờ đặt `account_id` trực tiếp trên `Session_Result`, quyền đăng bài tiếp tục được kiểm tra theo chủ sở hữu của từng kết quả.

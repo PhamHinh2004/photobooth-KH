@@ -30,6 +30,7 @@ import { ChatboxModule } from './modules/chatbox/chatbox.module';
 import { TypeStylesModule } from './modules/type-styles/type-styles.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -69,6 +70,7 @@ import { ModerationModule } from './modules/moderation/moderation.module';
     TypeStylesModule,
     BookingsModule,
     ModerationModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService],

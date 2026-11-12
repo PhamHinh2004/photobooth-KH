@@ -5,10 +5,10 @@ import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
 import { joinLivekit } from '../media/useLiveKitRoom';
 import { roomsApi } from '../api/rooms.api';
-import { Button, Typography, message, Card, Switch, Modal, Spin } from 'antd';
+import { Button, Typography, message, Card, Radio, Modal, Spin } from 'antd';
 import { UserOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
-import { Room } from '../types';
+import { Room, type RoomEditPolicy } from '../types';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { LiveKitRoom, ParticipantTile, useTracks } from '@livekit/components-react';
@@ -210,13 +210,18 @@ export default function GroupLobbyPage() {
     }
   };
 
-  const handleEditPolicyChange = async (hostOnly: boolean) => {
+  const handleEditPolicyChange = async (policy: RoomEditPolicy) => {
     if (!currentRoom) return;
     setSavingEditPolicy(true);
     try {
-      await roomsApi.setEditPolicy(currentRoom.id, hostOnly ? 'host_only' : 'all_participants');
+      await roomsApi.setEditPolicy(currentRoom.id, policy);
       setCurrentRoom(await roomsApi.getByCode(code!));
-      message.success(hostOnly ? 'Chỉ trưởng phòng được chỉnh ảnh và đăng review' : 'Tất cả thành viên có thể chỉnh ảnh và đăng review');
+      const successMessage = {
+        host_only: 'Chỉ trưởng phòng được chỉnh ảnh và đăng review',
+        all_participants: 'Mỗi thành viên sẽ chỉnh một phiên bản ảnh riêng',
+        collaborative: 'Cả nhóm sẽ cùng chỉnh trên một ảnh chung',
+      }[policy];
+      message.success(successMessage);
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể cập nhật quyền hậu kỳ');
     } finally {
@@ -283,29 +288,37 @@ export default function GroupLobbyPage() {
           </Card>
 
           {isHost ? (
-            <Card title="Quyền hậu kỳ & đánh giá" size="small">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-800">Chỉ trưởng phòng chỉnh sửa</div>
-                  <div className="mt-1 text-xs leading-5 text-slate-500">
-                    {currentRoom.edit_policy === 'host_only'
-                      ? 'Chỉ bạn được hậu kỳ và đăng review.'
-                      : 'Tắt: mỗi thành viên tự hậu kỳ và đăng review.'}
-                  </div>
-                </div>
-                <Switch
-                  checked={currentRoom.edit_policy === 'host_only'}
-                  loading={savingEditPolicy}
-                  onChange={handleEditPolicyChange}
-                  aria-label="Chỉ trưởng phòng được chỉnh sửa ảnh"
-                />
-              </div>
+            <Card title="Cách chỉnh sửa ảnh nhóm" size="small">
+              <Radio.Group
+                className="flex flex-col gap-3"
+                value={currentRoom.edit_policy || 'all_participants'}
+                onChange={(event) => {
+                  const policy = event.target.value;
+                  if (policy === 'host_only' || policy === 'all_participants' || policy === 'collaborative') {
+                    void handleEditPolicyChange(policy);
+                  }
+                }}
+                disabled={savingEditPolicy}
+              >
+                <Radio value="host_only">Chỉ trưởng phòng chỉnh sửa</Radio>
+                <Radio value="all_participants">Mỗi thành viên chỉnh ảnh riêng</Radio>
+                <Radio value="collaborative">Cả nhóm cùng chỉnh một ảnh</Radio>
+              </Radio.Group>
+              <p className="mt-3 mb-0 text-xs leading-5 text-slate-500">
+                {currentRoom.edit_policy === 'host_only'
+                  ? 'Trưởng phòng hậu kỳ và đăng review.'
+                  : currentRoom.edit_policy === 'collaborative'
+                    ? 'Mọi người cùng thêm sticker, chữ và sắp xếp trên một canvas. Trưởng phòng đăng review.'
+                    : 'Mỗi thành viên có một phiên bản riêng và có thể đăng review.'}
+              </p>
             </Card>
           ) : (
             <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
               {currentRoom.edit_policy === 'host_only'
                 ? 'Trưởng phòng sẽ chỉnh sửa và đăng review.'
-                : 'Sau khi chụp, bạn có thể tự chỉnh sửa và đăng review.'}
+                : currentRoom.edit_policy === 'collaborative'
+                  ? 'Cả nhóm sẽ cùng chỉnh sửa một ảnh; trưởng phòng đăng review.'
+                  : 'Sau khi chụp, bạn có thể tự chỉnh sửa và đăng review.'}
             </div>
           )}
         </div>

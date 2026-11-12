@@ -87,6 +87,26 @@ export class StorageService {
         `Failed to delete file from Cloudflare R2: ${(error as Error).message}`,
       );
     }
+
+  }
+
+  isPublicUrlInFolder(fileUrl: string, folder: string): boolean {
+    const publicUrl =
+      this.configService.get<string>('r2.publicUrl') ||
+      this.configService.get<string>('R2_PUBLIC_URL');
+    if (!publicUrl) return false;
+
+    const normalizedPublicUrl = publicUrl.endsWith('/')
+      ? publicUrl.slice(0, -1)
+      : publicUrl;
+    try {
+      const file = new URL(fileUrl);
+      const base = new URL(normalizedPublicUrl);
+      return file.origin === base.origin &&
+        file.pathname.startsWith(`${base.pathname.replace(/\/$/, '')}/${folder}/`);
+    } catch {
+      return false;
+    }
   }
 
   private resolveContentType(ext: string): string {

@@ -252,6 +252,7 @@ Luồng của mỗi participant ở lobby:
 |---|---|
 | Preview ảnh ghép + "Đồng bộ N/N thiết bị" | Ảnh `photo.processed_file_url`; lấy lại bằng `GET /rooms/:id/result` khi refresh |
 | Box các phiên bản đã chỉnh sửa | Khi `edit_policy = all_participants`, lấy `GET /rooms/:id/results` và hiển thị ảnh cùng tên thành viên đã tạo phiên bản |
+| Canvas chỉnh sửa chung | Khi `edit_policy = collaborative`, thành viên dùng chung canvas với emoji, icon tìm kiếm/tự tải lên, chữ tùy chỉnh màu/font/độ đậm, kéo/xoay/đổi cỡ; Socket.IO đồng bộ thao tác, recording/GIF do host tạo được giữ trong kết quả, ảnh được host chốt sớm hoặc tự chốt sau 180 giây |
 | Mở lịch sử chụp nhóm trong profile | Ảnh nhóm có `room_id` mở danh sách tất cả phiên bản của buổi chụp; các ảnh solo và chế độ `host_only` giữ hành vi xem ảnh hiện tại |
 | "Đang online trong phòng" | Danh sách avatar từ participants/LiveKit |
 | Hậu kỳ cộng tác theo lượt (bộ lọc màu, AR particle, sticker, "Slot #1 của bạn") | Backend chưa hỗ trợ chỉnh sửa từng slot → MVP chỉ xem (mục 11) |

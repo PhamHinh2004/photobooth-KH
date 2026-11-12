@@ -1,11 +1,19 @@
-import { Injectable, BadRequestException, ForbiddenException, GoneException, NotFoundException } from '@nestjs/common';
+import { ConflictException,
+Injectable, BadRequestException, ForbiddenException, GoneException, NotFoundException, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, LessThan } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'crypto';
 
 import { Room, RoomStatus } from './entities/room.entity';
 import { RoomParticipant, ParticipantStatus } from './entities/room-participant.entity';
+import {
+  RoomSharedDocument,
+  SharedDocumentStatus,
+  SharedEditDraft,
+  SharedEditObject,
+} from './entities/room-shared-document.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { CreateRoomDto } from './dto/create-room.dto';
 import { RoomFrameSelectionStore } from './room-frame-selection.store';
@@ -14,11 +22,39 @@ import { StorageService } from '../storage/storage.service';
 import { Photo, MediaType, PhotoStatus } from '../photos/entities/photo.entity';
 import { SessionResult, SessionResultStatus, SessionType } from '../session-results/entities/session-result.entity';
 import { CustomersService } from '../customers/customers.service';
+import { Recording } from '../recordings/entities/recording.entity';
+import { Gif } from '../gifs/entities/gif.entity';
 
 import { AccessToken } from 'livekit-server-sdk';
 
 const GROUP_COUNTDOWN_SECONDS = 10;
 const GROUP_ROUND_BREAK_SECONDS = 2;
+const SHARED_EDIT_DURATION_MS = 180_000;
+const SHARED_STICKERS = new Set([
+  '✨', '❤️', '🌸', '🌼', '🌈', '⭐', '💖', '🦋', '👑', '🎀',
+  '📸', '🎉', '🍒', '🍓', '🧸', '☀️', '🌙', '🔥', '💫', '🪩',
+]);
+const SHARED_TEXT_FONTS = new Set([
+  'Arial', 'Georgia', 'Trebuchet MS', 'Courier New', 'cursive', 'serif', 'sans-serif', 'monospace',
+  'Be Vietnam Pro', 'Roboto', 'Montserrat', 'Poppins', 'Nunito', 'Quicksand', 'Lato', 'Inter', 'DM Sans',
+  'Outfit', 'Josefin Sans', 'Playfair Display', 'Lora', 'Merriweather', 'Cormorant Garamond', 'Bodoni Moda',
+  'DM Serif Display', 'Dancing Script', 'Pacifico', 'Caveat', 'Great Vibes', 'Sacramento', 'Satisfy',
+  'Lobster', 'Bungee', 'Righteous', 'Bebas Neue', 'Abril Fatface', 'Fredoka', 'Lilita One',
+]);
+
+type SharedEditOperation =
+  | { type: 'add'; object: SharedEditDraft }
+  | { type: 'update'; id: string; props: Record<string, unknown> }
+  | { type: 'remove'; id: string };
+
+function getPngDimensions(buffer: Buffer) {
+  if (buffer.length < 24 ||
+      buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+      buffer.subarray(12, 16).toString('ascii') !== 'IHDR') {
+    return null;
+  }
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
 
 interface CaptureSequence {
   currentRound: number;
@@ -37,6 +73,9 @@ export class RoomsService {
   constructor(
     @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
     @InjectRepository(RoomParticipant) private readonly participantRepository: Repository<RoomParticipant>,
+    @InjectRepository(RoomSharedDocument) private readonly sharedDocumentRepository: Repository<RoomSharedDocument>,
+    @InjectRepository(Recording) private readonly recordingRepository: Repository<Recording>,
+    @InjectRepository(Gif) private readonly gifRepository: Repository<Gif>,
     @InjectRepository(Frame) private readonly frameRepository: Repository<Frame>,
     @InjectRepository(Photo) private readonly photoRepository: Repository<Photo>,
     @InjectRepository(SessionResult) private readonly sessionResultRepository: Repository<SessionResult>,
@@ -115,7 +154,7 @@ export class RoomsService {
   }
 
   async setEditPolicy(roomId: string, accountId: string, policy: RoomEditPolicy) {
-    if (policy !== 'host_only' && policy !== 'all_participants') {
+    if (policy !== 'host_only' && policy !== 'all_participants' && policy !== 'collaborative') {
       throw new BadRequestException('Chế độ chỉnh ảnh không hợp lệ');
     }
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
@@ -138,7 +177,7 @@ export class RoomsService {
     const policy = await this.captureStore.getEditPolicy(room.room_code);
     if (!isHost) {
       const participant = await this.participantRepository.findOne({ where: { room_id: roomId, account_id: accountId } });
-      if (!participant || policy !== 'all_participants') {
+      if (!participant || (policy !== 'all_participants' && policy !== 'collaborative')) {
         throw new ForbiddenException('Chỉ chủ phòng được chỉnh ảnh trong phòng này');
       }
     }
@@ -152,41 +191,50 @@ export class RoomsService {
   }
 
   async join(roomId: string, accountId: string) {
-    const room = await this.roomRepository.findOne({ where: { id: roomId } });
-    if (!room) throw new NotFoundException('Phòng không tồn tại');
-    if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
-      throw new BadRequestException('Phòng không thể tham gia lúc này');
-    }
+    const joined = await this.roomRepository.manager.transaction(async (manager) => {
+      const room = await manager
+        .getRepository(Room)
+        .createQueryBuilder('room')
+        .setLock('pessimistic_write')
+        .where('room.id = :roomId', { roomId })
+        .getOne();
+      if (!room) throw new NotFoundException('Phòng không tồn tại');
+      if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
+        throw new BadRequestException('Phòng không thể tham gia lúc này');
+      }
 
-    const participants = await this.participantRepository.find({ where: { room_id: roomId } });
-    const existing = participants.find(p => p.account_id === accountId);
-    if (existing) return existing;
+      const participantsRepository = manager.getRepository(RoomParticipant);
+      const existing = await participantsRepository.findOne({
+        where: { room_id: roomId, account_id: accountId },
+      });
+      if (existing) return { participant: existing, created: false };
 
-    if (participants.length >= room.max_participants) {
-      throw new BadRequestException('Phòng đã đầy');
-    }
+      const participants = await participantsRepository.find({ where: { room_id: roomId } });
+      if (participants.length >= room.max_participants) {
+        throw new BadRequestException('Phòng đã đầy');
+      }
 
-    // Assign next available slot
-    const slots = participants.map(p => p.slot_index);
-    let nextSlot = 0;
-    while (slots.includes(nextSlot)) {
-      nextSlot++;
-    }
+      const occupiedSlots = new Set(participants.map((participant) => participant.slot_index));
+      let nextSlot = 0;
+      while (occupiedSlots.has(nextSlot)) nextSlot++;
 
-    const participant = this.participantRepository.create({
-      room_id: room.id,
-      account_id: accountId,
-      is_host: false,
-      status: ParticipantStatus.JOINED,
-      slot_index: nextSlot,
+      const participant = await participantsRepository.save({
+        room_id: room.id,
+        account_id: accountId,
+        is_host: false,
+        status: ParticipantStatus.JOINED,
+        slot_index: nextSlot,
+      });
+      return { participant, created: true };
     });
 
-    await this.participantRepository.save(participant);
-
-    const result = await this.participantRepository.findOne({ where: { id: participant.id }, relations: { account: true } });
-    this.eventEmitter.emit('room.participant_joined', { roomId, participant: result });
-
-    return result;
+    const participant = await this.participantRepository.findOne({
+      where: { id: joined.participant.id },
+      relations: { account: true },
+    });
+    if (!participant) throw new NotFoundException('Không tìm thấy thành viên vừa tham gia');
+    if (joined.created) this.eventEmitter.emit('room.participant_joined', { roomId, participant });
+    return participant;
   }
 
   async setReady(roomId: string, accountId: string) {
@@ -403,6 +451,375 @@ export class RoomsService {
     return buf;
   }
 
+  async startSharedEditing(
+    roomId: string,
+    accountId: string,
+    baseImage: Buffer,
+    recordingId?: string,
+    gifId?: string,
+  ) {
+    await this.assertIsHost(roomId, accountId);
+    const { policy } = await this.assertCanEditRoom(roomId, accountId);
+    if (policy !== 'collaborative') {
+      throw new BadRequestException('Phòng không sử dụng chế độ cùng chỉnh sửa');
+    }
+
+    const existing = await this.sharedDocumentRepository.findOne({ where: { roomId } });
+    if (
+      existing &&
+      (existing.status !== SharedDocumentStatus.EDITING || existing.seq > 0)
+    ) {
+      return existing;
+    }
+
+    const sequence = this.captureSequences.get(roomId);
+    if (!sequence?.complete) throw new BadRequestException('Buổi chụp chưa hoàn tất');
+    const frameId = this.frameSelectionStore.get(roomId);
+    if (!frameId) throw new BadRequestException('Phòng chưa chọn frame');
+    const frame = await this.frameRepository.findOne({ where: { id: frameId } });
+    if (!frame?.layout_config || !frame.image_url) {
+      throw new BadRequestException('Không tìm thấy frame hợp lệ để chỉnh sửa');
+    }
+    if (recordingId && !(await this.recordingRepository.findOne({ where: { id: recordingId } }))) {
+      throw new BadRequestException('Video hậu trường không tồn tại');
+    }
+    if (gifId && !(await this.gifRepository.findOne({ where: { id: gifId } }))) {
+      throw new BadRequestException('GIF nhóm không tồn tại');
+    }
+    const baseDimensions = getPngDimensions(baseImage);
+    if (!baseDimensions || baseImage.length > 50 * 1024 * 1024 ||
+        baseDimensions.width !== frame.layout_config.canvas_width ||
+        baseDimensions.height !== frame.layout_config.canvas_height) {
+      throw new BadRequestException('Ảnh nền phải là PNG hợp lệ và không vượt quá 50 MB');
+    }
+
+    const baseImageUrl = await this.storageService.uploadFile('photos/group/shared-base', baseImage, 'png');
+    const document = existing
+      ? Object.assign(existing, {
+          baseImageUrl,
+          frameImageUrl: frame.image_url,
+          baseIncludesFrame: false,
+          frameId,
+          recordingId: recordingId ?? null,
+          gifId: gifId ?? null,
+          canvasWidth: frame.layout_config.canvas_width,
+          canvasHeight: frame.layout_config.canvas_height,
+          objects: [],
+          seq: 0,
+          status: SharedDocumentStatus.EDITING,
+          editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+          finalImageUrl: null,
+        })
+      : this.sharedDocumentRepository.create({
+          roomId,
+          baseImageUrl,
+          frameImageUrl: frame.image_url,
+          baseIncludesFrame: false,
+          frameId,
+          recordingId: recordingId ?? null,
+          gifId: gifId ?? null,
+          canvasWidth: frame.layout_config.canvas_width,
+          canvasHeight: frame.layout_config.canvas_height,
+          objects: [],
+          seq: 0,
+          status: SharedDocumentStatus.EDITING,
+          editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+          finalImageUrl: null,
+        });
+    const saved = await this.sharedDocumentRepository.save(document);
+    this.eventEmitter.emit('room.shared_edit_ready', { roomId });
+    return saved;
+  }
+
+  async getSharedDocument(roomId: string, accountId: string) {
+    await this.assertRoomParticipant(roomId, accountId);
+    const document = await this.sharedDocumentRepository.findOne({ where: { roomId } });
+    if (!document) throw new NotFoundException('Chưa khởi tạo canvas chỉnh ảnh nhóm');
+    return document;
+  }
+
+  async uploadSharedEditAsset(roomId: string, accountId: string, image: Buffer) {
+    await this.assertRoomParticipant(roomId, accountId);
+    const document = await this.sharedDocumentRepository.findOne({ where: { roomId } });
+    if (!document) throw new NotFoundException('Chưa khởi tạo canvas chỉnh ảnh nhóm');
+    if (document.status !== SharedDocumentStatus.EDITING || Date.now() >= document.editEndsAt.getTime()) {
+      throw new BadRequestException('Thời gian chỉnh ảnh đã kết thúc');
+    }
+    const dimensions = getPngDimensions(image);
+    if (!dimensions || dimensions.width > 2048 || dimensions.height > 2048) {
+      throw new BadRequestException('Icon phải là ảnh PNG hợp lệ, tối đa 2048 x 2048');
+    }
+    const imageUrl = await this.storageService.uploadFile(
+      'photos/group/shared-edit-assets',
+      image,
+      'png',
+    );
+    return { imageUrl };
+  }
+
+  async applySharedEditOperation(roomId: string, accountId: string, input: unknown) {
+    await this.assertRoomParticipant(roomId, accountId);
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+
+    const { seq, operation } = await this.sharedDocumentRepository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(RoomSharedDocument);
+      const document = await repository
+        .createQueryBuilder('document')
+        .setLock('pessimistic_write')
+        .where('document.room_id = :roomId', { roomId })
+        .getOne();
+      if (!document) throw new NotFoundException('Chưa khởi tạo canvas chỉnh ảnh nhóm');
+      if (document.status !== SharedDocumentStatus.EDITING || Date.now() >= document.editEndsAt.getTime()) {
+        throw new BadRequestException('Thời gian chỉnh ảnh đã kết thúc');
+      }
+
+      const objects = [...document.objects];
+      if (!input || typeof input !== 'object' || !('type' in input)) {
+        throw new BadRequestException('Thao tác chỉnh ảnh không hợp lệ');
+      }
+      const operation = input as SharedEditOperation;
+
+      if (operation.type === 'add') {
+        const draft = operation.object;
+        if (!draft || typeof draft.id !== 'string' || draft.id.length > 64 ||
+            objects.some((object) => object.id === draft.id)) {
+          throw new BadRequestException('Mã đối tượng không hợp lệ hoặc đã tồn tại');
+        }
+        if (objects.length >= 150 || objects.filter((object) => object.createdBy === accountId).length >= 30) {
+          throw new BadRequestException('Đã đạt giới hạn số lượng đối tượng');
+        }
+        this.validateSharedObject(draft);
+        const object = { ...draft, createdBy: accountId } as SharedEditObject;
+        objects.push(object);
+      } else if (operation.type === 'update') {
+        if (!operation.props || typeof operation.props !== 'object') {
+          throw new BadRequestException('Thuộc tính cập nhật không hợp lệ');
+        }
+        const index = objects.findIndex((object) => object.id === operation.id);
+        if (index < 0) throw new NotFoundException('Đối tượng chỉnh sửa không tồn tại');
+        const current = objects[index];
+        const updated = { ...current };
+        const allowed = new Set(['x', 'y', 'rotation', 'fontSize', 'value', 'color', 'fontFamily', 'fontWeight']);
+        for (const [key, value] of Object.entries(operation.props)) {
+          if (!allowed.has(key)) throw new BadRequestException(`Không thể cập nhật thuộc tính ${key}`);
+          if (key === 'x' || key === 'y') {
+            if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+              throw new BadRequestException('Vị trí đối tượng không hợp lệ');
+            }
+          } else if (key === 'rotation') {
+            if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) > 360) {
+              throw new BadRequestException('Góc xoay không hợp lệ');
+            }
+          } else if (key === 'fontSize') {
+            if (typeof value !== 'number' || !Number.isFinite(value) || value < 16 || value > 400) {
+              throw new BadRequestException('Kích thước đối tượng không hợp lệ');
+            }
+          } else if (key === 'value') {
+            if (typeof value !== 'string' || value.length > 60 ||
+                current.type === 'image' ||
+                (current.type === 'sticker' && !SHARED_STICKERS.has(value))) {
+              throw new BadRequestException('Nội dung đối tượng không hợp lệ');
+            }
+          } else if (key === 'color') {
+            if (current.type !== 'text' || typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) {
+              throw new BadRequestException('Màu chữ không hợp lệ');
+            }
+          } else if (key === 'fontFamily') {
+            if (current.type !== 'text' || typeof value !== 'string' || value.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9 .-]*$/.test(value)) {
+              throw new BadRequestException('Kiểu chữ không hợp lệ');
+            }
+          } else if (key === 'fontWeight') {
+            if (current.type !== 'text' || ![400, 500, 600, 700, 800].includes(value as number)) {
+              throw new BadRequestException('Độ đậm chữ không hợp lệ');
+            }
+          }
+          if (key === 'x' || key === 'y') {
+            updated[key] = value as number;
+          } else if (key === 'rotation' || key === 'fontSize') {
+            updated[key] = value as number;
+          } else if (key === 'value') {
+            updated.value = value as string;
+          } else if (key === 'color' && updated.type === 'text') {
+            updated.color = value as string;
+          } else if (key === 'fontFamily' && updated.type === 'text') {
+            updated.fontFamily = value as string;
+          } else if (key === 'fontWeight' && updated.type === 'text') {
+            updated.fontWeight = value as number;
+          }
+        }
+        objects[index] = updated;
+      } else if (operation.type === 'remove') {
+        const index = objects.findIndex((object) => object.id === operation.id);
+        if (index < 0) throw new NotFoundException('Đối tượng cần xóa không tồn tại');
+        if (objects[index].createdBy !== accountId && room.host_account_id !== accountId) {
+          throw new ForbiddenException('Chỉ người tạo hoặc trưởng phòng được xóa đối tượng này');
+        }
+        objects.splice(index, 1);
+      } else {
+        throw new BadRequestException('Loại thao tác chỉnh ảnh không hợp lệ');
+      }
+
+      document.objects = objects;
+      document.seq += 1;
+      await repository.save(document);
+      return { seq: document.seq, operation };
+    });
+
+    const applied = { roomId, by: accountId, seq, operation };
+    this.eventEmitter.emit('room.shared_edit_op', applied);
+    return applied;
+  }
+
+  async finalizeSharedEditing(roomId: string, accountId: string, file: Buffer, seq: number) {
+    await this.assertRoomParticipant(roomId, accountId);
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (await this.captureStore.getEditPolicy(room.room_code) !== 'collaborative') {
+      throw new BadRequestException('Phòng không sử dụng chế độ cùng chỉnh sửa');
+    }
+
+    if (!file.length || file.length > 50 * 1024 * 1024 || !getPngDimensions(file)) {
+      throw new BadRequestException('Ảnh kết quả phải là PNG hợp lệ và không vượt quá 50 MB');
+    }
+
+    const savedResult = await this.sharedDocumentRepository.manager.transaction(async (manager) => {
+      const documentRepository = manager.getRepository(RoomSharedDocument);
+      const document = await documentRepository
+        .createQueryBuilder('document')
+        .setLock('pessimistic_write')
+        .where('document.room_id = :roomId', { roomId })
+        .getOne();
+      if (!document) throw new NotFoundException('Chưa khởi tạo canvas chỉnh ảnh nhóm');
+
+      const sessionResults = manager.getRepository(SessionResult);
+      const existingResult = await sessionResults.findOne({
+        where: { room_id: roomId, account_id: room.host_account_id, session_type: SessionType.GROUP },
+        relations: { photo: true },
+      });
+      if (existingResult?.photo?.processed_file_url) {
+        return { photo: existingResult.photo, sessionResult: existingResult };
+      }
+      if (document.status !== SharedDocumentStatus.EDITING) {
+        throw new BadRequestException('Ảnh nhóm đã được chốt');
+      }
+      if (document.seq !== seq) {
+        throw new ConflictException('Canvas đã thay đổi; hãy đồng bộ lại trước khi chốt ảnh');
+      }
+      const finalDimensions = getPngDimensions(file);
+      if (!finalDimensions || finalDimensions.width !== document.canvasWidth ||
+          finalDimensions.height !== document.canvasHeight) {
+        throw new BadRequestException('Kích thước ảnh kết quả không khớp với canvas');
+      }
+      if (accountId !== room.host_account_id && Date.now() < document.editEndsAt.getTime()) {
+        throw new ForbiddenException('Chỉ trưởng phòng được chốt ảnh trước khi hết giờ');
+      }
+
+      const processedUrl = await this.storageService.uploadFile('photos/group/shared', file, 'png');
+      const photo = await manager.getRepository(Photo).save({
+        account_id: room.host_account_id,
+        frame_id: document.frameId,
+        media_type: MediaType.PHOTO,
+        original_file_url: document.baseImageUrl,
+        processed_file_url: processedUrl,
+        status: PhotoStatus.COMPLETED,
+        share_token: randomUUID(),
+        width: document.canvasWidth,
+        height: document.canvasHeight,
+        file_size_bytes: file.length,
+      });
+      const sessionResult = await sessionResults.save({
+        account_id: room.host_account_id,
+        session_type: SessionType.GROUP,
+        room_id: roomId,
+        photo_id: photo.id,
+        recording_id: document.recordingId ?? undefined,
+        gif_id: document.gifId ?? undefined,
+        status: SessionResultStatus.READY,
+      });
+
+      document.status = SharedDocumentStatus.FINALIZED;
+      document.finalImageUrl = processedUrl;
+      await documentRepository.save(document);
+      await manager.getRepository(Room).update(roomId, {
+        status: RoomStatus.COMPLETED,
+        completed_at: new Date(),
+      });
+      return { photo, sessionResult };
+    });
+
+    const participants = await this.participantRepository.find({ where: { room_id: roomId } });
+    for (const participant of participants) {
+      await this.customersService.ensurePhotoSession(participant.account_id, {
+        sessionType: 'group',
+        imageUrl: savedResult.photo.processed_file_url!,
+      }, roomId);
+    }
+    this.eventEmitter.emit('room.composed_ready', {
+      roomId,
+      photo: savedResult.photo,
+      sessionResult: savedResult.sessionResult,
+    });
+
+    const expireDate = new Date();
+    expireDate.setDate(expireDate.getDate() + 7);
+    this.eventEmitter.emit('room.all_media_ready', {
+      roomId,
+      roomCode: room.room_code,
+      photoCount: 1,
+      hasVideo: !!savedResult.sessionResult.recording_id,
+      hasGif: !!savedResult.sessionResult.gif_id,
+      expiresAt: expireDate,
+    });
+
+    return savedResult;
+  }
+
+  private async assertRoomParticipant(roomId: string, accountId: string) {
+    const participant = await this.participantRepository.findOne({
+      where: { room_id: roomId, account_id: accountId },
+    });
+    if (!participant) throw new ForbiddenException('Bạn không ở trong phòng này');
+    return participant;
+  }
+
+  private validateSharedObject(object: SharedEditDraft) {
+    if (!object || (object.type !== 'sticker' && object.type !== 'text' && object.type !== 'image')) {
+      throw new BadRequestException('Loại đối tượng không hợp lệ');
+    }
+    if (typeof object.id !== 'string' || typeof object.value !== 'string' ||
+        object.value.length > (object.type === 'image' ? 1000 : 60) ||
+        !Number.isFinite(object.x) || object.x < 0 || object.x > 1 ||
+        !Number.isFinite(object.y) || object.y < 0 || object.y > 1 ||
+        !Number.isFinite(object.fontSize) || object.fontSize < 16 || object.fontSize > 400 ||
+        !Number.isFinite(object.rotation) || Math.abs(object.rotation) > 360) {
+      throw new BadRequestException('Dữ liệu đối tượng không hợp lệ');
+    }
+    if (object.type === 'sticker' && !SHARED_STICKERS.has(object.value)) {
+      throw new BadRequestException('Sticker không nằm trong danh mục cho phép');
+    }
+    if (object.type === 'text') {
+      if (typeof object.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(object.color)) {
+        throw new BadRequestException('Màu chữ không hợp lệ');
+      }
+      const fontFamily = object.fontFamily ?? 'Arial';
+      if (typeof fontFamily !== 'string' || fontFamily.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9 .-]*$/.test(fontFamily)) {
+        throw new BadRequestException('Kiểu chữ không hợp lệ');
+      }
+      const fontWeight = object.fontWeight ?? 700;
+      if (![400, 500, 600, 700, 800].includes(fontWeight)) {
+        throw new BadRequestException('Độ đậm chữ không hợp lệ');
+      }
+      if (!SHARED_TEXT_FONTS.has(fontFamily) && !/^\w[\w .-]*$/.test(fontFamily)) {
+        throw new BadRequestException('Kiểu chữ không hợp lệ');
+      }
+    }
+    if (object.type === 'image' &&
+        (!this.storageService.isPublicUrlInFolder(object.value, 'photos/group/shared-edit-assets'))) {
+      throw new BadRequestException('Icon không hợp lệ');
+    }
+  }
+
   async createParticipantResult(
     roomId: string,
     accountId: string,
@@ -478,6 +895,24 @@ export class RoomsService {
       }).filter(Boolean);
       await this.captureStore.deleteMany(captureKeys);
       this.captureSequences.delete(roomId);
+
+      const allResults = await this.sessionResultRepository.find({
+        where: { room_id: roomId, session_type: SessionType.GROUP },
+        relations: { recording: true, gif: true },
+      });
+      const expireDate = new Date();
+      expireDate.setDate(expireDate.getDate() + 7);
+      const hasVideo = allResults.some((r) => !!r.recording_id || !!r.recording);
+      const hasGif = allResults.some((r) => !!r.gif_id || !!r.gif);
+
+      this.eventEmitter.emit('room.all_media_ready', {
+        roomId,
+        roomCode: room.room_code,
+        photoCount: allResults.length,
+        hasVideo,
+        hasGif,
+        expiresAt: expireDate,
+      });
     }
 
     return sessionResult;
@@ -485,6 +920,9 @@ export class RoomsService {
 
   async finalizeRoomPhoto(roomId: string, accountId: string, original: Buffer, processed: Buffer, recordingId?: string, gifId?: string) {
     const { policy } = await this.assertCanEditRoom(roomId, accountId);
+    if (policy === 'collaborative') {
+      throw new BadRequestException('Hãy hoàn tất canvas chỉnh sửa chung để lưu ảnh nhóm');
+    }
     if (policy === 'all_participants') {
       return this.createParticipantResult(roomId, accountId, original, processed, recordingId, gifId);
     }
@@ -570,6 +1008,17 @@ export class RoomsService {
 
     this.eventEmitter.emit('room.composed_ready', { roomId, photo, sessionResult });
 
+    const expireDate = new Date();
+    expireDate.setDate(expireDate.getDate() + 7);
+    this.eventEmitter.emit('room.all_media_ready', {
+      roomId,
+      roomCode: room.room_code,
+      photoCount: 1,
+      hasVideo: !!recordingId,
+      hasGif: !!gifId,
+      expiresAt: expireDate,
+    });
+
     return { photo, sessionResult };
   }
 
@@ -577,6 +1026,7 @@ export class RoomsService {
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
     const policy = await this.captureStore.getEditPolicy(room.room_code);
+    if (policy === 'collaborative') await this.assertRoomParticipant(roomId, accountId);
     const resultOwnerId = policy === 'all_participants' ? accountId : room.host_account_id;
     const sessionResult = await this.sessionResultRepository.findOne({
       where: { room_id: roomId, account_id: resultOwnerId, session_type: SessionType.GROUP },
@@ -617,5 +1067,113 @@ export class RoomsService {
           photoUrl: result.photo.processed_file_url!,
         })),
     };
+  }
+
+  /**
+   * Lấy toàn bộ album trọn gói của phòng (chỉ dành cho người tham gia trong phòng)
+   * Kiểm tra thời hạn 7 ngày
+   */
+  async getRoomAlbum(roomCode: string, accountId: string) {
+    const room = await this.roomRepository.findOne({ where: { room_code: roomCode } });
+    if (!room) throw new NotFoundException('Phòng chụp không tồn tại');
+
+    // Chỉ cho phép người tham gia trong phòng truy cập
+    const participant = await this.participantRepository.findOne({
+      where: { room_id: room.id, account_id: accountId },
+    });
+    if (!participant) {
+      throw new ForbiddenException('Bạn không phải là thành viên của phòng chụp này, không có quyền truy cập album!');
+    }
+
+    const completedAt = room.completed_at || room.created_at;
+    const expiresAt = new Date(completedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const isExpired = Date.now() > expiresAt.getTime();
+
+    if (isExpired) {
+      throw new GoneException('Thư mục lưu trữ đã hết hạn 7 ngày và đã tự động xóa để bảo mật.');
+    }
+
+    const sessionResults = await this.sessionResultRepository.find({
+      where: { room_id: room.id, session_type: SessionType.GROUP },
+      relations: { photo: true, recording: true, gif: true, account: true },
+      order: { created_at: 'ASC' },
+    });
+
+    const photos = sessionResults
+      .filter((sr) => sr.photo?.processed_file_url)
+      .map((sr) => ({
+        id: sr.photo.id,
+        url: sr.photo.processed_file_url!,
+        originalUrl: sr.photo.original_file_url,
+        ownerName: sr.account?.username || 'Thành viên',
+        ownerId: sr.account_id,
+        createdAt: sr.photo.created_at,
+      }));
+
+    // Video hậu trường và GIF
+    const recording = sessionResults.find((sr) => sr.recording?.file_url)?.recording || null;
+    const gif = sessionResults.find((sr) => sr.gif?.image_url)?.gif || null;
+
+    return {
+      room: {
+        id: room.id,
+        roomCode: room.room_code,
+        name: room.name,
+        completedAt,
+        expiresAt,
+        editPolicy: await this.captureStore.getEditPolicy(room.room_code),
+      },
+      photos,
+      recording: recording ? { id: recording.id, url: recording.file_url, duration: recording.duration_seconds } : null,
+      gif: gif ? { id: gif.id, url: gif.image_url } : null,
+    };
+  }
+
+  /**
+   * Cron job dọn dẹp các phòng và file R2 đã hoàn tất quá 7 ngày (chạy mỗi ngày lúc 3:00 AM)
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  async cleanupExpiredRoomMedia() {
+    const logger = new Logger('CleanupExpiredRoomMediaCron');
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const expiredRooms = await this.roomRepository.find({
+      where: [
+        { status: RoomStatus.COMPLETED, completed_at: LessThan(sevenDaysAgo) },
+        { status: RoomStatus.POST_PRODUCTION, completed_at: LessThan(sevenDaysAgo) },
+      ],
+    });
+
+    if (!expiredRooms.length) return;
+    logger.log(`Tìm thấy ${expiredRooms.length} phòng đã quá hạn 7 ngày, tiến hành dọn dẹp file R2...`);
+
+    for (const room of expiredRooms) {
+      try {
+        const results = await this.sessionResultRepository.find({
+          where: { room_id: room.id },
+          relations: { photo: true, recording: true, gif: true },
+        });
+
+        for (const res of results) {
+          if (res.photo?.processed_file_url) {
+            await this.storageService.deleteFile(res.photo.processed_file_url).catch(() => {});
+          }
+          if (res.photo?.original_file_url) {
+            await this.storageService.deleteFile(res.photo.original_file_url).catch(() => {});
+          }
+          if (res.recording?.file_url) {
+            await this.storageService.deleteFile(res.recording.file_url).catch(() => {});
+          }
+          if (res.gif?.image_url) {
+            await this.storageService.deleteFile(res.gif.image_url).catch(() => {});
+          }
+        }
+
+        await this.roomRepository.update(room.id, { status: RoomStatus.EXPIRED });
+        logger.log(`Đã dọn dẹp file phòng #${room.room_code} (Room ID: ${room.id})`);
+      } catch (err: any) {
+        logger.error(`Lỗi khi dọn dẹp phòng ${room.id}: ${err.message}`);
+      }
+    }
   }
 }

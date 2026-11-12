@@ -85,6 +85,12 @@ const getActionBadgeIcon = (type: NotificationType) => {
           <Clock className="w-3 h-3" />
         </div>
       );
+    case NotificationType.ROOM_MEDIA_READY:
+      return (
+        <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Sparkles className="w-3 h-3" />
+        </div>
+      );
     case NotificationType.GIFT_READY:
       return (
         <div className="w-5 h-5 rounded-full bg-pink-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
@@ -193,6 +199,7 @@ export const NotificationButton: React.FC = () => {
     return (
       item.type === NotificationType.ROOM_PARTICIPANT_JOINED ||
       item.type === NotificationType.ROOM_COUNTDOWN_STARTED ||
+      item.type === NotificationType.ROOM_MEDIA_READY ||
       item.entity_type === 'room'
     );
   };

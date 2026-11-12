@@ -549,6 +549,10 @@ export default function GroupStudioPage() {
           }
 
           if (isCancelled) return;
+          if (captureRoom.edit_policy === 'collaborative') {
+            await roomsApi.startSharedEditing(roomId, originalBlob, videoId, gifId);
+            return;
+          }
           setPostProduction({
             photoUrl: URL.createObjectURL(originalBlob),
             frame,
@@ -566,6 +570,10 @@ export default function GroupStudioPage() {
 
       sk.on('room:composed_ready', () => {
         if (!isCancelled) navigate(`/group/${code}/result`);
+      });
+
+      sk.on('room:shared_edit_ready', () => {
+        if (!isCancelled) navigate(`/group/${code}/shared-edit`);
       });
 
       try {

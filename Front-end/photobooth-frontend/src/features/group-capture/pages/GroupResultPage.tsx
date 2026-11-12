@@ -141,11 +141,20 @@ export default function GroupResultPage() {
               type="primary" 
               size="large" 
               block 
-              className="bg-blue-600 hover:bg-blue-700 h-12 mb-4 font-bold"
+              className="bg-blue-600 hover:bg-blue-700 h-12 mb-3 font-bold"
               onClick={handleDownload}
               disabled={!getActiveUrl()}
             >
-              TẢI VỀ MÁY
+              TẢI MỤC ĐANG XEM
+            </Button>
+
+            <Button 
+              size="large" 
+              block 
+              className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:opacity-90 h-12 mb-4 font-bold border-none"
+              onClick={() => navigate(`/group/${code}/album`)}
+            >
+              📁 MỞ THƯ MỤC LƯU TRỮ TOÀN BỘ (7 NGÀY)
             </Button>
             
             <div className="flex justify-center p-4 bg-gray-50 rounded-xl mt-4">

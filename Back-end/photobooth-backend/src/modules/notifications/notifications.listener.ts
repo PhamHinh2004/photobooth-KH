@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from './notifications.service';
 import { Notification, NotificationType } from './entities/notification.entity';
 import { Post } from '../posts/entities/post.entity';
@@ -10,6 +11,7 @@ import { Room } from '../rooms/entities/room.entity';
 import { RoomParticipant } from '../rooms/entities/room-participant.entity';
 import { Account } from '../accounts/entities/account.entity';
 import { Role } from '../../common/enums/role.enum';
+import { MailService } from '../mail/mail.service';
 
 @Injectable()
 export class NotificationListener {
@@ -29,6 +31,8 @@ export class NotificationListener {
     private readonly roomParticipantRepository: Repository<RoomParticipant>,
     @InjectRepository(Account)
     private readonly accountRepository: Repository<Account>,
+    private readonly mailService: MailService,
+    private readonly configService: ConfigService,
   ) {}
 
   @OnEvent('comment.created')
@@ -581,6 +585,81 @@ export class NotificationListener {
       });
     } catch (err: any) {
       this.logger.error(`Error in onChatAdminReplied: ${err?.message}`, err?.stack);
+    }
+  }
+
+  @OnEvent('room.all_media_ready')
+  async onRoomAllMediaReady(payload: {
+    roomId: string;
+    roomCode: string;
+    photoCount: number;
+    hasVideo: boolean;
+    hasGif: boolean;
+    expiresAt: Date;
+  }) {
+    try {
+      const { roomId, roomCode, photoCount, hasVideo, hasGif, expiresAt } = payload;
+      if (!roomId) return;
+
+      const room = await this.roomRepository.findOne({ where: { id: roomId } });
+      if (!room) return;
+
+      const participants = await this.roomParticipantRepository.find({
+        where: { room_id: roomId },
+        relations: { account: true },
+      });
+
+      const frontendUrl =
+        this.configService.get<string>('app.frontendUrl') || 'http://localhost:5173';
+      const albumUrl = `${frontendUrl.replace(/\/$/, '')}/group/${roomCode}/album`;
+
+      const expireDateStr = new Date(expiresAt).toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+
+      for (const p of participants) {
+        if (!p.account_id) continue;
+
+        // 1. Tạo In-app Notification có cảnh báo 7 ngày
+        try {
+          await this.notificationsService.create({
+            recipient_account_id: p.account_id,
+            actor_account_id: room.host_account_id,
+            type: NotificationType.ROOM_MEDIA_READY,
+            title: `📸 Thư mục ảnh nhóm #${roomCode} đã sẵn sàng!`,
+            message: `Tất cả ảnh (${photoCount}), video hậu trường và gif đã được tải lên thư mục lưu trữ. ⚠️ Lưu ý: Thư mục chỉ tồn tại trong 7 ngày (hết hạn ngày ${expireDateStr}), hãy bấm để tải về ngay!`,
+            entity_type: 'room_album',
+            entity_id: roomId,
+            action_url: `/group/${roomCode}/album`,
+          });
+        } catch (notifErr: any) {
+          this.logger.warn(`Không thể tạo notification cho ${p.account_id}: ${notifErr.message}`);
+        }
+
+        // 2. Gửi Email thông báo tới email của từng thành viên
+        const email = p.account?.email;
+        if (email) {
+          const recipientName = p.account.username || 'Bạn';
+          this.mailService
+            .sendAlbumReadyEmail({
+              toEmail: email,
+              recipientName,
+              roomCode,
+              albumUrl,
+              expiresAt: new Date(expiresAt),
+              photoCount,
+              hasVideo,
+              hasGif,
+            })
+            .catch((mailErr) => {
+              this.logger.error(`Lỗi gửi mail album cho ${email}: ${mailErr.message}`);
+            });
+        }
+      }
+    } catch (err: any) {
+      this.logger.error(`Error in onRoomAllMediaReady: ${err?.message}`, err?.stack);
     }
   }
 }
