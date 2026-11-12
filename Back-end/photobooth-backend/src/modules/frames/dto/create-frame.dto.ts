@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { SessionTypeSupported, FrameAspectRatio } from '../entities/frame.entity';
 
@@ -18,6 +18,15 @@ export class CreateFrameDto {
   @IsNumber()
   @Transform(({ value }) => Number(value))
   sort_order?: number = 0;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value;
+  })
+  @IsBoolean()
+  is_active?: boolean = true;
 
   // Gửi dạng JSON string, parse trong Controller
   @IsString()

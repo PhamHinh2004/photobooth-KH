@@ -16,7 +16,7 @@ export class FramesService {
     data: Omit<
       Frame,
       'id' | 'is_active' | 'usage_count' | 'created_at' | 'updated_at' | 'created_by' | 'rating' | 'rating_count' | 'type_style'
-    > & { created_by: string },
+    > & { created_by: string; is_active?: boolean },
   ) {
     const { created_by, ...rest } = data;
     const frame = this.frameRepository.create({
