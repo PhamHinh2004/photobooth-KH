@@ -23,6 +23,7 @@ import ModerationQueuePage from '../pages/admin/ModerationQueuePage'
 import CreateFramePage from '../pages/admin/CreateFramePage'
 import FramesManagementPage from '../pages/admin/frames/FramesManagementPage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
+import FrameImportPage from '../pages/admin/frames/FrameImportPage'
 import AdminChatPage from '../pages/admin/AdminChatPage'
 
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
@@ -101,6 +102,10 @@ const routes: RouteObject[] = [
       {
         path: 'frame-editor',
         element: <FrameEditorPage />,
+      },
+      {
+        path: 'frame-import',
+        element: <FrameImportPage />,
       },
       {
         path: 'accounts',

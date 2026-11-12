@@ -8,6 +8,7 @@ import {
   FormatPainterOutlined,
   AppstoreOutlined,
   DownOutlined,
+  CloudUploadOutlined,
 } from '@ant-design/icons';
 import { FramesListTab } from './FramesListTab';
 import { TypeStylesTab } from './TypeStylesTab';
@@ -33,6 +34,18 @@ export const FramesManagementPage: React.FC = () => {
   };
 
   const createMenuItems = [
+    {
+      key: 'import-external',
+      label: (
+        <div className="py-1">
+          <div className="font-bold text-gray-800 text-xs flex items-center gap-2">
+            <CloudUploadOutlined className="text-[#e94560]" /> Import Frame bên ngoài (Tự phát hiện lỗ)
+          </div>
+          <div className="text-[11px] text-gray-400">Tải ảnh PNG/WebP từ Photoshop/Canva, tự đục lỗ & lấy tọa độ</div>
+        </div>
+      ),
+      onClick: () => navigate('/admin/frame-import'),
+    },
     {
       key: 'wizard',
       label: (

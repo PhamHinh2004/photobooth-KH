@@ -114,6 +114,13 @@ export const framesAdminApi = {
     return data;
   },
 
+  updateFrameLayout: async (id: string, layoutConfig: LayoutConfig): Promise<AdminFrameItem> => {
+    const { data } = await axiosInstance.patch(`/frames/${id}/layout`, {
+      layout_config: layoutConfig,
+    });
+    return data;
+  },
+
   duplicateFrame: async (id: string): Promise<AdminFrameItem> => {
     const { data } = await axiosInstance.post(`/frames/${id}/duplicate`);
     return data;
