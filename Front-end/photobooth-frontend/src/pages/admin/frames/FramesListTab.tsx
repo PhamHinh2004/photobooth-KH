@@ -29,6 +29,7 @@ import {
   CheckCircleOutlined,
   MoreOutlined,
   ReloadOutlined,
+  AimOutlined,
 } from '@ant-design/icons';
 import {
   framesAdminApi,
@@ -348,6 +349,14 @@ export const FramesListTab: React.FC = () => {
               <EyeOutlined />
             </button>
           </Tooltip>
+          <Tooltip title="Chỉnh vị trí lỗ (Slot Layout)">
+            <button
+              onClick={() => navigate(`/admin/frame-import?id=${record.id}`)}
+              className="p-1.5 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors text-xs"
+            >
+              <AimOutlined />
+            </button>
+          </Tooltip>
           <Tooltip title="Sửa thông tin">
             <button
               onClick={() => {
@@ -662,6 +671,13 @@ export const FramesListTab: React.FC = () => {
                         <EyeOutlined className="text-[#e94560]" /> Xem Slots
                       </button>
                       <button
+                        onClick={() => navigate(`/admin/frame-import?id=${frame.id}`)}
+                        className="p-2 bg-amber-500 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-amber-600 transition-all hover:scale-105"
+                        title="Chỉnh vị trí lỗ (Layout Config)"
+                      >
+                        <AimOutlined />
+                      </button>
+                      <button
                         onClick={() => navigate('/admin/frame-editor')}
                         className="p-2 bg-[#e94560] text-white rounded-xl text-xs font-bold shadow-lg hover:bg-[#d63851] transition-all hover:scale-105"
                         title="Thiết kế Canvas"
@@ -714,6 +730,12 @@ export const FramesListTab: React.FC = () => {
                                 setEditFrame(frame);
                                 setEditOpen(true);
                               },
+                            },
+                            {
+                              key: 'layout',
+                              label: 'Chỉnh vị trí lỗ (Layout Config)',
+                              icon: <AimOutlined className="text-amber-500" />,
+                              onClick: () => navigate(`/admin/frame-import?id=${frame.id}`),
                             },
                             {
                               key: 'canvas',

@@ -21,6 +21,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import sharp from 'sharp';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -34,6 +35,7 @@ import { UpdateFrameDto } from './dto/update-frame.dto';
 import { SessionTypeSupported } from './entities/frame.entity';
 import { FramesService } from './frames.service';
 import { TypeStylesService } from '../type-styles/type-styles.service';
+import { assertValidFrameUpload, assertSlots, LayoutConfig } from './frame-validator';
 
 @ApiTags('Frames')
 @ApiBearerAuth()
@@ -80,16 +82,23 @@ export class FramesController {
       throw new BadRequestException('Vui lòng chọn file frame để upload');
     }
 
-    let layoutConfig = dto.layout_config as any;
+    let layoutConfig: LayoutConfig;
     if (typeof dto.layout_config === 'string') {
       try {
         layoutConfig = JSON.parse(dto.layout_config);
       } catch {
         throw new BadRequestException('layout_config không đúng định dạng JSON');
       }
+    } else {
+      layoutConfig = dto.layout_config as any;
     }
 
-    this.validateLayoutConfig(layoutConfig);
+    // Kiểm tra tính hợp lệ bằng sharp: kích thước, slots, độ trong suốt ở tâm ô
+    const meta = await assertValidFrameUpload(
+      file.buffer,
+      layoutConfig,
+      dto.session_type_supported,
+    );
 
     if (dto.type_style_id) {
       await this.typeStylesService.findOne(dto.type_style_id);
@@ -99,18 +108,31 @@ export class FramesController {
     const ext = filenameParts.length > 1 ? filenameParts.pop()! : 'png';
     const imageUrl = await this.storageService.uploadFile('frames', file.buffer, ext);
 
+    // Tự động sinh thumbnail WebP 480px chất lượng cao để tải danh sách nhanh chóng
+    let thumbnailUrl = imageUrl;
+    try {
+      const thumbBuffer = await sharp(file.buffer)
+        .resize({ width: 480, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer();
+      thumbnailUrl = await this.storageService.uploadFile('frames/thumbs', thumbBuffer, 'webp');
+    } catch {
+      thumbnailUrl = imageUrl;
+    }
+
     const created = await this.framesService.create({
       name: dto.name,
       image_url: imageUrl,
-      thumbnail_url: imageUrl,
-      width: layoutConfig.canvas_width,
-      height: layoutConfig.canvas_height,
+      thumbnail_url: thumbnailUrl,
+      width: meta.width || layoutConfig.canvas_width,
+      height: meta.height || layoutConfig.canvas_height,
       aspect_ratio: dto.aspect_ratio,
       session_type_supported: dto.session_type_supported ?? SessionTypeSupported.BOTH,
       sort_order: dto.sort_order ?? 0,
       layout_config: layoutConfig,
       type_style_id: dto.type_style_id ?? null,
       created_by: user.id,
+      is_active: dto.is_active !== undefined ? dto.is_active : true,
     });
 
     if (created.is_active) {
@@ -197,18 +219,35 @@ export class FramesController {
           throw new BadRequestException('layout_config không đúng định dạng JSON');
         }
       }
-      this.validateLayoutConfig(parsed);
+      this.validateLayoutConfig(parsed, dto.session_type_supported || existing.session_type_supported);
       updateData.layout_config = parsed;
       if (parsed.canvas_width) updateData.width = parsed.canvas_width;
       if (parsed.canvas_height) updateData.height = parsed.canvas_height;
     }
 
     if (file) {
+      const layoutToCheck = updateData.layout_config || existing.layout_config;
+      if (layoutToCheck) {
+        await assertValidFrameUpload(
+          file.buffer,
+          layoutToCheck,
+          updateData.session_type_supported || existing.session_type_supported,
+        );
+      }
       const filenameParts = file.originalname.split('.');
       const ext = filenameParts.length > 1 ? filenameParts.pop()! : 'png';
       const imageUrl = await this.storageService.uploadFile('frames', file.buffer, ext);
       updateData.image_url = imageUrl;
-      updateData.thumbnail_url = imageUrl;
+
+      try {
+        const thumbBuffer = await sharp(file.buffer)
+          .resize({ width: 480, withoutEnlargement: true })
+          .webp({ quality: 80 })
+          .toBuffer();
+        updateData.thumbnail_url = await this.storageService.uploadFile('frames/thumbs', thumbBuffer, 'webp');
+      } catch {
+        updateData.thumbnail_url = imageUrl;
+      }
     }
 
     const updated = await this.framesService.update(id, updateData);
@@ -222,6 +261,58 @@ export class FramesController {
     }
 
     return updated;
+  }
+
+  @Patch(':id/layout')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Cập nhật vị trí slots (layout_config) của frame đã có mà không cần upload lại ảnh' })
+  async updateLayout(
+    @Param('id') id: string,
+    @Body('layout_config') layoutConfigInput: any,
+  ) {
+    const frame = await this.framesService.findOne(id);
+    let layoutConfig: LayoutConfig = layoutConfigInput;
+    if (typeof layoutConfigInput === 'string') {
+      try {
+        layoutConfig = JSON.parse(layoutConfigInput);
+      } catch {
+        throw new BadRequestException('layout_config không đúng định dạng JSON');
+      }
+    }
+
+    if (!layoutConfig) {
+      throw new BadRequestException('Vui lòng cung cấp layout_config');
+    }
+
+    // Đảm bảo canvas_width & canvas_height đồng bộ với frame nếu thiếu
+    if (!layoutConfig.canvas_width && frame.width) {
+      layoutConfig.canvas_width = frame.width;
+    }
+    if (!layoutConfig.canvas_height && frame.height) {
+      layoutConfig.canvas_height = frame.height;
+    }
+
+    assertSlots(layoutConfig, frame.session_type_supported);
+
+    // Thử tải ảnh từ R2 về và kiểm tra tâm ô có trong suốt không
+    if (frame.image_url) {
+      try {
+        const buffer = await this.storageService.getFileBuffer(frame.image_url);
+        await assertValidFrameUpload(buffer, layoutConfig, frame.session_type_supported);
+      } catch (err: any) {
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
+        // Bỏ qua lỗi kết nối R2 nếu không fetch được nhưng assertSlots đã đảm bảo cấu trúc
+      }
+    }
+
+    return this.framesService.update(id, {
+      layout_config: layoutConfig,
+      width: layoutConfig.canvas_width || frame.width,
+      height: layoutConfig.canvas_height || frame.height,
+    });
   }
 
   @Post(':id/duplicate')
@@ -249,23 +340,12 @@ export class FramesController {
     return { message: 'Xóa frame thành công' };
   }
 
-  private validateLayoutConfig(config: any) {
+  private validateLayoutConfig(config: any, sessionType?: string) {
     if (!config || !config.canvas_width || !config.canvas_height || !Array.isArray(config.slots)) {
       throw new BadRequestException(
         'layout_config phải có canvas_width, canvas_height và mảng slots',
       );
     }
-    for (const slot of config.slots) {
-      if (
-        typeof slot.x !== 'number' ||
-        typeof slot.y !== 'number' ||
-        typeof slot.width !== 'number' ||
-        typeof slot.height !== 'number'
-      ) {
-        throw new BadRequestException(
-          'Mỗi slot trong layout_config phải có x, y, width, height là số',
-        );
-      }
-    }
+    assertSlots(config, sessionType);
   }
 }
