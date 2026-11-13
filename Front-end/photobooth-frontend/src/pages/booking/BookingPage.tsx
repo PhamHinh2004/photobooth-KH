@@ -3,7 +3,7 @@ import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 import { bookingApi, type BookingResponse, type OccupiedSlotResponse } from '@/api/booking.api'
-import { MoMoPaymentModal } from '@/components/booking/MoMoPaymentModal'
+import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 import { NotionTimePicker } from '@/components/booking/NotionTimePicker'
 import { VietnamAddressPicker, type VietnamAddressData } from '@/components/booking/VietnamAddressPicker'
 
@@ -140,7 +140,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Quy trình thanh toán và chính sách đổi / hoàn hủy sự kiện thế nào?',
-    a: 'Quý khách thanh toán 100% qua MoMo để hệ thống tự động khóa và giữ lịch ngay lập tức. Trong trường hợp cần đổi ngày hoặc hủy tiệc: KH BOOTH hỗ trợ hoàn 100% tiền nếu báo trước ít nhất 7 ngày, hoàn 50% nếu báo trước 3-7 ngày. Nếu có sự cố kỹ thuật từ phía chúng tôi, cam kết hoàn tiền 100% ngay tức thì.',
+    a: 'Quý khách thanh toán qua ZaloPay / VietQR để hệ thống tự động khóa và giữ lịch ngay lập tức. Trong trường hợp cần đổi ngày hoặc hủy tiệc: KH BOOTH hỗ trợ hoàn 100% tiền nếu báo trước ít nhất 7 ngày, hoàn 50% nếu báo trước 3-7 ngày. Nếu có sự cố kỹ thuật từ phía chúng tôi, cam kết hoàn tiền 100% ngay tức thì.',
   },
   {
     q: 'Bao lâu sau sự kiện thì nhận được toàn bộ file mềm ảnh gốc?',
@@ -329,7 +329,11 @@ export const BookingPage: React.FC = () => {
         setQrCodeUrl(res.qr_code_url)
         setExpiresAt(res.expires_at)
         setModalOpen(true)
-        message.success('Đã giữ chỗ thành công trong 15 phút! Vui lòng quét mã MoMo để hoàn tất.')
+        if (res.is_confirmed || res.booking.status === 'confirmed') {
+          message.success('Đã xác nhận đặt lịch Photobooth & thanh toán ZaloPay thành công!')
+        } else {
+          message.success('Đã tạo đơn thành công! Vui lòng thanh toán qua ZaloPay / VietQR để hoàn tất.')
+        }
       }
     } catch (err: unknown) {
       const errorMsg =
@@ -1057,9 +1061,9 @@ export const BookingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* MODAL THANH TOÁN MOMO GIỮ CHỖ 15 PHÚT */}
+      {/* MODAL THANH TOÁN ZALOPAY / VIETQR */}
       {currentBooking && (
-        <MoMoPaymentModal
+        <ZaloPayPaymentModal
           open={modalOpen}
           booking={currentBooking}
           paymentUrl={paymentUrl}

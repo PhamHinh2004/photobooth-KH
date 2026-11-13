@@ -206,7 +206,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-          <span className="text-amber-800 font-medium">Đang giữ chỗ 15p (Đang quét MoMo)</span>
+          <span className="text-amber-800 font-medium">Đang giữ chỗ 15p (Đang thanh toán)</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-gray-400"></span>
@@ -335,7 +335,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 }`}
                 title={
                   isHolding
-                    ? `⏳ Đang giữ chỗ trong 15 phút (khách đang thanh toán MoMo). Sẽ nhả nếu quá hạn!`
+                    ? `⏳ Đang giữ chỗ trong 15 phút (khách đang thanh toán). Sẽ nhả nếu quá hạn!`
                     : isBooked
                     ? `🔒 Khung giờ đã được chốt đặt`
                     : `Chọn mốc ${slot}`

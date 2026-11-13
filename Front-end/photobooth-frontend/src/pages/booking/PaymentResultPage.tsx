@@ -25,7 +25,7 @@ export const PaymentResultPage: React.FC = () => {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center font-body pt-20">
         <Spin size="large" />
-        <p className="mt-4 text-sm text-gray-500 font-medium">Đang kiểm tra kết quả thanh toán từ MoMo...</p>
+        <p className="mt-4 text-sm text-gray-500 font-medium">Đang kiểm tra kết quả thanh toán từ ZaloPay...</p>
       </div>
     )
   }
@@ -50,11 +50,11 @@ export const PaymentResultPage: React.FC = () => {
             <div className="bg-gray-50 rounded-2xl p-4 text-left text-xs space-y-2 mb-6 border border-gray-100">
               <div className="flex justify-between text-gray-600">
                 <span>Cổng thanh toán:</span>
-                <span className="font-bold text-[#A50064]">Ví MoMo</span>
+                <span className="font-bold text-[#0068FF]">ZaloPay / VietQR</span>
               </div>
               {orderId && (
                 <div className="flex justify-between text-gray-600">
-                  <span>Mã giao dịch MoMo:</span>
+                  <span>Mã giao dịch ZaloPay:</span>
                   <span className="font-mono font-medium text-gray-800">{orderId}</span>
                 </div>
               )}
@@ -95,7 +95,7 @@ export const PaymentResultPage: React.FC = () => {
             </h1>
 
             <p className="text-xs text-gray-500 mb-6 leading-relaxed">
-              {message || 'Giao dịch qua MoMo đã bị hủy hoặc không thành công. Bạn có thể thử lại trong vòng 15 phút giữ chỗ.'}
+              {message || 'Giao dịch qua ZaloPay đã bị hủy hoặc không thành công. Bạn có thể thử lại trong vòng 15 phút giữ chỗ.'}
             </p>
 
             <div className="space-y-2.5">
