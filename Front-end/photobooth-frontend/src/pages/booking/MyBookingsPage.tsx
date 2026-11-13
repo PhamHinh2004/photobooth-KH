@@ -3,7 +3,7 @@ import { message, Modal, Input, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 import { bookingApi, type BookingResponse } from '@/api/booking.api'
-import { MoMoPaymentModal } from '@/components/booking/MoMoPaymentModal'
+import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 
 export const MyBookingsPage: React.FC = () => {
   const navigate = useNavigate()
@@ -52,7 +52,7 @@ export const MyBookingsPage: React.FC = () => {
     return b.status === statusFilter
   })
 
-  // Mở thanh toán lại MoMo
+  // Mở thanh toán lại ZaloPay
   const handlePayNow = async (booking: BookingResponse) => {
     try {
       setSelectedBooking(booking)
@@ -62,7 +62,7 @@ export const MyBookingsPage: React.FC = () => {
       setExpiresAt(res.expires_at)
       setPayModalOpen(true)
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Không thể tạo link thanh toán MoMo.')
+      message.error(err.response?.data?.message || 'Không thể tạo link thanh toán ZaloPay.')
     }
   }
 
@@ -122,7 +122,7 @@ export const MyBookingsPage: React.FC = () => {
               Lịch Hẹn & Đơn Đặt Photobooth
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
-              Quản lý danh sách các sự kiện đã đặt chỗ, theo dõi tiến trình và thanh toán qua MoMo.
+              Quản lý danh sách các sự kiện đã đặt chỗ, theo dõi tiến trình và thanh toán qua ZaloPay / VietQR.
             </p>
           </div>
 
@@ -239,7 +239,7 @@ export const MyBookingsPage: React.FC = () => {
                       </div>
                       {b.payment && (
                         <div className="text-[11px]">
-                          Thanh toán: <b className="text-[#A50064]">Ví MoMo</b> ({b.payment.status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
+                          Thanh toán: <b className="text-[#0068FF]">Cổng ZaloPay</b> ({b.payment.status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
                         </div>
                       )}
                       {b.refund && (
@@ -257,14 +257,14 @@ export const MyBookingsPage: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {/* Nút thanh toán lại MoMo nếu đang pending */}
+                      {/* Nút thanh toán lại nếu đang pending */}
                       {isHoldValid && (
                         <button
                           type="button"
                           onClick={() => handlePayNow(b)}
-                          className="px-3.5 py-1.5 bg-[#A50064] hover:bg-[#8e0056] text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
+                          className="px-3.5 py-1.5 bg-[#0068FF] hover:bg-[#0052cc] text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
                         >
-                          <span>Thanh toán MoMo ngay</span>
+                          <span>Thanh toán ZaloPay ngay</span>
                           <span className="material-symbols-outlined text-sm">payments</span>
                         </button>
                       )}
@@ -288,8 +288,8 @@ export const MyBookingsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Modal Thanh toán MoMo */}
-      <MoMoPaymentModal
+      {/* Modal Thanh toán ZaloPay */}
+      <ZaloPayPaymentModal
         open={payModalOpen}
         onClose={() => {
           setPayModalOpen(false)

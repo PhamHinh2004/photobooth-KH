@@ -79,6 +79,7 @@ export interface CreateBookingResponse {
   payment_url: string
   qr_code_url?: string
   expires_at: string
+  is_confirmed?: boolean
 }
 
 export interface OccupiedSlotResponse {
@@ -122,7 +123,7 @@ export const bookingApi = {
     return res.data
   },
 
-  // Tạo đơn đặt lịch (kèm link MoMo)
+  // Tạo đơn đặt lịch (kèm mã VietQR / ZaloPay)
   createBooking: async (payload: CreateBookingPayload): Promise<CreateBookingResponse> => {
     const res = await axiosInstance.post('/bookings', payload)
     return res.data
@@ -140,7 +141,7 @@ export const bookingApi = {
     return res.data
   },
 
-  // Tạo lại link MoMo nếu đơn pending
+  // Tạo lại link/mã VietQR ZaloPay nếu đơn pending
   recreatePaymentUrl: async (id: string): Promise<{ payment_url: string; qr_code_url?: string; expires_at: string }> => {
     const res = await axiosInstance.post(`/bookings/${id}/payment-url`)
     return res.data
@@ -149,6 +150,14 @@ export const bookingApi = {
   // Hủy đơn đặt lịch
   cancelBooking: async (id: string, reason: string): Promise<BookingResponse> => {
     const res = await axiosInstance.post(`/bookings/${id}/cancel`, { reason })
+    return res.data
+  },
+
+  // Giả lập thanh toán thành công (ZaloPay Sandbox)
+  simulateZaloPaySuccess: async (
+    bookingId: string,
+  ): Promise<{ success: boolean; message: string; return_code?: number; return_message?: string; booking?: BookingResponse }> => {
+    const res = await axiosInstance.post('/bookings/payment/zalopay-simulate-success', { bookingId })
     return res.data
   },
 }

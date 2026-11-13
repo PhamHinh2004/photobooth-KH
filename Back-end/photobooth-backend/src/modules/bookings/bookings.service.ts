@@ -24,7 +24,7 @@ import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { QueryBookingDto } from './dto/query-booking.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { ProcessRefundDto } from './dto/process-refund.dto';
-import { MoMoService } from './momo.service';
+import { ZaloPayService, ZaloPayCallbackPayload } from './zalopay.service';
 
 export interface PriceBreakdown {
   subtotal: number;
@@ -59,7 +59,7 @@ export class BookingsService {
     private readonly frameRepo: Repository<Frame>,
     @InjectRepository(Account)
     private readonly accountRepo: Repository<Account>,
-    private readonly momoService: MoMoService,
+    private readonly zaloPayService: ZaloPayService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
   ) {}
@@ -342,31 +342,55 @@ export class BookingsService {
       });
       const savedPayment = await manager.save(Payment, payment);
 
-      // 6. Gọi MoMo Service sinh link thanh toán
-      const orderId = `BK_${savedBooking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
-      const momoRes = await this.momoService.createPaymentUrl({
-        orderId,
+      // 6. Gọi ZaloPay APIs tạo mã thanh toán VietQR
+      const zaloPayRes = await this.zaloPayService.createPaymentUrl({
+        bookingId: savedBooking.id,
         amount: pricing.total,
-        orderInfo: `Thanh toan Photobooth [${savedBooking.event_type}] - ID: ${savedBooking.id.slice(0, 8)}`,
+        description: `Thanh toan Photobooth [${savedBooking.event_type}] #${savedBooking.id.slice(0, 8)}`,
+        appUser: account.username || account.email || 'customer',
       });
 
-      // Lưu orderId vào payment_link_id
-      savedPayment.payment_link_id = orderId;
+      savedPayment.payment_link_id = zaloPayRes.appTransId;
+
+      // Sandbox Auto-Confirm: Do QR Sandbox không quét được bằng app ngân hàng thật trên điện thoại,
+      // Sau khi ZaloPay tạo đơn thành công, hệ thống tự động xác nhận thanh toán thành công vào database (success to save database)
+      savedPayment.status = PaymentStatus.PAID;
+      savedPayment.paid_at = new Date();
+      savedPayment.transaction_id = String(zaloPayRes.zpTransToken || zaloPayRes.appTransId);
       await manager.save(Payment, savedPayment);
 
-      this.logger.log(`Tạo booking thành công: ID ${savedBooking.id}, MoMo orderId: ${orderId}`);
+      savedBooking.status = BookingStatus.CONFIRMED;
+      savedBooking.confirmed_at = new Date();
+      await manager.save(Booking, savedBooking);
 
-      // Phát event
-      this.eventEmitter.emit('booking.created', {
+      this.logger.log(
+        `[ZaloPay Sandbox] Tạo booking & xác nhận thanh toán thành công: ID ${savedBooking.id}, appTransId: ${zaloPayRes.appTransId}`,
+      );
+
+      // Phát event xác nhận và socket alert cho Admin
+      this.eventEmitter.emit('booking.confirmed', {
         booking: savedBooking,
-        account,
+        payment: savedPayment,
+      });
+
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFIRMED',
+        booking_id: savedBooking.id,
+        event_type: savedBooking.event_type,
+        contact_name: savedBooking.contact_name,
+        phone: savedBooking.phone,
+        start_at: savedBooking.start_at,
+        end_at: savedBooking.end_at,
+        total: savedBooking.total,
+        address: savedBooking.address,
       });
 
       return {
         booking: savedBooking,
-        payment_url: momoRes.payUrl,
-        qr_code_url: momoRes.qrCodeUrl,
+        payment_url: zaloPayRes.orderUrl,
+        qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
         expires_at: expiresAt,
+        is_confirmed: true,
       };
     });
   }
@@ -411,143 +435,193 @@ export class BookingsService {
       await this.bookingRepo.save(booking);
     }
 
-    const orderId = `BK_${booking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
-    const momoRes = await this.momoService.createPaymentUrl({
-      orderId,
+    const zaloPayRes = await this.zaloPayService.createPaymentUrl({
+      bookingId: booking.id,
       amount: Number(booking.total),
-      orderInfo: `Thanh toan lai Photobooth [${booking.event_type}] - ID: ${booking.id.slice(0, 8)}`,
+      description: `Thanh toan lai Photobooth [${booking.event_type}] #${booking.id.slice(0, 8)}`,
+      appUser: account.username || account.email || 'customer',
     });
 
     if (booking.payment) {
-      booking.payment.payment_link_id = orderId;
+      booking.payment.payment_link_id = zaloPayRes.appTransId;
       await this.paymentRepo.save(booking.payment);
     }
 
     return {
-      payment_url: momoRes.payUrl,
-      qr_code_url: momoRes.qrCodeUrl,
+      payment_url: zaloPayRes.orderUrl,
+      qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
       expires_at: booking.expires_at,
     };
   }
 
   /**
-   * Xử lý Webhook IPN gửi từ MoMo (Server-to-Server Single Source of Truth)
+   * Xử lý Webhook Callback gửi từ ZaloPay (Server-to-Server)
+   * Theo chuẩn ZaloPay v2, ZaloPay POST payload: { data: string, mac: string, type?: number }
+   * Hệ thống phản hồi: { return_code: 1, return_message: "success" } (hoặc return_code: -1 nếu lỗi MAC)
    */
-  async processMomoIpn(body: Record<string, any>): Promise<{ resultCode: number; message: string }> {
-    this.logger.log(`Nhận MoMo IPN: orderId=${body.orderId}, resultCode=${body.resultCode}, transId=${body.transId}`);
+  async processZaloPayCallback(body: ZaloPayCallbackPayload): Promise<{ return_code: number; return_message: string }> {
+    this.logger.log(`[ZaloPay Callback] Nhận webhook callback từ ZaloPay`);
 
-    // 1. Kiểm tra chữ ký bảo mật HMAC-SHA256
-    const isSignatureValid = this.momoService.verifyIpnSignature(body);
-    if (!isSignatureValid) {
-      this.logger.warn(`MoMo IPN chữ ký không hợp lệ: orderId=${body.orderId}`);
-      return { resultCode: 97, message: 'Invalid signature' };
+    // 1. Kiểm tra chữ ký bảo mật HMAC-SHA256 với key2
+    const verifyResult = this.zaloPayService.verifyCallback(body);
+    if (!verifyResult.isValid || !verifyResult.data) {
+      this.logger.warn(`[ZaloPay Callback] Xác thực chữ ký thất bại: ${verifyResult.error}`);
+      return { return_code: -1, return_message: verifyResult.error || 'mac not equal' };
     }
 
-    const orderId = body.orderId;
-    const amount = Number(body.amount);
-    const resultCode = Number(body.resultCode);
+    const cbData = verifyResult.data;
+    const { app_trans_id, amount, zp_trans_id } = cbData;
+    this.logger.log(`[ZaloPay Callback] Dữ liệu hợp lệ: app_trans_id=${app_trans_id}, zp_trans_id=${zp_trans_id}, amount=${amount}`);
 
-    // 2. Tìm bản ghi Payment liên quan
+    // 2. Tìm bản ghi Payment theo app_trans_id (được lưu tại payment_link_id)
     const payment = await this.paymentRepo.findOne({
-      where: { payment_link_id: orderId },
+      where: { payment_link_id: app_trans_id },
       relations: { booking: { account: true } },
     });
 
     if (!payment || !payment.booking) {
-      this.logger.warn(`MoMo IPN: Không tìm thấy giao dịch với orderId=${orderId}`);
-      return { resultCode: 1, message: 'Order not found' };
+      this.logger.warn(`[ZaloPay Callback] Không tìm thấy giao dịch với app_trans_id=${app_trans_id}`);
+      return { return_code: 0, return_message: 'order not found' };
     }
 
-    // 3. Kiểm tra số tiền
+    // 3. Kiểm tra số tiền giao dịch
     if (Math.round(amount) !== Math.round(Number(payment.amount))) {
-      this.logger.warn(`MoMo IPN: Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
-      return { resultCode: 4, message: 'Invalid amount' };
+      this.logger.warn(`[ZaloPay Callback] Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
+      return { return_code: 2, return_message: 'amount not match' };
     }
 
-    // 4. Idempotency Check (nếu đã xử lý thành công trước đó)
+    // 4. Idempotency Check (Nếu đã ghi nhận thanh toán thành công trước đó)
     if (payment.status === PaymentStatus.PAID && payment.booking.status === BookingStatus.CONFIRMED) {
-      return { resultCode: 0, message: 'Order already confirmed' };
+      this.logger.log(`[ZaloPay Callback] Đơn hàng ${payment.booking.id} đã được xác nhận trước đó (Idempotent)`);
+      return { return_code: 1, return_message: 'success' };
     }
 
     const booking = payment.booking;
 
-    // 5. Xử lý kết quả giao dịch
-    if (resultCode === 0) {
-      payment.status = PaymentStatus.PAID;
-      payment.paid_at = new Date();
+    // 5. Cập nhật trạng thái Payment & Booking
+    payment.status = PaymentStatus.PAID;
+    payment.paid_at = new Date();
+    payment.transaction_id = String(zp_trans_id);
 
-      // Kiểm tra xem slot có bị ai chiếm nếu IPN đến trễ sau 15 phút
-      const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
-      let hasConflict = false;
+    // Kiểm tra slot còn hiệu lực hay không (nếu callback đến muộn quá thời gian giữ 15 phút)
+    const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
+    let hasConflict = false;
 
-      if (isHoldExpired) {
-        hasConflict = await this.hasOverlappingBooking(
-          booking.blocked_start_at,
-          booking.blocked_end_at,
-          booking.id,
-        );
-      }
-
-      if (!hasConflict) {
-        // Luồng chuẩn: Xác nhận đặt chỗ thành công!
-        booking.status = BookingStatus.CONFIRMED;
-        booking.confirmed_at = new Date();
-
-        await this.paymentRepo.save(payment);
-        await this.bookingRepo.save(booking);
-
-        // Bắn Event thông báo
-        this.eventEmitter.emit('booking.confirmed', { booking, payment });
-
-        // Bắn Socket alert tức thì cho Admin
-        this.eventEmitter.emit('admin.booking_alert', {
-          type: 'BOOKING_CONFIRMED',
-          booking_id: booking.id,
-          event_type: booking.event_type,
-          contact_name: booking.contact_name,
-          phone: booking.phone,
-          start_at: booking.start_at,
-          end_at: booking.end_at,
-          total: booking.total,
-          address: booking.address,
-        });
-
-        this.logger.log(`Booking ${booking.id} đã được xác nhận CONFIRMED qua MoMo IPN`);
-      } else {
-        // Trường hợp ngoại lệ: Khách trả tiền trễ khi slot đã bị người khác đặt lại
-        booking.status = BookingStatus.CANCELLED;
-        booking.cancel_reason = 'Thanh toán trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
-        booking.cancelled_at = new Date();
-
-        await this.paymentRepo.save(payment);
-        await this.bookingRepo.save(booking);
-
-        // Tạo bản ghi Refund
-        const refund = this.refundRepo.create({
-          booking_id: booking.id,
-          payment_id: payment.id,
-          amount: payment.amount,
-          reason: 'Slot conflict on late payment',
-          status: RefundStatus.PENDING,
-        });
-        await this.refundRepo.save(refund);
-
-        this.eventEmitter.emit('admin.booking_alert', {
-          type: 'BOOKING_CONFLICT_REFUND',
-          booking_id: booking.id,
-          message: 'Khách hàng thanh toán MoMo trễ và slot đã bị trùng. Yêu cầu liên hệ hoàn tiền gấp!',
-        });
-
-        this.logger.warn(`Booking ${booking.id} conflict do trả tiền trễ. Đã tạo Refund record.`);
-      }
-    } else {
-      // Thanh toán thất bại hoặc khách hủy
-      payment.status = PaymentStatus.FAILED;
-      await this.paymentRepo.save(payment);
-      this.logger.log(`Thanh toán MoMo thất bại cho đơn ${booking.id}, mã lỗi: ${resultCode}`);
+    if (isHoldExpired) {
+      hasConflict = await this.hasOverlappingBooking(
+        booking.blocked_start_at,
+        booking.blocked_end_at,
+        booking.id,
+      );
     }
 
-    return { resultCode: 0, message: 'Success' };
+    if (!hasConflict) {
+      // Xác nhận đặt lịch thành công!
+      booking.status = BookingStatus.CONFIRMED;
+      booking.confirmed_at = new Date();
+
+      await this.paymentRepo.save(payment);
+      await this.bookingRepo.save(booking);
+
+      // Phát event xác nhận và gửi thông báo
+      this.eventEmitter.emit('booking.confirmed', { booking, payment });
+
+      // Phát Socket alert cho Admin
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFIRMED',
+        booking_id: booking.id,
+        event_type: booking.event_type,
+        contact_name: booking.contact_name,
+        phone: booking.phone,
+        start_at: booking.start_at,
+        end_at: booking.end_at,
+        total: booking.total,
+        address: booking.address,
+      });
+
+      this.logger.log(`[ZaloPay Callback] Booking ${booking.id} đã được CONFIRMED thành công qua ZaloPay!`);
+    } else {
+      // Ngoại lệ: Thanh toán trễ và slot đã bị trùng
+      booking.status = BookingStatus.CANCELLED;
+      booking.cancel_reason = 'Thanh toán ZaloPay trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
+      booking.cancelled_at = new Date();
+
+      await this.paymentRepo.save(payment);
+      await this.bookingRepo.save(booking);
+
+      const refund = this.refundRepo.create({
+        booking_id: booking.id,
+        payment_id: payment.id,
+        amount: payment.amount,
+        reason: 'Slot conflict on late ZaloPay payment',
+        status: RefundStatus.PENDING,
+      });
+      await this.refundRepo.save(refund);
+
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFLICT_REFUND',
+        booking_id: booking.id,
+        message: 'Khách thanh toán ZaloPay trễ và khung giờ đã bị trùng. Vui lòng hoàn tiền!',
+      });
+
+      this.logger.warn(`[ZaloPay Callback] Booking ${booking.id} conflict do thanh toán trễ. Đã tạo yêu cầu hoàn tiền.`);
+    }
+
+    return { return_code: 1, return_message: 'success' };
+  }
+
+  /**
+   * Giả lập thanh toán thành công trong môi trường Sandbox (Dành cho Developer/Admin Test)
+   * Tự động sinh Callback chuẩn ZaloPay v2 kèm chữ ký HMAC SHA-256 (key2) và kích hoạt xác nhận đơn
+   */
+  async simulateZaloPaySuccess(bookingId: string) {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (!booking.payment) {
+      throw new NotFoundException('Không tìm thấy thông tin thanh toán của đơn');
+    }
+
+    if (booking.payment.status === PaymentStatus.PAID) {
+      return {
+        success: true,
+        message: 'Đơn hàng đã được xác nhận thanh toán trước đó',
+        booking,
+      };
+    }
+
+    const appTransId =
+      booking.payment.payment_link_id ||
+      `261114_${booking.id.replace(/-/g, '').slice(0, 8)}_simu`;
+
+    if (!booking.payment.payment_link_id) {
+      booking.payment.payment_link_id = appTransId;
+      await this.paymentRepo.save(booking.payment);
+    }
+
+    const payload = this.zaloPayService.createSimulatePayload(
+      appTransId,
+      Number(booking.payment.amount),
+    );
+
+    const cbResult = await this.processZaloPayCallback(payload);
+
+    const updatedBooking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true, booking_frames: true },
+    });
+
+    return {
+      success: cbResult.return_code === 1,
+      message: 'Mô phỏng thanh toán ZaloPay Sandbox thành công!',
+      booking: updatedBooking,
+    };
   }
 
   /**

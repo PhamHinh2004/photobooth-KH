@@ -9,7 +9,7 @@ import databaseConfig from './config/database.config';
 import jwtConfig from './config/jwt.config';
 import mailConfig from './config/mail.config';
 import r2Config from './config/r2.config';
-import momoConfig from './config/momo.config';
+import zalopayConfig from './config/zalopay.config';
 import { DatabaseModule } from './database/database.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -36,7 +36,7 @@ import { ModerationModule } from './modules/moderation/moderation.module';
     // Cấu hình env
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, jwtConfig, mailConfig, r2Config, momoConfig],
+      load: [appConfig, databaseConfig, jwtConfig, mailConfig, r2Config, zalopayConfig],
       envFilePath: '.env',
     }),
 
