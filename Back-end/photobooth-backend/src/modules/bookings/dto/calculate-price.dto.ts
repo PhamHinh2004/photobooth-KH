@@ -21,4 +21,9 @@ export class CalculatePriceDto {
   @IsArray()
   @IsString({ each: true })
   frame_ids?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  addon_ids?: string[];
 }

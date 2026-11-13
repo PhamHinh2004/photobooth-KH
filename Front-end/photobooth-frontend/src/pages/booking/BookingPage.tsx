@@ -2,7 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
-import { bookingApi, type BookingResponse, type OccupiedSlotResponse } from '@/api/booking.api'
+import { bookingApi, type BookingResponse } from '@/api/booking.api'
+import { addonsApi, type AddonItem } from '@/api/addons.api'
+import { useBookingSocket } from '@/hooks/useBookingSocket'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 import { NotionTimePicker } from '@/components/booking/NotionTimePicker'
 import { VietnamAddressPicker, type VietnamAddressData } from '@/components/booking/VietnamAddressPicker'
@@ -78,56 +80,6 @@ const BASE_FEATURES = [
   },
 ]
 
-// 04. Dịch vụ bổ sung & Nâng cấp (Add-ons)
-const ADDONS = [
-  {
-    id: 'custom_frame',
-    name: 'Thiết kế Frame in độc quyền theo nhận diện',
-    price: 500000,
-    desc: 'Designer vẽ riêng 3 mẫu demo duyệt trước tiệc 5 ngày, chỉnh sửa thoải mái',
-    tag: 'Phổ biến nhất',
-  },
-  {
-    id: 'kiosk_4k',
-    name: 'Nâng cấp Kiosk màn hình 4K 43-inch cảm ứng',
-    price: 1200000,
-    desc: 'Bốt chụp dáng đứng vỏ kim loại cao cấp, màn hình 4K siêu lớn, viền LED RGB sang trọng',
-    tag: 'Sang trọng',
-  },
-  {
-    id: 'ai_filter',
-    name: 'AI Filter độc quyền thương hiệu / Tone tiệc',
-    price: 800000,
-    desc: 'Bộ lọc AI thông minh làm mịn sáng da studio, filter biến hóa phong cách anime/cyberpunk',
-    tag: 'Độc quyền AI',
-  },
-  {
-    id: 'backdrop_holo',
-    name: 'Backdrop kim tuyến lấp lánh Y2K Metallic Hologram',
-    price: 800000,
-    desc: 'Kích thước 2.4m x 2.4m, hiệu ứng bắt sáng sân khấu cực kỳ bắt mắt dưới ánh đèn tiệc',
-  },
-  {
-    id: 'guest_book',
-    name: 'Cuốn Album lưu niệm ký tên cho khách mời',
-    price: 600000,
-    desc: 'Bìa da hoặc vải lụa ép kim, kèm bộ bút nhũ màu và keo dán ảnh lấy ngay vào sổ ký tên',
-  },
-  {
-    id: 'live_slideshow',
-    name: 'Màn hình phụ Live Slideshow chiếu trực tiếp sân khấu',
-    price: 1200000,
-    desc: 'Đồng bộ ảnh vừa chụp hiển thị ngay lên màn hình LED chính của sự kiện qua HDMI/Cloud',
-  },
-  {
-    id: 'props_y2k',
-    name: 'Bộ phụ kiện Props chụp hình độc quyền Y2K',
-    price: 0,
-    isFree: true,
-    desc: 'Kính râm pixel Y2K, băng đô tai thỏ, bảng cầm tay hashtag dí dỏm',
-  },
-]
-
 // FAQ Items
 const FAQ_ITEMS = [
   {
@@ -177,8 +129,8 @@ export const BookingPage: React.FC = () => {
     feeLabel: 'Miễn phí ship & lắp đặt nội thành',
   })
 
-  // State Addons
-  const [selectedAddons, setSelectedAddons] = useState<string[]>(['custom_frame', 'props_y2k'])
+  // State Addons (chứa UUID thật từ bảng addon)
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([])
 
   // State thông tin liên hệ
   const [contactName, setContactName] = useState<string>(user?.name || 'Nguyễn Minh Hoàng')
@@ -197,30 +149,42 @@ export const BookingPage: React.FC = () => {
   // State FAQ
   const [activeFaq, setActiveFaq] = useState<number | null>(0)
 
-  // Danh sách các khung giờ bận / đang giữ chỗ trong 15 phút (Realtime Sync)
-  const [occupiedSlots, setOccupiedSlots] = useState<OccupiedSlotResponse[]>([])
+  // Khung giờ đang chọn có xung đột với lịch đã đặt hay không
+  const [hasSlotConflict, setHasSlotConflict] = useState<boolean>(false)
+  const [slotConflictMsg, setSlotConflictMsg] = useState<string | null>(null)
+
+  // Danh sách các khung giờ bận / đang giữ chỗ qua WebSocket realtime (/bookings)
+  const { occupiedSlots, isConnected: isBookingSocketConnected, refreshSlots } =
+    useBookingSocket(eventDate)
+
+  // Danh sách dịch vụ Add-ons động từ API
+  const [addons, setAddons] = useState<AddonItem[]>([])
+  const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
 
   useEffect(() => {
-    if (!eventDate) return
-    let isMounted = true
-
-    const fetchOccupied = async () => {
+    let mounted = true
+    const fetchAddons = async () => {
       try {
-        const data = await bookingApi.getOccupiedSlots(eventDate)
-        if (isMounted) setOccupiedSlots(data || [])
-      } catch (err) {
-        if (isMounted) setOccupiedSlots([])
+        setLoadingAddons(true)
+        const data = await addonsApi.getPublicAddons()
+        if (mounted && Array.isArray(data)) {
+          setAddons(data)
+          const defaultFreeIds = data.filter((a) => a.is_free).map((a) => a.id)
+          if (defaultFreeIds.length > 0) {
+            setSelectedAddons((prev) => (prev.length === 0 ? defaultFreeIds : prev))
+          }
+        }
+      } catch {
+        // Fallback giữ trống hoặc không crash trang nếu mất kết nối
+      } finally {
+        if (mounted) setLoadingAddons(false)
       }
     }
-
-    fetchOccupied()
-    // Tự động kiểm tra lại mỗi 15 giây để giải phóng slot hết hạn hoặc cập nhật slot mới
-    const interval = setInterval(fetchOccupied, 15000)
+    fetchAddons()
     return () => {
-      isMounted = false
-      clearInterval(interval)
+      mounted = false
     }
-  }, [eventDate])
+  }, [])
 
 
 
@@ -251,8 +215,8 @@ export const BookingPage: React.FC = () => {
 
     // 2. Tổng phụ phí Add-ons đã chọn
     const addonsTotal = selectedAddons.reduce((sum, addId) => {
-      const item = ADDONS.find((a) => a.id === addId)
-      return sum + (item ? item.price : 0)
+      const item = addons.find((a) => a.id === addId)
+      return sum + (item && !item.is_free ? Number(item.price || 0) : 0)
     }, 0)
 
     // 3. Phí vận chuyển tỉnh thành & quận huyện
@@ -272,7 +236,7 @@ export const BookingPage: React.FC = () => {
       subtotal,
       total,
     }
-  }, [durationHours, selectedAddons, addressData.fee, isEarlyBird])
+  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird])
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
@@ -288,6 +252,11 @@ export const BookingPage: React.FC = () => {
       return
     }
 
+    if (hasSlotConflict) {
+      message.error(slotConflictMsg || 'Khung giờ bạn chọn đã có khách đặt. Vui lòng chọn khung giờ khác.')
+      return
+    }
+
     if (!contactName.trim() || !phone.trim() || !email.trim() || !addressData.fullAddress.trim()) {
       message.error('Vui lòng điền đầy đủ Họ tên, Số điện thoại, Email và Địa chỉ tổ chức sự kiện.')
       return
@@ -296,12 +265,13 @@ export const BookingPage: React.FC = () => {
     try {
       setSubmitting(true)
 
-      const startDateTime = new Date(`${eventDate}T${startTime}:00`).toISOString()
-      const endDateTime = new Date(`${eventDate}T${endTime}:00`).toISOString()
+      const startDateTime = new Date(`${eventDate}T${startTime}:00+07:00`).toISOString()
+      const endDateTime = new Date(`${eventDate}T${endTime}:00+07:00`).toISOString()
 
       const eventTypeName = EVENT_TYPES.find((e) => e.id === selectedEventType)?.name || 'Sự kiện'
-      const addonsNames = selectedAddons
-        .map((id) => ADDONS.find((a) => a.id === id)?.name)
+      const validAddonIds = selectedAddons.filter((id) => addons.some((a) => a.id === id))
+      const addonsNames = validAddonIds
+        .map((id) => addons.find((a) => a.id === id)?.name)
         .filter(Boolean)
         .join(', ')
 
@@ -312,6 +282,7 @@ export const BookingPage: React.FC = () => {
         end_at: endDateTime,
         event_type: eventTypeName,
         add_on: addOnDescription,
+        addon_ids: validAddonIds,
         city: addressData.province,
         district: addressData.district,
         address: addressData.fullAddress,
@@ -329,6 +300,7 @@ export const BookingPage: React.FC = () => {
         setQrCodeUrl(res.qr_code_url)
         setExpiresAt(res.expires_at)
         setModalOpen(true)
+        refreshSlots()
         if (res.is_confirmed || res.booking.status === 'confirmed') {
           message.success('Đã xác nhận đặt lịch Photobooth & thanh toán ZaloPay thành công!')
         } else {
@@ -522,6 +494,11 @@ export const BookingPage: React.FC = () => {
                   startTime={startTime}
                   endTime={endTime}
                   disabledSlots={occupiedSlots}
+                  isRealtimeConnected={isBookingSocketConnected}
+                  onConflictChange={(hasConflict, msg) => {
+                    setHasSlotConflict(hasConflict)
+                    setSlotConflictMsg(msg)
+                  }}
                   onChange={(start, end) => {
                     setStartTime(start)
                     setEndTime(end)
@@ -585,55 +562,68 @@ export const BookingPage: React.FC = () => {
               <p className="text-xs text-gray-500 mb-6">Tăng trải nghiệm ấn tượng và độc quyền cho sự kiện của bạn.</p>
 
               <div className="space-y-3.5">
-                {ADDONS.map((addon) => {
-                  const isChecked = selectedAddons.includes(addon.id)
-                  return (
-                    <div
-                      key={addon.id}
-                      onClick={() => toggleAddon(addon.id)}
-                      className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start justify-between gap-4 ${
-                        isChecked
-                          ? 'border-purple-600 bg-purple-50/30'
-                          : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50/50'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3.5">
-                        <div
-                          className={`w-5 h-5 rounded-md border mt-0.5 flex items-center justify-center shrink-0 ${
-                            isChecked
-                              ? 'border-purple-600 bg-purple-600 text-white'
-                              : 'border-gray-300 bg-white'
-                          }`}
-                        >
-                          {isChecked && <span className="material-symbols-outlined text-[13px]">check</span>}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h4 className="text-sm font-bold text-gray-900">{addon.name}</h4>
-                            {addon.tag && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
-                                {addon.tag}
-                              </span>
+                {loadingAddons ? (
+                  <div className="py-8 flex justify-center">
+                    <Spin />
+                  </div>
+                ) : addons.length === 0 ? (
+                  <div className="text-center py-6 text-xs text-gray-400">
+                    Hiện chưa có dịch vụ bổ sung nào khả dụng.
+                  </div>
+                ) : (
+                  addons.map((addon) => {
+                    const isChecked = selectedAddons.includes(addon.id)
+                    const isFreeAddon = addon.is_free || Number(addon.price) === 0
+                    return (
+                      <div
+                        key={addon.id}
+                        onClick={() => toggleAddon(addon.id)}
+                        className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start justify-between gap-4 ${
+                          isChecked
+                            ? 'border-purple-600 bg-purple-50/30'
+                            : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50/50'
+                        }`}
+                      >
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className={`w-5 h-5 rounded-md border mt-0.5 flex items-center justify-center shrink-0 ${
+                              isChecked
+                                ? 'border-purple-600 bg-purple-600 text-white'
+                                : 'border-gray-300 bg-white'
+                            }`}
+                          >
+                            {isChecked && <span className="material-symbols-outlined text-[13px]">check</span>}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="text-sm font-bold text-gray-900">{addon.name}</h4>
+                              {addon.tag && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
+                                  {addon.tag}
+                                </span>
+                              )}
+                            </div>
+                            {addon.description && (
+                              <p className="text-xs text-gray-500 mt-1 leading-relaxed">{addon.description}</p>
                             )}
                           </div>
-                          <p className="text-xs text-gray-500 mt-1 leading-relaxed">{addon.desc}</p>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          {isFreeAddon ? (
+                            <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
+                              Miễn Phí
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-purple-700 font-mono">
+                              +{Number(addon.price).toLocaleString('vi-VN')}đ
+                            </span>
+                          )}
                         </div>
                       </div>
-
-                      <div className="text-right shrink-0">
-                        {addon.isFree ? (
-                          <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
-                            Miễn Phí
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-purple-700 font-mono">
-                            +{addon.price.toLocaleString('vi-VN')}đ
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })
+                )}
               </div>
             </div>
 
@@ -808,13 +798,14 @@ export const BookingPage: React.FC = () => {
                 </div>
 
                 {selectedAddons.map((addId) => {
-                  const item = ADDONS.find((a) => a.id === addId)
+                  const item = addons.find((a) => a.id === addId)
                   if (!item) return null
+                  const isFreeAddon = item.is_free || Number(item.price) === 0
                   return (
                     <div key={addId} className="flex justify-between text-gray-600">
                       <span className="truncate max-w-[200px]">• {item.name}:</span>
                       <span className="font-mono text-purple-700 font-medium shrink-0">
-                        {item.isFree ? '0đ (Tặng)' : `+${item.price.toLocaleString('vi-VN')}đ`}
+                        {isFreeAddon ? '0đ (Tặng)' : `+${Number(item.price).toLocaleString('vi-VN')}đ`}
                       </span>
                     </div>
                   )
@@ -857,13 +848,18 @@ export const BookingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSubmitBooking}
-                disabled={submitting}
+                disabled={submitting || hasSlotConflict}
                 className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-bold text-sm tracking-wide shadow-[0_8px_25px_rgba(219,39,119,0.35)] hover:shadow-[0_12px_30px_rgba(219,39,119,0.5)] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>
                     <Spin size="small" />
                     <span>Đang khởi tạo đơn giữ chỗ...</span>
+                  </>
+                ) : hasSlotConflict ? (
+                  <>
+                    <span className="material-symbols-outlined text-lg">event_busy</span>
+                    <span>Khung Giờ Đang Bận — Vui Lòng Chọn Lại</span>
                   </>
                 ) : (
                   <>
