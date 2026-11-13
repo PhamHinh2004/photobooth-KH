@@ -25,6 +25,10 @@ import FramesManagementPage from '../pages/admin/frames/FramesManagementPage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
 import FrameImportPage from '../pages/admin/frames/FrameImportPage'
 import AdminChatPage from '../pages/admin/AdminChatPage'
+import AdminBookingsPage from '../pages/admin/AdminBookingsPage'
+import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
+import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
+import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
 
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
@@ -140,6 +144,22 @@ const routes: RouteObject[] = [
       {
         path: 'chat',
         element: <AdminChatPage />,
+      },
+      {
+        path: 'bookings',
+        element: <AdminBookingsPage />,
+      },
+      {
+        path: 'addons',
+        element: <AdminAddonsPage />,
+      },
+      {
+        path: 'transactions',
+        element: <AdminTransactionsPage />,
+      },
+      {
+        path: 'merchant',
+        element: <AdminMerchantPage />,
       },
       {
         path: 'type-styles',

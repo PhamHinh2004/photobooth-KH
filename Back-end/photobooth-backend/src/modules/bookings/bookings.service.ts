@@ -12,11 +12,14 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Booking, BookingStatus } from './entities/booking.entity';
 import { BookingFrame } from './entities/booking-frame.entity';
+import { BookingAddon } from './entities/booking-addon.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { Refund, RefundStatus } from './entities/refund.entity';
+import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 import { Role } from '../../common/enums/role.enum';
+import { ConfigService } from '@nestjs/config';
 
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { CalculatePriceDto } from './dto/calculate-price.dto';
@@ -28,6 +31,7 @@ import { ZaloPayService, ZaloPayCallbackPayload } from './zalopay.service';
 
 export interface PriceBreakdown {
   subtotal: number;
+  addons_total: number;
   discount_total: number;
   travel_fee: number;
   total: number;
@@ -51,15 +55,20 @@ export class BookingsService {
     private readonly bookingRepo: Repository<Booking>,
     @InjectRepository(BookingFrame)
     private readonly bookingFrameRepo: Repository<BookingFrame>,
+    @InjectRepository(BookingAddon)
+    private readonly bookingAddonRepo: Repository<BookingAddon>,
     @InjectRepository(Payment)
     private readonly paymentRepo: Repository<Payment>,
     @InjectRepository(Refund)
     private readonly refundRepo: Repository<Refund>,
+    @InjectRepository(Addon)
+    private readonly addonRepo: Repository<Addon>,
     @InjectRepository(Frame)
     private readonly frameRepo: Repository<Frame>,
     @InjectRepository(Account)
     private readonly accountRepo: Repository<Account>,
     private readonly zaloPayService: ZaloPayService,
+    private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
   ) {}
@@ -89,10 +98,19 @@ export class BookingsService {
       subtotal += (frameCount - this.FREE_FRAMES_LIMIT) * this.EXTRA_FRAME_PRICE;
     }
 
-    // 3. Phí di chuyển theo tỉnh thành & quận huyện
+    // 3. Phụ phí dịch vụ Add-ons từ DB
+    let addonsTotal = 0;
+    if (dto.addon_ids && dto.addon_ids.length > 0) {
+      const uniqueIds = Array.from(new Set(dto.addon_ids));
+      const addons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+      addonsTotal = addons.reduce((sum, item) => sum + (item.is_free ? 0 : Number(item.price || 0)), 0);
+      subtotal += addonsTotal;
+    }
+
+    // 4. Phí di chuyển theo tỉnh thành & quận huyện
     const travelFee = this.computeTravelFee(dto.district, dto.city);
 
-    // 4. Ưu đãi đặt sớm 10% nếu đặt trước >= 14 ngày
+    // 5. Ưu đãi đặt sớm 10% nếu đặt trước >= 14 ngày
     const daysInAdvance = (startAt.getTime() - Date.now()) / (1000 * 3600 * 24);
     let discountTotal = 0;
     if (daysInAdvance >= this.EARLY_BIRD_DAYS) {
@@ -103,6 +121,7 @@ export class BookingsService {
 
     return {
       subtotal,
+      addons_total: addonsTotal,
       discount_total: discountTotal,
       travel_fee: travelFee,
       total,
@@ -245,7 +264,15 @@ export class BookingsService {
       district: dto.district,
       city: dto.city,
       frame_ids: dto.frame_ids,
+      addon_ids: dto.addon_ids,
     });
+
+    // Lookup danh sách Add-ons hợp lệ từ DB (để lưu Price Snapshot)
+    let selectedAddons: Addon[] = [];
+    if (dto.addon_ids && dto.addon_ids.length > 0) {
+      const uniqueIds = Array.from(new Set(dto.addon_ids));
+      selectedAddons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+    }
 
     // Kiểm tra danh sách frames nếu có chọn
     if (dto.frame_ids && dto.frame_ids.length > 0) {
@@ -311,6 +338,7 @@ export class BookingsService {
         email: dto.email,
         note: dto.note || null,
         subtotal: pricing.subtotal,
+        addons_total: pricing.addons_total,
         discount_total: pricing.discount_total,
         travel_fee: pricing.travel_fee,
         total: pricing.total,
@@ -331,6 +359,21 @@ export class BookingsService {
         );
         await manager.save(BookingFrame, bookingFrames);
         savedBooking.booking_frames = bookingFrames;
+      }
+
+      // 4b. Tạo các bản ghi BookingAddon (Price Snapshot)
+      if (selectedAddons.length > 0) {
+        const bookingAddons = selectedAddons.map((addon) =>
+          manager.create(BookingAddon, {
+            booking_id: savedBooking.id,
+            addon_id: addon.id,
+            price_at_booking: addon.is_free ? 0 : Number(addon.price || 0),
+            addon_name_snapshot: addon.name,
+            quantity: 1,
+          }),
+        );
+        await manager.save(BookingAddon, bookingAddons);
+        savedBooking.booking_addons = bookingAddons;
       }
 
       // 5. Tạo bản ghi Payment
@@ -796,6 +839,9 @@ export class BookingsService {
         booking_frames: {
           approved_frame: true,
         },
+        booking_addons: {
+          addon: true,
+        },
         payment: true,
         refund: true,
       },
@@ -824,6 +870,8 @@ export class BookingsService {
       .createQueryBuilder('b')
       .leftJoinAndSelect('b.booking_frames', 'bf')
       .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.booking_addons', 'ba')
+      .leftJoinAndSelect('ba.addon', 'ad')
       .leftJoinAndSelect('b.payment', 'p')
       .leftJoinAndSelect('b.refund', 'r')
       .where('b.account_id = :accountId', { accountId: account.id });
@@ -860,6 +908,8 @@ export class BookingsService {
       .leftJoinAndSelect('b.account', 'acc')
       .leftJoinAndSelect('b.booking_frames', 'bf')
       .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.booking_addons', 'ba')
+      .leftJoinAndSelect('ba.addon', 'ad')
       .leftJoinAndSelect('b.payment', 'p')
       .leftJoinAndSelect('b.refund', 'r');
 
@@ -893,6 +943,196 @@ export class BookingsService {
         limit,
         total,
         total_pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Admin: Thống kê số lượng booking theo từng trạng thái
+   */
+  async getAdminBookingStats() {
+    const raw = await this.bookingRepo
+      .createQueryBuilder('b')
+      .select('b.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('b.status')
+      .getRawMany<{ status: BookingStatus; count: string }>();
+
+    const byStatus: Record<string, number> = {};
+    let total = 0;
+    for (const row of raw) {
+      const c = Number(row.count || 0);
+      byStatus[row.status] = c;
+      total += c;
+    }
+
+    return {
+      total,
+      pending_payment: byStatus[BookingStatus.PENDING_PAYMENT] || 0,
+      confirmed: byStatus[BookingStatus.CONFIRMED] || 0,
+      in_progress: byStatus[BookingStatus.IN_PROGRESS] || 0,
+      completed: byStatus[BookingStatus.COMPLETED] || 0,
+      cancelled: byStatus[BookingStatus.CANCELLED] || 0,
+      expired: byStatus[BookingStatus.EXPIRED] || 0,
+    };
+  }
+
+  /**
+   * Admin: Danh sách toàn bộ giao dịch thanh toán (Transactions) kèm lọc & tổng hợp
+   */
+  async getAllTransactionsForAdmin(query: {
+    page?: number;
+    limit?: number;
+    status?: PaymentStatus;
+    search?: string;
+    from_date?: string;
+    to_date?: string;
+  }) {
+    const page = Number(query.page ?? 1);
+    const limit = Number(query.limit ?? 15);
+    const skip = (page - 1) * limit;
+
+    const qb = this.paymentRepo
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.booking', 'b')
+      .leftJoinAndSelect('b.account', 'acc')
+      .leftJoinAndSelect('b.refund', 'r');
+
+    if (query.status) {
+      qb.andWhere('p.status = :status', { status: query.status });
+    }
+
+    if (query.search) {
+      qb.andWhere(
+        '(p.transaction_id ILIKE :search OR p.payment_link_id ILIKE :search OR b.contact_name ILIKE :search OR b.phone ILIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    if (query.from_date) {
+      qb.andWhere('p.created_at >= :fromDate', { fromDate: new Date(query.from_date) });
+    }
+
+    if (query.to_date) {
+      qb.andWhere('p.created_at <= :toDate', { toDate: new Date(query.to_date) });
+    }
+
+    qb.orderBy('p.created_at', 'DESC').skip(skip).take(limit);
+    const [items, total] = await qb.getManyAndCount();
+
+    const summaryRows = await this.paymentRepo
+      .createQueryBuilder('p')
+      .select('p.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .addSelect('COALESCE(SUM(p.amount), 0)', 'sum_amount')
+      .groupBy('p.status')
+      .getRawMany<{ status: PaymentStatus; count: string; sum_amount: string }>();
+
+    const summary = {
+      total_count: 0,
+      paid_count: 0,
+      paid_amount: 0,
+      pending_count: 0,
+      pending_amount: 0,
+      refunded_count: 0,
+      refunded_amount: 0,
+      failed_cancelled_count: 0,
+    };
+
+    for (const row of summaryRows) {
+      const cnt = Number(row.count || 0);
+      const amt = Number(row.sum_amount || 0);
+      summary.total_count += cnt;
+      if (row.status === PaymentStatus.PAID) {
+        summary.paid_count += cnt;
+        summary.paid_amount += amt;
+      } else if (row.status === PaymentStatus.PENDING) {
+        summary.pending_count += cnt;
+        summary.pending_amount += amt;
+      } else if (row.status === PaymentStatus.REFUNDED) {
+        summary.refunded_count += cnt;
+        summary.refunded_amount += amt;
+      } else {
+        summary.failed_cancelled_count += cnt;
+      }
+    }
+
+    return {
+      data: items,
+      summary,
+      meta: {
+        page,
+        limit,
+        total,
+        total_pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Admin: Thông tin Merchant cổng thanh toán & đối soát dòng tiền
+   */
+  async getMerchantOverviewForAdmin() {
+    const appId = this.configService.get<number>('zalopay.appId', 553);
+    const key1 = this.configService.get<string>('zalopay.key1', '');
+    const key2 = this.configService.get<string>('zalopay.key2', '');
+    const endpoint = this.configService.get<string>('zalopay.endpoint', '');
+    const queryEndpoint = this.configService.get<string>('zalopay.queryEndpoint', '');
+    const refundEndpoint = this.configService.get<string>('zalopay.refundEndpoint', '');
+    const callbackUrl = this.configService.get<string>('zalopay.callbackUrl', '');
+    const redirectUrl = this.configService.get<string>('zalopay.redirectUrl', '');
+
+    const maskSecret = (val: string) => {
+      if (!val) return '';
+      if (val.length <= 8) return '••••••••';
+      return `${val.slice(0, 4)}••••••••${val.slice(-4)}`;
+    };
+
+    const isSandbox = endpoint.includes('sb-openapi') || String(appId) === '553' || String(appId) === '2553';
+
+    const txSummary = await this.getAllTransactionsForAdmin({ page: 1, limit: 1 });
+    const pendingRefundsCount = await this.refundRepo.count({ where: { status: RefundStatus.PENDING } });
+    const processedRefundsRaw = await this.refundRepo
+      .createQueryBuilder('r')
+      .select('COALESCE(SUM(r.amount), 0)', 'total')
+      .where('r.status = :status', { status: RefundStatus.PROCESSED })
+      .getRawOne<{ total: string }>();
+
+    const totalPaidGross = txSummary.summary.paid_amount + txSummary.summary.refunded_amount;
+    const totalRefunded = Number(processedRefundsRaw?.total || txSummary.summary.refunded_amount || 0);
+    const netRevenue = Math.max(0, totalPaidGross - totalRefunded);
+
+    return {
+      merchant: {
+        provider: 'ZaloPay Open API v2',
+        merchant_name: 'KH BOOTH Photobooth & Event',
+        app_id: appId,
+        environment: isSandbox ? 'SANDBOX' : 'PRODUCTION',
+        status: 'ACTIVE',
+        key1_masked: maskSecret(key1),
+        key2_masked: maskSecret(key2),
+        endpoint,
+        query_endpoint: queryEndpoint,
+        refund_endpoint: refundEndpoint,
+        callback_url: callbackUrl,
+        redirect_url: redirectUrl,
+        supported_methods: ['VietQR', 'ZaloPay Wallet', 'ATM / Napas', 'Visa / Mastercard'],
+      },
+      reconciliation: {
+        gross_revenue: totalPaidGross,
+        total_refunded: totalRefunded,
+        net_revenue: netRevenue,
+        paid_transactions: txSummary.summary.paid_count,
+        pending_transactions: txSummary.summary.pending_count,
+        pending_refund_requests: pendingRefundsCount,
+        success_rate:
+          txSummary.summary.total_count > 0
+            ? Math.round(
+                ((txSummary.summary.paid_count + txSummary.summary.refunded_count) /
+                  txSummary.summary.total_count) *
+                  1000,
+              ) / 10
+            : 0,
       },
     };
   }

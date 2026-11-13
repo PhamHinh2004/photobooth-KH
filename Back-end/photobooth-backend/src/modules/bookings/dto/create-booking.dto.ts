@@ -59,6 +59,11 @@ export class CreateBookingDto {
   frame_ids?: string[];
 
   @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  addon_ids?: string[];
+
+  @IsOptional()
   @IsDateString()
   due_at?: string;
 }

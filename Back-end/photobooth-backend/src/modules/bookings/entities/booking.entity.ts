@@ -13,6 +13,7 @@ import {
 import { Account } from '../../accounts/entities/account.entity';
 import { decimalTransformer } from '../../../common/transformers/decimal.transformer';
 import { BookingFrame } from './booking-frame.entity';
+import { BookingAddon } from './booking-addon.entity';
 import { Payment } from './payment.entity';
 import { Refund } from './refund.entity';
 
@@ -87,6 +88,10 @@ export class Booking {
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0, transformer: decimalTransformer })
   travel_fee: number;
 
+  /** Tổng phí dịch vụ Add-ons đã chọn */
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0, transformer: decimalTransformer })
+  addons_total: number;
+
   /** Tổng thanh toán = subtotal - discount_total + travel_fee */
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0, transformer: decimalTransformer })
   total: number;
@@ -113,6 +118,9 @@ export class Booking {
 
   @OneToMany(() => BookingFrame, (bf) => bf.booking)
   booking_frames: BookingFrame[];
+
+  @OneToMany(() => BookingAddon, (ba) => ba.booking)
+  booking_addons: BookingAddon[];
 
   @OneToOne(() => Payment, (payment) => payment.booking)
   payment: Payment | null;

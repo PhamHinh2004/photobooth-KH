@@ -175,6 +175,42 @@ export class BookingsController {
   }
 
   /**
+   * Admin/Staff: Thống kê số lượng booking theo trạng thái
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.STAFF)
+  @ApiBearerAuth()
+  @Get('admin/stats')
+  @ApiOperation({ summary: 'Admin/Staff: Thống kê số lượng đơn đặt lịch theo trạng thái' })
+  async getAdminBookingStats() {
+    return this.bookingsService.getAdminBookingStats();
+  }
+
+  /**
+   * Admin: Danh sách giao dịch thanh toán (Transactions)
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/transactions')
+  @ApiOperation({ summary: 'Admin: Danh sách giao dịch thanh toán và thống kê dòng tiền' })
+  async getAllTransactionsForAdmin(@Query() query: any) {
+    return this.bookingsService.getAllTransactionsForAdmin(query);
+  }
+
+  /**
+   * Admin: Thông tin Merchant cổng thanh toán & đối soát
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/merchant')
+  @ApiOperation({ summary: 'Admin: Thông tin cấu hình Merchant ZaloPay & đối soát doanh thu' })
+  async getMerchantOverviewForAdmin() {
+    return this.bookingsService.getMerchantOverviewForAdmin();
+  }
+
+  /**
    * Admin/Staff: Cập nhật trạng thái sự kiện hoặc đánh dấu bàn giao album
    */
   @UseGuards(JwtAuthGuard, RolesGuard)

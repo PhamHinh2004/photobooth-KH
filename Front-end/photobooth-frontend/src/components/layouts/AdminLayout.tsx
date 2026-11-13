@@ -14,6 +14,10 @@ import {
   FireOutlined,
   SafetyCertificateOutlined,
   CustomerServiceOutlined,
+  CalendarOutlined,
+  AppstoreAddOutlined,
+  TransactionOutlined,
+  ShopOutlined,
 } from '@ant-design/icons'
 import { useAuthStore } from '@/stores/auth.store'
 import { Dropdown } from 'antd'
@@ -47,6 +51,15 @@ const AdminLayout = () => {
         { key: 'accounts', icon: <UserOutlined />, label: 'Quản lý tài khoản', path: '/admin/accounts' },
         { key: 'customers', icon: <TeamOutlined />, label: 'Quản lý khách hàng', path: '/admin/customers' },
         { key: 'chat', icon: <CustomerServiceOutlined />, label: 'Hỗ trợ khách hàng', path: '/admin/chat' },
+      ],
+    },
+    {
+      title: 'DỊCH VỤ BOOKING',
+      items: [
+        { key: 'bookings', icon: <CalendarOutlined />, label: 'Quản lý Đặt lịch', path: '/admin/bookings' },
+        { key: 'addons', icon: <AppstoreAddOutlined />, label: 'Quản lý Add-ons', path: '/admin/addons' },
+        { key: 'transactions', icon: <TransactionOutlined />, label: 'Quản lý Giao dịch', path: '/admin/transactions' },
+        { key: 'merchant', icon: <ShopOutlined />, label: 'Quản lý Merchant', path: '/admin/merchant' },
       ],
     },
     {

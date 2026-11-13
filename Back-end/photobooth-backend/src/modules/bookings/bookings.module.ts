@@ -3,8 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Booking } from './entities/booking.entity';
 import { BookingFrame } from './entities/booking-frame.entity';
+import { BookingAddon } from './entities/booking-addon.entity';
 import { Payment } from './entities/payment.entity';
 import { Refund } from './entities/refund.entity';
+import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 
@@ -20,8 +22,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
     TypeOrmModule.forFeature([
       Booking,
       BookingFrame,
+      BookingAddon,
       Payment,
       Refund,
+      Addon,
       Frame,
       Account,
     ]),
