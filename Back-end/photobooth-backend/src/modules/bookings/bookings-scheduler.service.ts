@@ -39,6 +39,20 @@ export class BookingsSchedulerService {
 
       this.logger.log(`Phát hiện ${expiredBookings.length} đơn giữ chỗ quá 15 phút. Tiến hành giải phóng slot...`);
 
+      const changedDates = new Set<string>();
+      const toVNDate = (d: Date) => {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).formatToParts(new Date(d));
+        const y = parts.find((p) => p.type === 'year')?.value;
+        const m = parts.find((p) => p.type === 'month')?.value;
+        const day = parts.find((p) => p.type === 'day')?.value;
+        return `${y}-${m}-${day}`;
+      };
+
       for (const booking of expiredBookings) {
         booking.status = BookingStatus.EXPIRED;
         if (booking.payment && booking.payment.status === PaymentStatus.PENDING) {
@@ -47,10 +61,19 @@ export class BookingsSchedulerService {
         }
         await this.bookingRepo.save(booking);
 
+        changedDates.add(toVNDate(booking.blocked_start_at));
+        changedDates.add(toVNDate(booking.blocked_end_at));
+
         this.eventEmitter.emit('booking.expired', {
           booking_id: booking.id,
           account_id: booking.account_id,
           event_type: booking.event_type,
+        });
+      }
+
+      if (changedDates.size > 0) {
+        this.eventEmitter.emit('booking.slots_changed', {
+          dates: Array.from(changedDates),
         });
       }
     } catch (err: any) {

@@ -2,8 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
-import { bookingApi, type BookingResponse, type OccupiedSlotResponse } from '@/api/booking.api'
+import { bookingApi, type BookingResponse } from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
+import { useBookingSocket } from '@/hooks/useBookingSocket'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 import { NotionTimePicker } from '@/components/booking/NotionTimePicker'
 import { VietnamAddressPicker, type VietnamAddressData } from '@/components/booking/VietnamAddressPicker'
@@ -128,8 +129,8 @@ export const BookingPage: React.FC = () => {
     feeLabel: 'Miễn phí ship & lắp đặt nội thành',
   })
 
-  // State Addons
-  const [selectedAddons, setSelectedAddons] = useState<string[]>(['custom_frame', 'props_y2k'])
+  // State Addons (chứa UUID thật từ bảng addon)
+  const [selectedAddons, setSelectedAddons] = useState<string[]>([])
 
   // State thông tin liên hệ
   const [contactName, setContactName] = useState<string>(user?.name || 'Nguyễn Minh Hoàng')
@@ -148,10 +149,15 @@ export const BookingPage: React.FC = () => {
   // State FAQ
   const [activeFaq, setActiveFaq] = useState<number | null>(0)
 
-  // Danh sách các khung giờ bận / đang giữ chỗ trong 15 phút (Realtime Sync)
-  const [occupiedSlots, setOccupiedSlots] = useState<OccupiedSlotResponse[]>([])
+  // Khung giờ đang chọn có xung đột với lịch đã đặt hay không
+  const [hasSlotConflict, setHasSlotConflict] = useState<boolean>(false)
+  const [slotConflictMsg, setSlotConflictMsg] = useState<string | null>(null)
 
-  // Danh sách dịch vụ Add-ons động từ API (fallback về danh sách mặc định nếu API lỗi)
+  // Danh sách các khung giờ bận / đang giữ chỗ qua WebSocket realtime (/bookings)
+  const { occupiedSlots, isConnected: isBookingSocketConnected, refreshSlots } =
+    useBookingSocket(eventDate)
+
+  // Danh sách dịch vụ Add-ons động từ API
   const [addons, setAddons] = useState<AddonItem[]>([])
   const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
 
@@ -163,6 +169,10 @@ export const BookingPage: React.FC = () => {
         const data = await addonsApi.getPublicAddons()
         if (mounted && Array.isArray(data)) {
           setAddons(data)
+          const defaultFreeIds = data.filter((a) => a.is_free).map((a) => a.id)
+          if (defaultFreeIds.length > 0) {
+            setSelectedAddons((prev) => (prev.length === 0 ? defaultFreeIds : prev))
+          }
         }
       } catch {
         // Fallback giữ trống hoặc không crash trang nếu mất kết nối
@@ -175,28 +185,6 @@ export const BookingPage: React.FC = () => {
       mounted = false
     }
   }, [])
-
-  useEffect(() => {
-    if (!eventDate) return
-    let isMounted = true
-
-    const fetchOccupied = async () => {
-      try {
-        const data = await bookingApi.getOccupiedSlots(eventDate)
-        if (isMounted) setOccupiedSlots(data || [])
-      } catch (err) {
-        if (isMounted) setOccupiedSlots([])
-      }
-    }
-
-    fetchOccupied()
-    // Tự động kiểm tra lại mỗi 15 giây để giải phóng slot hết hạn hoặc cập nhật slot mới
-    const interval = setInterval(fetchOccupied, 15000)
-    return () => {
-      isMounted = false
-      clearInterval(interval)
-    }
-  }, [eventDate])
 
 
 
@@ -264,6 +252,11 @@ export const BookingPage: React.FC = () => {
       return
     }
 
+    if (hasSlotConflict) {
+      message.error(slotConflictMsg || 'Khung giờ bạn chọn đã có khách đặt. Vui lòng chọn khung giờ khác.')
+      return
+    }
+
     if (!contactName.trim() || !phone.trim() || !email.trim() || !addressData.fullAddress.trim()) {
       message.error('Vui lòng điền đầy đủ Họ tên, Số điện thoại, Email và Địa chỉ tổ chức sự kiện.')
       return
@@ -272,11 +265,12 @@ export const BookingPage: React.FC = () => {
     try {
       setSubmitting(true)
 
-      const startDateTime = new Date(`${eventDate}T${startTime}:00`).toISOString()
-      const endDateTime = new Date(`${eventDate}T${endTime}:00`).toISOString()
+      const startDateTime = new Date(`${eventDate}T${startTime}:00+07:00`).toISOString()
+      const endDateTime = new Date(`${eventDate}T${endTime}:00+07:00`).toISOString()
 
       const eventTypeName = EVENT_TYPES.find((e) => e.id === selectedEventType)?.name || 'Sự kiện'
-      const addonsNames = selectedAddons
+      const validAddonIds = selectedAddons.filter((id) => addons.some((a) => a.id === id))
+      const addonsNames = validAddonIds
         .map((id) => addons.find((a) => a.id === id)?.name)
         .filter(Boolean)
         .join(', ')
@@ -288,7 +282,7 @@ export const BookingPage: React.FC = () => {
         end_at: endDateTime,
         event_type: eventTypeName,
         add_on: addOnDescription,
-        addon_ids: selectedAddons,
+        addon_ids: validAddonIds,
         city: addressData.province,
         district: addressData.district,
         address: addressData.fullAddress,
@@ -306,6 +300,7 @@ export const BookingPage: React.FC = () => {
         setQrCodeUrl(res.qr_code_url)
         setExpiresAt(res.expires_at)
         setModalOpen(true)
+        refreshSlots()
         if (res.is_confirmed || res.booking.status === 'confirmed') {
           message.success('Đã xác nhận đặt lịch Photobooth & thanh toán ZaloPay thành công!')
         } else {
@@ -499,6 +494,11 @@ export const BookingPage: React.FC = () => {
                   startTime={startTime}
                   endTime={endTime}
                   disabledSlots={occupiedSlots}
+                  isRealtimeConnected={isBookingSocketConnected}
+                  onConflictChange={(hasConflict, msg) => {
+                    setHasSlotConflict(hasConflict)
+                    setSlotConflictMsg(msg)
+                  }}
                   onChange={(start, end) => {
                     setStartTime(start)
                     setEndTime(end)
@@ -848,13 +848,18 @@ export const BookingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSubmitBooking}
-                disabled={submitting}
+                disabled={submitting || hasSlotConflict}
                 className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-bold text-sm tracking-wide shadow-[0_8px_25px_rgba(219,39,119,0.35)] hover:shadow-[0_12px_30px_rgba(219,39,119,0.5)] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>
                     <Spin size="small" />
                     <span>Đang khởi tạo đơn giữ chỗ...</span>
+                  </>
+                ) : hasSlotConflict ? (
+                  <>
+                    <span className="material-symbols-outlined text-lg">event_busy</span>
+                    <span>Khung Giờ Đang Bận — Vui Lòng Chọn Lại</span>
                   </>
                 ) : (
                   <>

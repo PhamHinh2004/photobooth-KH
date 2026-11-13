@@ -121,6 +121,8 @@ export interface OccupiedSlotResponse {
   blocked_end_at: string
   start_time: string
   end_time: string
+  blocked_start_time?: string
+  blocked_end_time?: string
   status: 'holding' | 'booked'
   label: string
   expires_at?: string

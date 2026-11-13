@@ -42,13 +42,15 @@ export interface PriceBreakdown {
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
 
-  // Đơn giá cấu hình hệ thống
+  // Đơn giá & cấu hình lịch hệ thống
   private readonly HOURLY_RATE = 1200000; // 1.200.000 đ/giờ chụp không giới hạn ảnh
   private readonly EARLY_BIRD_DAYS = 14; // Đặt sớm trước >= 14 ngày
   private readonly EARLY_BIRD_DISCOUNT_PERCENT = 10; // Giảm 10%
   private readonly FREE_FRAMES_LIMIT = 2; // Số frame miễn phí
   private readonly EXTRA_FRAME_PRICE = 50000; // Phụ phí frame vượt hạn mức (50.000đ)
   private readonly HOLD_DURATION_MINUTES = 15; // Thời gian giữ slot thanh toán (15 phút)
+  private readonly SETUP_BUFFER_MINUTES = 90; // Thời gian KTV đến setup trước giờ chụp (90 phút)
+  private readonly CLEANUP_BUFFER_MINUTES = 30; // Thời gian thu dọn sau giờ chụp (30 phút)
 
   constructor(
     @InjectRepository(Booking)
@@ -98,13 +100,16 @@ export class BookingsService {
       subtotal += (frameCount - this.FREE_FRAMES_LIMIT) * this.EXTRA_FRAME_PRICE;
     }
 
-    // 3. Phụ phí dịch vụ Add-ons từ DB
+    // 3. Phụ phí dịch vụ Add-ons từ DB (lọc UUID hợp lệ tránh lỗi 22P02 từ Postgres)
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let addonsTotal = 0;
     if (dto.addon_ids && dto.addon_ids.length > 0) {
-      const uniqueIds = Array.from(new Set(dto.addon_ids));
-      const addons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
-      addonsTotal = addons.reduce((sum, item) => sum + (item.is_free ? 0 : Number(item.price || 0)), 0);
-      subtotal += addonsTotal;
+      const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
+      if (uniqueIds.length > 0) {
+        const addons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+        addonsTotal = addons.reduce((sum, item) => sum + (item.is_free ? 0 : Number(item.price || 0)), 0);
+        subtotal += addonsTotal;
+      }
     }
 
     // 4. Phí di chuyển theo tỉnh thành & quận huyện
@@ -144,19 +149,22 @@ export class BookingsService {
     blocked_end_at: Date;
     start_time: string;
     end_time: string;
+    blocked_start_time: string;
+    blocked_end_time: string;
     status: 'holding' | 'booked';
     label: string;
     expires_at?: Date;
   }>> {
-    if (!dateStr) {
-      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ');
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ (định dạng YYYY-MM-DD)');
     }
 
-    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
-    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+    // Biên ngày cố định theo giờ Việt Nam (UTC+7)
+    const startOfDay = new Date(`${dateStr}T00:00:00+07:00`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999+07:00`);
 
     // 1. Dọn dẹp các đơn PENDING_PAYMENT quá hạn trước khi query
-    await this.bookingRepo
+    const expireResult = await this.bookingRepo
       .createQueryBuilder()
       .update(Booking)
       .set({ status: BookingStatus.EXPIRED })
@@ -165,6 +173,10 @@ export class BookingsService {
         now: new Date(),
       })
       .execute();
+
+    if ((expireResult.affected || 0) > 0) {
+      this.emitSlotsChangedForDateStr(dateStr);
+    }
 
     // 2. Query các đơn đang active trong ngày
     const activeBookings = await this.bookingRepo
@@ -184,23 +196,42 @@ export class BookingsService {
       .orderBy('b.start_at', 'ASC')
       .getMany();
 
-    const formatHHmm = (d: Date) => {
-      const date = new Date(d);
-      const hours = String(date.getHours()).padStart(2, '0');
-      const minutes = String(date.getMinutes()).padStart(2, '0');
-      return `${hours}:${minutes}`;
+    const formatHHmmVN = (d: Date) => {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date(d));
+      const hour = parts.find((p) => p.type === 'hour')?.value || '00';
+      const minute = parts.find((p) => p.type === 'minute')?.value || '00';
+      return `${hour === '24' ? '00' : hour}:${minute}`;
+    };
+
+    const clampTimeInDay = (target: Date, fallback: string) => {
+      const t = new Date(target).getTime();
+      if (t <= startOfDay.getTime()) return '00:00';
+      if (t >= endOfDay.getTime()) return '23:59';
+      return fallback;
     };
 
     return activeBookings.map((b) => {
       const isHolding = b.status === BookingStatus.PENDING_PAYMENT;
+      const startTime = clampTimeInDay(b.start_at, formatHHmmVN(b.start_at));
+      const endTime = clampTimeInDay(b.end_at, formatHHmmVN(b.end_at));
+      const blockedStartTime = clampTimeInDay(b.blocked_start_at, formatHHmmVN(b.blocked_start_at));
+      const blockedEndTime = clampTimeInDay(b.blocked_end_at, formatHHmmVN(b.blocked_end_at));
+
       return {
         id: b.id,
         start_at: b.start_at,
         end_at: b.end_at,
         blocked_start_at: b.blocked_start_at,
         blocked_end_at: b.blocked_end_at,
-        start_time: formatHHmm(b.start_at),
-        end_time: formatHHmm(b.end_at),
+        start_time: startTime,
+        end_time: endTime,
+        blocked_start_time: blockedStartTime,
+        blocked_end_time: blockedEndTime,
         status: isHolding ? 'holding' : 'booked',
         label: isHolding ? 'Đang giữ chỗ trong 15p' : 'Đã có khách đặt',
         expires_at: isHolding ? b.expires_at : undefined,
@@ -223,15 +254,15 @@ export class BookingsService {
       };
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
 
     const isBusy = await this.hasOverlappingBooking(blockedStartAt, blockedEndAt);
 
     return {
       isAvailable: !isBusy,
       message: isBusy
-        ? 'Khung giờ này (kèm 30 phút chuẩn bị máy móc) đã có khách đặt. Vui lòng chọn khung giờ khác.'
+        ? 'Khung giờ này (kèm 90 phút setup trước và 30 phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.'
         : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
     };
   }
@@ -254,8 +285,8 @@ export class BookingsService {
       throw new BadRequestException('Vui lòng đặt lịch trước ít nhất 2 giờ để đội ngũ chuẩn bị thiết bị');
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
 
     // Tính toán chi phí chính xác từ server
     const pricing = await this.calculatePrice({
@@ -268,10 +299,13 @@ export class BookingsService {
     });
 
     // Lookup danh sách Add-ons hợp lệ từ DB (để lưu Price Snapshot)
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let selectedAddons: Addon[] = [];
     if (dto.addon_ids && dto.addon_ids.length > 0) {
-      const uniqueIds = Array.from(new Set(dto.addon_ids));
-      selectedAddons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+      const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
+      if (uniqueIds.length > 0) {
+        selectedAddons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+      }
     }
 
     // Kiểm tra danh sách frames nếu có chọn
@@ -428,6 +462,8 @@ export class BookingsService {
         address: savedBooking.address,
       });
 
+      this.emitSlotsChangedForBooking(savedBooking);
+
       return {
         booking: savedBooking,
         payment_url: zaloPayRes.orderUrl,
@@ -565,6 +601,7 @@ export class BookingsService {
 
       await this.paymentRepo.save(payment);
       await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(booking);
 
       // Phát event xác nhận và gửi thông báo
       this.eventEmitter.emit('booking.confirmed', { booking, payment });
@@ -591,6 +628,7 @@ export class BookingsService {
 
       await this.paymentRepo.save(payment);
       await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(booking);
 
       const refund = this.refundRepo.create({
         booking_id: booking.id,
@@ -702,7 +740,9 @@ export class BookingsService {
         booking.payment.status = PaymentStatus.CANCELLED;
         await this.paymentRepo.save(booking.payment);
       }
-      return await this.bookingRepo.save(booking);
+      const saved = await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(saved);
+      return saved;
     }
 
     // Đơn đã CONFIRMED -> Tính tỷ lệ hoàn tiền theo chính sách ngày
@@ -722,6 +762,7 @@ export class BookingsService {
     booking.cancelled_at = new Date();
     booking.cancel_reason = dto.reason;
     await this.bookingRepo.save(booking);
+    this.emitSlotsChangedForBooking(booking);
 
     // Nếu đủ điều kiện hoàn tiền thì tạo bản ghi Refund
     if (refundPercent > 0 && booking.payment) {
@@ -781,6 +822,7 @@ export class BookingsService {
     }
 
     await this.bookingRepo.save(booking);
+    this.emitSlotsChangedForBooking(booking);
     this.logger.log(`Admin ${adminAccount.id} cập nhật booking ${booking.id}`);
 
     return booking;
@@ -1149,6 +1191,33 @@ export class BookingsService {
       },
       order: { created_at: 'DESC' },
     });
+  }
+
+  /**
+   * Helper: Phát sự kiện WebSocket cập nhật khung giờ theo ngày (giờ VN UTC+7)
+   */
+  private toVNDateStr(d: Date): string {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(d));
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    return `${y}-${m}-${day}`;
+  }
+
+  private emitSlotsChangedForBooking(booking: Pick<Booking, 'blocked_start_at' | 'blocked_end_at'>) {
+    const dates = Array.from(
+      new Set([this.toVNDateStr(booking.blocked_start_at), this.toVNDateStr(booking.blocked_end_at)]),
+    );
+    this.eventEmitter.emit('booking.slots_changed', { dates });
+  }
+
+  private emitSlotsChangedForDateStr(dateStr: string) {
+    this.eventEmitter.emit('booking.slots_changed', { dates: [dateStr] });
   }
 
   /**

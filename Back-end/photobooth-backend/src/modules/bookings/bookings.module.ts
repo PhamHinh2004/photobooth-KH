@@ -12,6 +12,7 @@ import { Account } from '../accounts/entities/account.entity';
 
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
+import { BookingsGateway } from './bookings.gateway';
 import { ZaloPayService } from './zalopay.service';
 import { BookingsSchedulerService } from './bookings-scheduler.service';
 import { BookingsListener } from './bookings.listener';
@@ -34,6 +35,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
   controllers: [BookingsController],
   providers: [
     BookingsService,
+    BookingsGateway,
     ZaloPayService,
     BookingsSchedulerService,
     BookingsListener,
