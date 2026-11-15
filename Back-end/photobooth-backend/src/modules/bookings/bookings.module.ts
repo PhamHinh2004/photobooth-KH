@@ -3,14 +3,17 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Booking } from './entities/booking.entity';
 import { BookingFrame } from './entities/booking-frame.entity';
+import { BookingAddon } from './entities/booking-addon.entity';
 import { Payment } from './entities/payment.entity';
 import { Refund } from './entities/refund.entity';
+import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
-import { MoMoService } from './momo.service';
+import { BookingsGateway } from './bookings.gateway';
+import { ZaloPayService } from './zalopay.service';
 import { BookingsSchedulerService } from './bookings-scheduler.service';
 import { BookingsListener } from './bookings.listener';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -20,8 +23,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
     TypeOrmModule.forFeature([
       Booking,
       BookingFrame,
+      BookingAddon,
       Payment,
       Refund,
+      Addon,
       Frame,
       Account,
     ]),
@@ -30,10 +35,11 @@ import { NotificationsModule } from '../notifications/notifications.module';
   controllers: [BookingsController],
   providers: [
     BookingsService,
-    MoMoService,
+    BookingsGateway,
+    ZaloPayService,
     BookingsSchedulerService,
     BookingsListener,
   ],
-  exports: [BookingsService, MoMoService],
+  exports: [BookingsService, ZaloPayService],
 })
 export class BookingsModule {}

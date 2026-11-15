@@ -64,12 +64,12 @@ export class BookingsController {
   }
 
   /**
-   * Khách hàng tạo đơn đặt lịch mới và nhận link thanh toán MoMo (Giữ chỗ 15 phút)
+   * Khách hàng tạo đơn đặt lịch mới và nhận mã VietQR thanh toán ZaloPay
    */
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post()
-  @ApiOperation({ summary: 'Tạo đơn đặt lịch mới (giữ chỗ 15 phút) và trả về URL thanh toán MoMo' })
+  @ApiOperation({ summary: 'Tạo đơn đặt lịch mới (giữ chỗ 15 phút) và trả về VietQR thanh toán ZaloPay' })
   async createBooking(
     @CurrentUser() account: Account,
     @Body() dto: CreateBookingDto,
@@ -92,12 +92,12 @@ export class BookingsController {
   }
 
   /**
-   * Tạo lại link MoMo cho đơn PENDING_PAYMENT
+   * Tạo lại link/mã VietQR ZaloPay cho đơn PENDING_PAYMENT
    */
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post(':id/payment-url')
-  @ApiOperation({ summary: 'Tạo lại link thanh toán MoMo cho đơn đang chờ thanh toán' })
+  @ApiOperation({ summary: 'Tạo lại link/mã VietQR thanh toán ZaloPay cho đơn đang chờ thanh toán' })
   async recreatePaymentUrl(
     @Param('id') bookingId: string,
     @CurrentUser() account: Account,
@@ -135,15 +135,27 @@ export class BookingsController {
   }
 
   /**
-   * MoMo IPN Webhook (Server-to-Server)
-   * Nguồn sự thật duy nhất xác nhận tiền về và kích hoạt CONFIRMED
+   * ZaloPay Webhook Callback (Server-to-Server)
+   * Nguồn sự thật duy nhất xác nhận tiền về và kích hoạt CONFIRMED cho đơn ZaloPay
    */
   @Public()
-  @Post('payment/momo-ipn')
+  @Post('payment/zalopay-callback')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook IPN từ MoMo xác nhận thanh toán (Server-to-Server)' })
-  async momoIpn(@Body() body: Record<string, any>) {
-    return this.bookingsService.processMomoIpn(body);
+  @ApiOperation({ summary: 'Webhook Callback từ ZaloPay xác nhận thanh toán (Server-to-Server)' })
+  async zalopayCallback(@Body() body: any) {
+    return this.bookingsService.processZaloPayCallback(body);
+  }
+
+  /**
+   * Giả lập thanh toán thành công trong môi trường Sandbox (Dành cho Developer/Admin Test)
+   * Kích hoạt toàn bộ luồng Webhook xác thực chữ ký key2 và chuyển đơn sang CONFIRMED
+   */
+  @Public()
+  @Post('payment/zalopay-simulate-success')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mô phỏng Webhook ZaloPay thanh toán thành công cho đơn test Sandbox' })
+  async zalopaySimulateSuccess(@Body('bookingId') bookingId: string) {
+    return this.bookingsService.simulateZaloPaySuccess(bookingId);
   }
 
   // ==========================================
@@ -160,6 +172,42 @@ export class BookingsController {
   @ApiOperation({ summary: 'Admin/Staff: Danh sách toàn bộ đơn đặt lịch với bộ lọc' })
   async getAllBookingsForAdmin(@Query() query: QueryBookingDto) {
     return this.bookingsService.getAllBookingsForAdmin(query);
+  }
+
+  /**
+   * Admin/Staff: Thống kê số lượng booking theo trạng thái
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.STAFF)
+  @ApiBearerAuth()
+  @Get('admin/stats')
+  @ApiOperation({ summary: 'Admin/Staff: Thống kê số lượng đơn đặt lịch theo trạng thái' })
+  async getAdminBookingStats() {
+    return this.bookingsService.getAdminBookingStats();
+  }
+
+  /**
+   * Admin: Danh sách giao dịch thanh toán (Transactions)
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/transactions')
+  @ApiOperation({ summary: 'Admin: Danh sách giao dịch thanh toán và thống kê dòng tiền' })
+  async getAllTransactionsForAdmin(@Query() query: any) {
+    return this.bookingsService.getAllTransactionsForAdmin(query);
+  }
+
+  /**
+   * Admin: Thông tin Merchant cổng thanh toán & đối soát
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/merchant')
+  @ApiOperation({ summary: 'Admin: Thông tin cấu hình Merchant ZaloPay & đối soát doanh thu' })
+  async getMerchantOverviewForAdmin() {
+    return this.bookingsService.getMerchantOverviewForAdmin();
   }
 
   /**

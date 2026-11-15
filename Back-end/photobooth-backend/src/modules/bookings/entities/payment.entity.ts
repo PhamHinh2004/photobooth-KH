@@ -35,6 +35,10 @@ export class Payment {
   @Column({ type: 'varchar', length: 255, unique: true, nullable: true })
   payment_link_id: string | null;
 
+  /** Mã giao dịch phía ZaloPay / Cổng thanh toán (zp_trans_id hoặc app_trans_id) */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  transaction_id: string | null;
+
   @Column({ type: 'decimal', precision: 12, scale: 2, transformer: decimalTransformer })
   amount: number;
 

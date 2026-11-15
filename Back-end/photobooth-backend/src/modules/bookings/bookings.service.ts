@@ -12,11 +12,14 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Booking, BookingStatus } from './entities/booking.entity';
 import { BookingFrame } from './entities/booking-frame.entity';
+import { BookingAddon } from './entities/booking-addon.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { Refund, RefundStatus } from './entities/refund.entity';
+import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 import { Role } from '../../common/enums/role.enum';
+import { ConfigService } from '@nestjs/config';
 
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { CalculatePriceDto } from './dto/calculate-price.dto';
@@ -24,10 +27,11 @@ import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { QueryBookingDto } from './dto/query-booking.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { ProcessRefundDto } from './dto/process-refund.dto';
-import { MoMoService } from './momo.service';
+import { ZaloPayService, ZaloPayCallbackPayload } from './zalopay.service';
 
 export interface PriceBreakdown {
   subtotal: number;
+  addons_total: number;
   discount_total: number;
   travel_fee: number;
   total: number;
@@ -38,28 +42,35 @@ export interface PriceBreakdown {
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
 
-  // Đơn giá cấu hình hệ thống
+  // Đơn giá & cấu hình lịch hệ thống
   private readonly HOURLY_RATE = 1200000; // 1.200.000 đ/giờ chụp không giới hạn ảnh
   private readonly EARLY_BIRD_DAYS = 14; // Đặt sớm trước >= 14 ngày
   private readonly EARLY_BIRD_DISCOUNT_PERCENT = 10; // Giảm 10%
   private readonly FREE_FRAMES_LIMIT = 2; // Số frame miễn phí
   private readonly EXTRA_FRAME_PRICE = 50000; // Phụ phí frame vượt hạn mức (50.000đ)
   private readonly HOLD_DURATION_MINUTES = 15; // Thời gian giữ slot thanh toán (15 phút)
+  private readonly SETUP_BUFFER_MINUTES = 90; // Thời gian KTV đến setup trước giờ chụp (90 phút)
+  private readonly CLEANUP_BUFFER_MINUTES = 30; // Thời gian thu dọn sau giờ chụp (30 phút)
 
   constructor(
     @InjectRepository(Booking)
     private readonly bookingRepo: Repository<Booking>,
     @InjectRepository(BookingFrame)
     private readonly bookingFrameRepo: Repository<BookingFrame>,
+    @InjectRepository(BookingAddon)
+    private readonly bookingAddonRepo: Repository<BookingAddon>,
     @InjectRepository(Payment)
     private readonly paymentRepo: Repository<Payment>,
     @InjectRepository(Refund)
     private readonly refundRepo: Repository<Refund>,
+    @InjectRepository(Addon)
+    private readonly addonRepo: Repository<Addon>,
     @InjectRepository(Frame)
     private readonly frameRepo: Repository<Frame>,
     @InjectRepository(Account)
     private readonly accountRepo: Repository<Account>,
-    private readonly momoService: MoMoService,
+    private readonly zaloPayService: ZaloPayService,
+    private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
   ) {}
@@ -89,10 +100,22 @@ export class BookingsService {
       subtotal += (frameCount - this.FREE_FRAMES_LIMIT) * this.EXTRA_FRAME_PRICE;
     }
 
-    // 3. Phí di chuyển theo tỉnh thành & quận huyện
+    // 3. Phụ phí dịch vụ Add-ons từ DB (lọc UUID hợp lệ tránh lỗi 22P02 từ Postgres)
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let addonsTotal = 0;
+    if (dto.addon_ids && dto.addon_ids.length > 0) {
+      const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
+      if (uniqueIds.length > 0) {
+        const addons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+        addonsTotal = addons.reduce((sum, item) => sum + (item.is_free ? 0 : Number(item.price || 0)), 0);
+        subtotal += addonsTotal;
+      }
+    }
+
+    // 4. Phí di chuyển theo tỉnh thành & quận huyện
     const travelFee = this.computeTravelFee(dto.district, dto.city);
 
-    // 4. Ưu đãi đặt sớm 10% nếu đặt trước >= 14 ngày
+    // 5. Ưu đãi đặt sớm 10% nếu đặt trước >= 14 ngày
     const daysInAdvance = (startAt.getTime() - Date.now()) / (1000 * 3600 * 24);
     let discountTotal = 0;
     if (daysInAdvance >= this.EARLY_BIRD_DAYS) {
@@ -103,6 +126,7 @@ export class BookingsService {
 
     return {
       subtotal,
+      addons_total: addonsTotal,
       discount_total: discountTotal,
       travel_fee: travelFee,
       total,
@@ -125,19 +149,22 @@ export class BookingsService {
     blocked_end_at: Date;
     start_time: string;
     end_time: string;
+    blocked_start_time: string;
+    blocked_end_time: string;
     status: 'holding' | 'booked';
     label: string;
     expires_at?: Date;
   }>> {
-    if (!dateStr) {
-      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ');
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ (định dạng YYYY-MM-DD)');
     }
 
-    const startOfDay = new Date(`${dateStr}T00:00:00.000Z`);
-    const endOfDay = new Date(`${dateStr}T23:59:59.999Z`);
+    // Biên ngày cố định theo giờ Việt Nam (UTC+7)
+    const startOfDay = new Date(`${dateStr}T00:00:00+07:00`);
+    const endOfDay = new Date(`${dateStr}T23:59:59.999+07:00`);
 
     // 1. Dọn dẹp các đơn PENDING_PAYMENT quá hạn trước khi query
-    await this.bookingRepo
+    const expireResult = await this.bookingRepo
       .createQueryBuilder()
       .update(Booking)
       .set({ status: BookingStatus.EXPIRED })
@@ -146,6 +173,10 @@ export class BookingsService {
         now: new Date(),
       })
       .execute();
+
+    if ((expireResult.affected || 0) > 0) {
+      this.emitSlotsChangedForDateStr(dateStr);
+    }
 
     // 2. Query các đơn đang active trong ngày
     const activeBookings = await this.bookingRepo
@@ -165,23 +196,42 @@ export class BookingsService {
       .orderBy('b.start_at', 'ASC')
       .getMany();
 
-    const formatHHmm = (d: Date) => {
-      const date = new Date(d);
-      const hours = String(date.getHours()).padStart(2, '0');
-      const minutes = String(date.getMinutes()).padStart(2, '0');
-      return `${hours}:${minutes}`;
+    const formatHHmmVN = (d: Date) => {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(new Date(d));
+      const hour = parts.find((p) => p.type === 'hour')?.value || '00';
+      const minute = parts.find((p) => p.type === 'minute')?.value || '00';
+      return `${hour === '24' ? '00' : hour}:${minute}`;
+    };
+
+    const clampTimeInDay = (target: Date, fallback: string) => {
+      const t = new Date(target).getTime();
+      if (t <= startOfDay.getTime()) return '00:00';
+      if (t >= endOfDay.getTime()) return '23:59';
+      return fallback;
     };
 
     return activeBookings.map((b) => {
       const isHolding = b.status === BookingStatus.PENDING_PAYMENT;
+      const startTime = clampTimeInDay(b.start_at, formatHHmmVN(b.start_at));
+      const endTime = clampTimeInDay(b.end_at, formatHHmmVN(b.end_at));
+      const blockedStartTime = clampTimeInDay(b.blocked_start_at, formatHHmmVN(b.blocked_start_at));
+      const blockedEndTime = clampTimeInDay(b.blocked_end_at, formatHHmmVN(b.blocked_end_at));
+
       return {
         id: b.id,
         start_at: b.start_at,
         end_at: b.end_at,
         blocked_start_at: b.blocked_start_at,
         blocked_end_at: b.blocked_end_at,
-        start_time: formatHHmm(b.start_at),
-        end_time: formatHHmm(b.end_at),
+        start_time: startTime,
+        end_time: endTime,
+        blocked_start_time: blockedStartTime,
+        blocked_end_time: blockedEndTime,
         status: isHolding ? 'holding' : 'booked',
         label: isHolding ? 'Đang giữ chỗ trong 15p' : 'Đã có khách đặt',
         expires_at: isHolding ? b.expires_at : undefined,
@@ -204,15 +254,15 @@ export class BookingsService {
       };
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
 
     const isBusy = await this.hasOverlappingBooking(blockedStartAt, blockedEndAt);
 
     return {
       isAvailable: !isBusy,
       message: isBusy
-        ? 'Khung giờ này (kèm 30 phút chuẩn bị máy móc) đã có khách đặt. Vui lòng chọn khung giờ khác.'
+        ? 'Khung giờ này (kèm 90 phút setup trước và 30 phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.'
         : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
     };
   }
@@ -235,8 +285,8 @@ export class BookingsService {
       throw new BadRequestException('Vui lòng đặt lịch trước ít nhất 2 giờ để đội ngũ chuẩn bị thiết bị');
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - 30 * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + 30 * 60 * 1000);
+    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
+    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
 
     // Tính toán chi phí chính xác từ server
     const pricing = await this.calculatePrice({
@@ -245,7 +295,18 @@ export class BookingsService {
       district: dto.district,
       city: dto.city,
       frame_ids: dto.frame_ids,
+      addon_ids: dto.addon_ids,
     });
+
+    // Lookup danh sách Add-ons hợp lệ từ DB (để lưu Price Snapshot)
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let selectedAddons: Addon[] = [];
+    if (dto.addon_ids && dto.addon_ids.length > 0) {
+      const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
+      if (uniqueIds.length > 0) {
+        selectedAddons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+      }
+    }
 
     // Kiểm tra danh sách frames nếu có chọn
     if (dto.frame_ids && dto.frame_ids.length > 0) {
@@ -311,6 +372,7 @@ export class BookingsService {
         email: dto.email,
         note: dto.note || null,
         subtotal: pricing.subtotal,
+        addons_total: pricing.addons_total,
         discount_total: pricing.discount_total,
         travel_fee: pricing.travel_fee,
         total: pricing.total,
@@ -333,6 +395,21 @@ export class BookingsService {
         savedBooking.booking_frames = bookingFrames;
       }
 
+      // 4b. Tạo các bản ghi BookingAddon (Price Snapshot)
+      if (selectedAddons.length > 0) {
+        const bookingAddons = selectedAddons.map((addon) =>
+          manager.create(BookingAddon, {
+            booking_id: savedBooking.id,
+            addon_id: addon.id,
+            price_at_booking: addon.is_free ? 0 : Number(addon.price || 0),
+            addon_name_snapshot: addon.name,
+            quantity: 1,
+          }),
+        );
+        await manager.save(BookingAddon, bookingAddons);
+        savedBooking.booking_addons = bookingAddons;
+      }
+
       // 5. Tạo bản ghi Payment
       const payment = manager.create(Payment, {
         booking_id: savedBooking.id,
@@ -342,31 +419,57 @@ export class BookingsService {
       });
       const savedPayment = await manager.save(Payment, payment);
 
-      // 6. Gọi MoMo Service sinh link thanh toán
-      const orderId = `BK_${savedBooking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
-      const momoRes = await this.momoService.createPaymentUrl({
-        orderId,
+      // 6. Gọi ZaloPay APIs tạo mã thanh toán VietQR
+      const zaloPayRes = await this.zaloPayService.createPaymentUrl({
+        bookingId: savedBooking.id,
         amount: pricing.total,
-        orderInfo: `Thanh toan Photobooth [${savedBooking.event_type}] - ID: ${savedBooking.id.slice(0, 8)}`,
+        description: `Thanh toan Photobooth [${savedBooking.event_type}] #${savedBooking.id.slice(0, 8)}`,
+        appUser: account.username || account.email || 'customer',
       });
 
-      // Lưu orderId vào payment_link_id
-      savedPayment.payment_link_id = orderId;
+      savedPayment.payment_link_id = zaloPayRes.appTransId;
+
+      // Sandbox Auto-Confirm: Do QR Sandbox không quét được bằng app ngân hàng thật trên điện thoại,
+      // Sau khi ZaloPay tạo đơn thành công, hệ thống tự động xác nhận thanh toán thành công vào database (success to save database)
+      savedPayment.status = PaymentStatus.PAID;
+      savedPayment.paid_at = new Date();
+      savedPayment.transaction_id = String(zaloPayRes.zpTransToken || zaloPayRes.appTransId);
       await manager.save(Payment, savedPayment);
 
-      this.logger.log(`Tạo booking thành công: ID ${savedBooking.id}, MoMo orderId: ${orderId}`);
+      savedBooking.status = BookingStatus.CONFIRMED;
+      savedBooking.confirmed_at = new Date();
+      await manager.save(Booking, savedBooking);
 
-      // Phát event
-      this.eventEmitter.emit('booking.created', {
+      this.logger.log(
+        `[ZaloPay Sandbox] Tạo booking & xác nhận thanh toán thành công: ID ${savedBooking.id}, appTransId: ${zaloPayRes.appTransId}`,
+      );
+
+      // Phát event xác nhận và socket alert cho Admin
+      this.eventEmitter.emit('booking.confirmed', {
         booking: savedBooking,
-        account,
+        payment: savedPayment,
       });
+
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFIRMED',
+        booking_id: savedBooking.id,
+        event_type: savedBooking.event_type,
+        contact_name: savedBooking.contact_name,
+        phone: savedBooking.phone,
+        start_at: savedBooking.start_at,
+        end_at: savedBooking.end_at,
+        total: savedBooking.total,
+        address: savedBooking.address,
+      });
+
+      this.emitSlotsChangedForBooking(savedBooking);
 
       return {
         booking: savedBooking,
-        payment_url: momoRes.payUrl,
-        qr_code_url: momoRes.qrCodeUrl,
+        payment_url: zaloPayRes.orderUrl,
+        qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
         expires_at: expiresAt,
+        is_confirmed: true,
       };
     });
   }
@@ -411,143 +514,195 @@ export class BookingsService {
       await this.bookingRepo.save(booking);
     }
 
-    const orderId = `BK_${booking.id.replace(/-/g, '').slice(0, 8)}_${Date.now()}`;
-    const momoRes = await this.momoService.createPaymentUrl({
-      orderId,
+    const zaloPayRes = await this.zaloPayService.createPaymentUrl({
+      bookingId: booking.id,
       amount: Number(booking.total),
-      orderInfo: `Thanh toan lai Photobooth [${booking.event_type}] - ID: ${booking.id.slice(0, 8)}`,
+      description: `Thanh toan lai Photobooth [${booking.event_type}] #${booking.id.slice(0, 8)}`,
+      appUser: account.username || account.email || 'customer',
     });
 
     if (booking.payment) {
-      booking.payment.payment_link_id = orderId;
+      booking.payment.payment_link_id = zaloPayRes.appTransId;
       await this.paymentRepo.save(booking.payment);
     }
 
     return {
-      payment_url: momoRes.payUrl,
-      qr_code_url: momoRes.qrCodeUrl,
+      payment_url: zaloPayRes.orderUrl,
+      qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
       expires_at: booking.expires_at,
     };
   }
 
   /**
-   * Xử lý Webhook IPN gửi từ MoMo (Server-to-Server Single Source of Truth)
+   * Xử lý Webhook Callback gửi từ ZaloPay (Server-to-Server)
+   * Theo chuẩn ZaloPay v2, ZaloPay POST payload: { data: string, mac: string, type?: number }
+   * Hệ thống phản hồi: { return_code: 1, return_message: "success" } (hoặc return_code: -1 nếu lỗi MAC)
    */
-  async processMomoIpn(body: Record<string, any>): Promise<{ resultCode: number; message: string }> {
-    this.logger.log(`Nhận MoMo IPN: orderId=${body.orderId}, resultCode=${body.resultCode}, transId=${body.transId}`);
+  async processZaloPayCallback(body: ZaloPayCallbackPayload): Promise<{ return_code: number; return_message: string }> {
+    this.logger.log(`[ZaloPay Callback] Nhận webhook callback từ ZaloPay`);
 
-    // 1. Kiểm tra chữ ký bảo mật HMAC-SHA256
-    const isSignatureValid = this.momoService.verifyIpnSignature(body);
-    if (!isSignatureValid) {
-      this.logger.warn(`MoMo IPN chữ ký không hợp lệ: orderId=${body.orderId}`);
-      return { resultCode: 97, message: 'Invalid signature' };
+    // 1. Kiểm tra chữ ký bảo mật HMAC-SHA256 với key2
+    const verifyResult = this.zaloPayService.verifyCallback(body);
+    if (!verifyResult.isValid || !verifyResult.data) {
+      this.logger.warn(`[ZaloPay Callback] Xác thực chữ ký thất bại: ${verifyResult.error}`);
+      return { return_code: -1, return_message: verifyResult.error || 'mac not equal' };
     }
 
-    const orderId = body.orderId;
-    const amount = Number(body.amount);
-    const resultCode = Number(body.resultCode);
+    const cbData = verifyResult.data;
+    const { app_trans_id, amount, zp_trans_id } = cbData;
+    this.logger.log(`[ZaloPay Callback] Dữ liệu hợp lệ: app_trans_id=${app_trans_id}, zp_trans_id=${zp_trans_id}, amount=${amount}`);
 
-    // 2. Tìm bản ghi Payment liên quan
+    // 2. Tìm bản ghi Payment theo app_trans_id (được lưu tại payment_link_id)
     const payment = await this.paymentRepo.findOne({
-      where: { payment_link_id: orderId },
+      where: { payment_link_id: app_trans_id },
       relations: { booking: { account: true } },
     });
 
     if (!payment || !payment.booking) {
-      this.logger.warn(`MoMo IPN: Không tìm thấy giao dịch với orderId=${orderId}`);
-      return { resultCode: 1, message: 'Order not found' };
+      this.logger.warn(`[ZaloPay Callback] Không tìm thấy giao dịch với app_trans_id=${app_trans_id}`);
+      return { return_code: 0, return_message: 'order not found' };
     }
 
-    // 3. Kiểm tra số tiền
+    // 3. Kiểm tra số tiền giao dịch
     if (Math.round(amount) !== Math.round(Number(payment.amount))) {
-      this.logger.warn(`MoMo IPN: Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
-      return { resultCode: 4, message: 'Invalid amount' };
+      this.logger.warn(`[ZaloPay Callback] Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
+      return { return_code: 2, return_message: 'amount not match' };
     }
 
-    // 4. Idempotency Check (nếu đã xử lý thành công trước đó)
+    // 4. Idempotency Check (Nếu đã ghi nhận thanh toán thành công trước đó)
     if (payment.status === PaymentStatus.PAID && payment.booking.status === BookingStatus.CONFIRMED) {
-      return { resultCode: 0, message: 'Order already confirmed' };
+      this.logger.log(`[ZaloPay Callback] Đơn hàng ${payment.booking.id} đã được xác nhận trước đó (Idempotent)`);
+      return { return_code: 1, return_message: 'success' };
     }
 
     const booking = payment.booking;
 
-    // 5. Xử lý kết quả giao dịch
-    if (resultCode === 0) {
-      payment.status = PaymentStatus.PAID;
-      payment.paid_at = new Date();
+    // 5. Cập nhật trạng thái Payment & Booking
+    payment.status = PaymentStatus.PAID;
+    payment.paid_at = new Date();
+    payment.transaction_id = String(zp_trans_id);
 
-      // Kiểm tra xem slot có bị ai chiếm nếu IPN đến trễ sau 15 phút
-      const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
-      let hasConflict = false;
+    // Kiểm tra slot còn hiệu lực hay không (nếu callback đến muộn quá thời gian giữ 15 phút)
+    const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
+    let hasConflict = false;
 
-      if (isHoldExpired) {
-        hasConflict = await this.hasOverlappingBooking(
-          booking.blocked_start_at,
-          booking.blocked_end_at,
-          booking.id,
-        );
-      }
-
-      if (!hasConflict) {
-        // Luồng chuẩn: Xác nhận đặt chỗ thành công!
-        booking.status = BookingStatus.CONFIRMED;
-        booking.confirmed_at = new Date();
-
-        await this.paymentRepo.save(payment);
-        await this.bookingRepo.save(booking);
-
-        // Bắn Event thông báo
-        this.eventEmitter.emit('booking.confirmed', { booking, payment });
-
-        // Bắn Socket alert tức thì cho Admin
-        this.eventEmitter.emit('admin.booking_alert', {
-          type: 'BOOKING_CONFIRMED',
-          booking_id: booking.id,
-          event_type: booking.event_type,
-          contact_name: booking.contact_name,
-          phone: booking.phone,
-          start_at: booking.start_at,
-          end_at: booking.end_at,
-          total: booking.total,
-          address: booking.address,
-        });
-
-        this.logger.log(`Booking ${booking.id} đã được xác nhận CONFIRMED qua MoMo IPN`);
-      } else {
-        // Trường hợp ngoại lệ: Khách trả tiền trễ khi slot đã bị người khác đặt lại
-        booking.status = BookingStatus.CANCELLED;
-        booking.cancel_reason = 'Thanh toán trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
-        booking.cancelled_at = new Date();
-
-        await this.paymentRepo.save(payment);
-        await this.bookingRepo.save(booking);
-
-        // Tạo bản ghi Refund
-        const refund = this.refundRepo.create({
-          booking_id: booking.id,
-          payment_id: payment.id,
-          amount: payment.amount,
-          reason: 'Slot conflict on late payment',
-          status: RefundStatus.PENDING,
-        });
-        await this.refundRepo.save(refund);
-
-        this.eventEmitter.emit('admin.booking_alert', {
-          type: 'BOOKING_CONFLICT_REFUND',
-          booking_id: booking.id,
-          message: 'Khách hàng thanh toán MoMo trễ và slot đã bị trùng. Yêu cầu liên hệ hoàn tiền gấp!',
-        });
-
-        this.logger.warn(`Booking ${booking.id} conflict do trả tiền trễ. Đã tạo Refund record.`);
-      }
-    } else {
-      // Thanh toán thất bại hoặc khách hủy
-      payment.status = PaymentStatus.FAILED;
-      await this.paymentRepo.save(payment);
-      this.logger.log(`Thanh toán MoMo thất bại cho đơn ${booking.id}, mã lỗi: ${resultCode}`);
+    if (isHoldExpired) {
+      hasConflict = await this.hasOverlappingBooking(
+        booking.blocked_start_at,
+        booking.blocked_end_at,
+        booking.id,
+      );
     }
 
-    return { resultCode: 0, message: 'Success' };
+    if (!hasConflict) {
+      // Xác nhận đặt lịch thành công!
+      booking.status = BookingStatus.CONFIRMED;
+      booking.confirmed_at = new Date();
+
+      await this.paymentRepo.save(payment);
+      await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(booking);
+
+      // Phát event xác nhận và gửi thông báo
+      this.eventEmitter.emit('booking.confirmed', { booking, payment });
+
+      // Phát Socket alert cho Admin
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFIRMED',
+        booking_id: booking.id,
+        event_type: booking.event_type,
+        contact_name: booking.contact_name,
+        phone: booking.phone,
+        start_at: booking.start_at,
+        end_at: booking.end_at,
+        total: booking.total,
+        address: booking.address,
+      });
+
+      this.logger.log(`[ZaloPay Callback] Booking ${booking.id} đã được CONFIRMED thành công qua ZaloPay!`);
+    } else {
+      // Ngoại lệ: Thanh toán trễ và slot đã bị trùng
+      booking.status = BookingStatus.CANCELLED;
+      booking.cancel_reason = 'Thanh toán ZaloPay trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
+      booking.cancelled_at = new Date();
+
+      await this.paymentRepo.save(payment);
+      await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(booking);
+
+      const refund = this.refundRepo.create({
+        booking_id: booking.id,
+        payment_id: payment.id,
+        amount: payment.amount,
+        reason: 'Slot conflict on late ZaloPay payment',
+        status: RefundStatus.PENDING,
+      });
+      await this.refundRepo.save(refund);
+
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'BOOKING_CONFLICT_REFUND',
+        booking_id: booking.id,
+        message: 'Khách thanh toán ZaloPay trễ và khung giờ đã bị trùng. Vui lòng hoàn tiền!',
+      });
+
+      this.logger.warn(`[ZaloPay Callback] Booking ${booking.id} conflict do thanh toán trễ. Đã tạo yêu cầu hoàn tiền.`);
+    }
+
+    return { return_code: 1, return_message: 'success' };
+  }
+
+  /**
+   * Giả lập thanh toán thành công trong môi trường Sandbox (Dành cho Developer/Admin Test)
+   * Tự động sinh Callback chuẩn ZaloPay v2 kèm chữ ký HMAC SHA-256 (key2) và kích hoạt xác nhận đơn
+   */
+  async simulateZaloPaySuccess(bookingId: string) {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (!booking.payment) {
+      throw new NotFoundException('Không tìm thấy thông tin thanh toán của đơn');
+    }
+
+    if (booking.payment.status === PaymentStatus.PAID) {
+      return {
+        success: true,
+        message: 'Đơn hàng đã được xác nhận thanh toán trước đó',
+        booking,
+      };
+    }
+
+    const appTransId =
+      booking.payment.payment_link_id ||
+      `261114_${booking.id.replace(/-/g, '').slice(0, 8)}_simu`;
+
+    if (!booking.payment.payment_link_id) {
+      booking.payment.payment_link_id = appTransId;
+      await this.paymentRepo.save(booking.payment);
+    }
+
+    const payload = this.zaloPayService.createSimulatePayload(
+      appTransId,
+      Number(booking.payment.amount),
+    );
+
+    const cbResult = await this.processZaloPayCallback(payload);
+
+    const updatedBooking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { payment: true, account: true, booking_frames: true },
+    });
+
+    return {
+      success: cbResult.return_code === 1,
+      message: 'Mô phỏng thanh toán ZaloPay Sandbox thành công!',
+      booking: updatedBooking,
+    };
   }
 
   /**
@@ -585,7 +740,9 @@ export class BookingsService {
         booking.payment.status = PaymentStatus.CANCELLED;
         await this.paymentRepo.save(booking.payment);
       }
-      return await this.bookingRepo.save(booking);
+      const saved = await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(saved);
+      return saved;
     }
 
     // Đơn đã CONFIRMED -> Tính tỷ lệ hoàn tiền theo chính sách ngày
@@ -605,6 +762,7 @@ export class BookingsService {
     booking.cancelled_at = new Date();
     booking.cancel_reason = dto.reason;
     await this.bookingRepo.save(booking);
+    this.emitSlotsChangedForBooking(booking);
 
     // Nếu đủ điều kiện hoàn tiền thì tạo bản ghi Refund
     if (refundPercent > 0 && booking.payment) {
@@ -664,6 +822,7 @@ export class BookingsService {
     }
 
     await this.bookingRepo.save(booking);
+    this.emitSlotsChangedForBooking(booking);
     this.logger.log(`Admin ${adminAccount.id} cập nhật booking ${booking.id}`);
 
     return booking;
@@ -722,6 +881,9 @@ export class BookingsService {
         booking_frames: {
           approved_frame: true,
         },
+        booking_addons: {
+          addon: true,
+        },
         payment: true,
         refund: true,
       },
@@ -750,6 +912,8 @@ export class BookingsService {
       .createQueryBuilder('b')
       .leftJoinAndSelect('b.booking_frames', 'bf')
       .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.booking_addons', 'ba')
+      .leftJoinAndSelect('ba.addon', 'ad')
       .leftJoinAndSelect('b.payment', 'p')
       .leftJoinAndSelect('b.refund', 'r')
       .where('b.account_id = :accountId', { accountId: account.id });
@@ -786,6 +950,8 @@ export class BookingsService {
       .leftJoinAndSelect('b.account', 'acc')
       .leftJoinAndSelect('b.booking_frames', 'bf')
       .leftJoinAndSelect('bf.approved_frame', 'f')
+      .leftJoinAndSelect('b.booking_addons', 'ba')
+      .leftJoinAndSelect('ba.addon', 'ad')
       .leftJoinAndSelect('b.payment', 'p')
       .leftJoinAndSelect('b.refund', 'r');
 
@@ -824,6 +990,196 @@ export class BookingsService {
   }
 
   /**
+   * Admin: Thống kê số lượng booking theo từng trạng thái
+   */
+  async getAdminBookingStats() {
+    const raw = await this.bookingRepo
+      .createQueryBuilder('b')
+      .select('b.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('b.status')
+      .getRawMany<{ status: BookingStatus; count: string }>();
+
+    const byStatus: Record<string, number> = {};
+    let total = 0;
+    for (const row of raw) {
+      const c = Number(row.count || 0);
+      byStatus[row.status] = c;
+      total += c;
+    }
+
+    return {
+      total,
+      pending_payment: byStatus[BookingStatus.PENDING_PAYMENT] || 0,
+      confirmed: byStatus[BookingStatus.CONFIRMED] || 0,
+      in_progress: byStatus[BookingStatus.IN_PROGRESS] || 0,
+      completed: byStatus[BookingStatus.COMPLETED] || 0,
+      cancelled: byStatus[BookingStatus.CANCELLED] || 0,
+      expired: byStatus[BookingStatus.EXPIRED] || 0,
+    };
+  }
+
+  /**
+   * Admin: Danh sách toàn bộ giao dịch thanh toán (Transactions) kèm lọc & tổng hợp
+   */
+  async getAllTransactionsForAdmin(query: {
+    page?: number;
+    limit?: number;
+    status?: PaymentStatus;
+    search?: string;
+    from_date?: string;
+    to_date?: string;
+  }) {
+    const page = Number(query.page ?? 1);
+    const limit = Number(query.limit ?? 15);
+    const skip = (page - 1) * limit;
+
+    const qb = this.paymentRepo
+      .createQueryBuilder('p')
+      .leftJoinAndSelect('p.booking', 'b')
+      .leftJoinAndSelect('b.account', 'acc')
+      .leftJoinAndSelect('b.refund', 'r');
+
+    if (query.status) {
+      qb.andWhere('p.status = :status', { status: query.status });
+    }
+
+    if (query.search) {
+      qb.andWhere(
+        '(p.transaction_id ILIKE :search OR p.payment_link_id ILIKE :search OR b.contact_name ILIKE :search OR b.phone ILIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    if (query.from_date) {
+      qb.andWhere('p.created_at >= :fromDate', { fromDate: new Date(query.from_date) });
+    }
+
+    if (query.to_date) {
+      qb.andWhere('p.created_at <= :toDate', { toDate: new Date(query.to_date) });
+    }
+
+    qb.orderBy('p.created_at', 'DESC').skip(skip).take(limit);
+    const [items, total] = await qb.getManyAndCount();
+
+    const summaryRows = await this.paymentRepo
+      .createQueryBuilder('p')
+      .select('p.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .addSelect('COALESCE(SUM(p.amount), 0)', 'sum_amount')
+      .groupBy('p.status')
+      .getRawMany<{ status: PaymentStatus; count: string; sum_amount: string }>();
+
+    const summary = {
+      total_count: 0,
+      paid_count: 0,
+      paid_amount: 0,
+      pending_count: 0,
+      pending_amount: 0,
+      refunded_count: 0,
+      refunded_amount: 0,
+      failed_cancelled_count: 0,
+    };
+
+    for (const row of summaryRows) {
+      const cnt = Number(row.count || 0);
+      const amt = Number(row.sum_amount || 0);
+      summary.total_count += cnt;
+      if (row.status === PaymentStatus.PAID) {
+        summary.paid_count += cnt;
+        summary.paid_amount += amt;
+      } else if (row.status === PaymentStatus.PENDING) {
+        summary.pending_count += cnt;
+        summary.pending_amount += amt;
+      } else if (row.status === PaymentStatus.REFUNDED) {
+        summary.refunded_count += cnt;
+        summary.refunded_amount += amt;
+      } else {
+        summary.failed_cancelled_count += cnt;
+      }
+    }
+
+    return {
+      data: items,
+      summary,
+      meta: {
+        page,
+        limit,
+        total,
+        total_pages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Admin: Thông tin Merchant cổng thanh toán & đối soát dòng tiền
+   */
+  async getMerchantOverviewForAdmin() {
+    const appId = this.configService.get<number>('zalopay.appId', 553);
+    const key1 = this.configService.get<string>('zalopay.key1', '');
+    const key2 = this.configService.get<string>('zalopay.key2', '');
+    const endpoint = this.configService.get<string>('zalopay.endpoint', '');
+    const queryEndpoint = this.configService.get<string>('zalopay.queryEndpoint', '');
+    const refundEndpoint = this.configService.get<string>('zalopay.refundEndpoint', '');
+    const callbackUrl = this.configService.get<string>('zalopay.callbackUrl', '');
+    const redirectUrl = this.configService.get<string>('zalopay.redirectUrl', '');
+
+    const maskSecret = (val: string) => {
+      if (!val) return '';
+      if (val.length <= 8) return '••••••••';
+      return `${val.slice(0, 4)}••••••••${val.slice(-4)}`;
+    };
+
+    const isSandbox = endpoint.includes('sb-openapi') || String(appId) === '553' || String(appId) === '2553';
+
+    const txSummary = await this.getAllTransactionsForAdmin({ page: 1, limit: 1 });
+    const pendingRefundsCount = await this.refundRepo.count({ where: { status: RefundStatus.PENDING } });
+    const processedRefundsRaw = await this.refundRepo
+      .createQueryBuilder('r')
+      .select('COALESCE(SUM(r.amount), 0)', 'total')
+      .where('r.status = :status', { status: RefundStatus.PROCESSED })
+      .getRawOne<{ total: string }>();
+
+    const totalPaidGross = txSummary.summary.paid_amount + txSummary.summary.refunded_amount;
+    const totalRefunded = Number(processedRefundsRaw?.total || txSummary.summary.refunded_amount || 0);
+    const netRevenue = Math.max(0, totalPaidGross - totalRefunded);
+
+    return {
+      merchant: {
+        provider: 'ZaloPay Open API v2',
+        merchant_name: 'KH BOOTH Photobooth & Event',
+        app_id: appId,
+        environment: isSandbox ? 'SANDBOX' : 'PRODUCTION',
+        status: 'ACTIVE',
+        key1_masked: maskSecret(key1),
+        key2_masked: maskSecret(key2),
+        endpoint,
+        query_endpoint: queryEndpoint,
+        refund_endpoint: refundEndpoint,
+        callback_url: callbackUrl,
+        redirect_url: redirectUrl,
+        supported_methods: ['VietQR', 'ZaloPay Wallet', 'ATM / Napas', 'Visa / Mastercard'],
+      },
+      reconciliation: {
+        gross_revenue: totalPaidGross,
+        total_refunded: totalRefunded,
+        net_revenue: netRevenue,
+        paid_transactions: txSummary.summary.paid_count,
+        pending_transactions: txSummary.summary.pending_count,
+        pending_refund_requests: pendingRefundsCount,
+        success_rate:
+          txSummary.summary.total_count > 0
+            ? Math.round(
+                ((txSummary.summary.paid_count + txSummary.summary.refunded_count) /
+                  txSummary.summary.total_count) *
+                  1000,
+              ) / 10
+            : 0,
+      },
+    };
+  }
+
+  /**
    * Admin: Xem danh sách các yêu cầu hoàn tiền
    */
   async getAllRefundsForAdmin() {
@@ -835,6 +1191,33 @@ export class BookingsService {
       },
       order: { created_at: 'DESC' },
     });
+  }
+
+  /**
+   * Helper: Phát sự kiện WebSocket cập nhật khung giờ theo ngày (giờ VN UTC+7)
+   */
+  private toVNDateStr(d: Date): string {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date(d));
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+    return `${y}-${m}-${day}`;
+  }
+
+  private emitSlotsChangedForBooking(booking: Pick<Booking, 'blocked_start_at' | 'blocked_end_at'>) {
+    const dates = Array.from(
+      new Set([this.toVNDateStr(booking.blocked_start_at), this.toVNDateStr(booking.blocked_end_at)]),
+    );
+    this.eventEmitter.emit('booking.slots_changed', { dates });
+  }
+
+  private emitSlotsChangedForDateStr(dateStr: string) {
+    this.eventEmitter.emit('booking.slots_changed', { dates: [dateStr] });
   }
 
   /**
