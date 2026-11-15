@@ -4,10 +4,17 @@ import { Spin } from "antd"
 import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
 
+const EMPTY_BACKGROUND_REMOVALS: (string | null)[] = []
+const EMPTY_SLOT_BACKGROUNDS: string[] = []
+const EMPTY_BACKGROUND_IMAGES: (string | null)[] = []
+
 interface PhotoComposerProps {
   photos: string[]
   frame: Frame
   precomposed?: boolean
+  backgroundRemovedPhotos?: (string | null)[]
+  slotBackgrounds?: string[]
+  slotBackgroundImages?: (string | null)[]
   filterPreset?: FilterPreset | null
   bgColor?: string
   stickers?: PhotoSticker[]
@@ -74,6 +81,9 @@ export default function PhotoComposer({
   photos,
   frame,
   precomposed = false,
+  backgroundRemovedPhotos = EMPTY_BACKGROUND_REMOVALS,
+  slotBackgrounds = EMPTY_SLOT_BACKGROUNDS,
+  slotBackgroundImages = EMPTY_BACKGROUND_IMAGES,
   filterPreset,
   bgColor = '#ffffff',
   stickers = [],
@@ -93,6 +103,8 @@ export default function PhotoComposer({
   const [debugInfo, setDebugInfo] = useState<string>("")
 
   useEffect(() => {
+    let active = true
+
     async function compose() {
       try {
         // Fallback to base_frames.json if layout from DB is incomplete or for testing "1x4"
@@ -124,7 +136,14 @@ export default function PhotoComposer({
 
         setDebugInfo(`${photos.length} ảnh - ${slots.length} slot - ${canvas_width}x${canvas_height}`)
 
-        const readyPhotos = await Promise.all(photos.map(loadImageFromUrl))
+        const originalPhotos = await Promise.all(photos.map(loadImageFromUrl))
+        const readyPhotos = await Promise.all(photos.map((_, index) => {
+          const cutout = backgroundRemovedPhotos[index]
+          return cutout ? loadImageFromUrl(cutout) : Promise.resolve(originalPhotos[index])
+        }))
+        const readyBackgroundImages = await Promise.all(slotBackgroundImages.map((backgroundImage) =>
+          backgroundImage ? loadImageFromUrl(backgroundImage) : Promise.resolve(null)
+        ))
 
         const originalCanvas = document.createElement("canvas")
         originalCanvas.width = canvas_width
@@ -137,7 +156,7 @@ export default function PhotoComposer({
         }
 
         slots.forEach((slot: LayoutSlot, i: number) => {
-          const img = readyPhotos[precomposed ? 0 : i]
+          const img = originalPhotos[precomposed ? 0 : i]
           if (!img || (precomposed && i > 0)) return
           if (precomposed) originalCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
           else drawImageCover(originalCtx, img, slot)
@@ -161,6 +180,16 @@ export default function PhotoComposer({
           const img = readyPhotos[precomposed ? 0 : i]
           if (!img || (precomposed && i > 0)) return
           processedCtx.save()
+
+          if (!precomposed && backgroundRemovedPhotos[i]) {
+            const backgroundImage = readyBackgroundImages[i]
+            if (backgroundImage) {
+              drawImageCover(processedCtx, backgroundImage, slot)
+            } else {
+              processedCtx.fillStyle = slotBackgrounds[i] ?? bgColor
+              processedCtx.fillRect(slot.x, slot.y, slot.width, slot.height)
+            }
+          }
 
           if (filterPreset && filterPreset.cssFilter !== 'none') {
             processedCtx.filter = filterPreset.cssFilter
@@ -254,6 +283,8 @@ export default function PhotoComposer({
           processedCtx.restore()
         }
 
+        if (!active) return
+
         if (previewRef.current) {
           previewRef.current.innerHTML = ""
           previewCanvas.style.width = "100%"
@@ -264,6 +295,7 @@ export default function PhotoComposer({
         setComposing(false)
         onComplete(processedCanvas, originalCanvas)
       } catch (err) {
+        if (!active) return
         const msg = err instanceof Error ? err.message : "Ghép ảnh thất bại"
         console.error("[Composer] Error:", err)
         setError(msg)
@@ -272,7 +304,10 @@ export default function PhotoComposer({
     }
 
     compose()
-  }, [bgColor, filterPreset, frame, photos, stickers])
+    return () => {
+      active = false
+    }
+  }, [backgroundRemovedPhotos, bgColor, filterPreset, frame, photos, slotBackgroundImages, slotBackgrounds, stickers])
 
   if (error) {
     return (

@@ -69,6 +69,22 @@ export interface PhotoSession {
   createdAt: string
 }
 
+export interface GroupPhotoHistoryVariant {
+  id: string
+  accountId: string
+  username: string
+  createdAt: string
+  photoUrl: string
+}
+
+export interface GroupPhotoHistoryResponse {
+  album: {
+    roomCode: string
+    expiresAt: string
+  }
+  results: GroupPhotoHistoryVariant[]
+}
+
 export interface AuthResponse {
   accessToken: string
   refreshToken?: string

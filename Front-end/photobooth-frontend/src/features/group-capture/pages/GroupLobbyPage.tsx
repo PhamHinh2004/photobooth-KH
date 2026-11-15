@@ -5,7 +5,7 @@ import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
 import { joinLivekit } from '../media/useLiveKitRoom';
 import { roomsApi } from '../api/rooms.api';
-import { Button, Typography, message, Card, Radio, Modal, Spin } from 'antd';
+import { Alert, Button, Typography, message, Card, Radio, Modal, Spin } from 'antd';
 import { UserOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import { Room, type RoomEditPolicy } from '../types';
@@ -13,7 +13,7 @@ import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { LiveKitRoom, ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { Track } from 'livekit-client';
+import { Track, type Room as LiveKitRoomClient } from 'livekit-client';
 import { QRCodeSVG } from 'qrcode.react';
 
 const { Title, Text } = Typography;
@@ -62,16 +62,49 @@ export default function GroupLobbyPage() {
   const { currentRoom, setCurrentRoom } = useGroupCaptureStore();
   const { user } = useAuthStore();
 
-  const [livekitRoom, setLivekitRoom] = useState<any>(null);
+  const [livekitRoom, setLivekitRoom] = useState<LiveKitRoomClient | null>(null);
   const [savingEditPolicy, setSavingEditPolicy] = useState(false);
   const [openingStudio, setOpeningStudio] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [pendingBackPath, setPendingBackPath] = useState<string | null>(null);
+  const [lobbyRemainingSeconds, setLobbyRemainingSeconds] = useState<number | null>(null);
+  const [isLobbyExpired, setIsLobbyExpired] = useState(false);
   const historyPushedRef = useRef(false);
+  const expirationRedirectRef = useRef<number | null>(null);
+  const livekitRoomRef = useRef<LiveKitRoomClient | null>(null);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const isAllReady = currentRoom?.participants?.length === currentRoom?.max_participants &&
     currentRoom?.participants?.every(p => p.status === 'ready');
+  const waitingForMembers = (currentRoom?.participants?.length ?? 0) < (currentRoom?.max_participants ?? 0);
+
+  const handleLobbyExpired = useCallback(() => {
+    setIsLobbyExpired(true);
+    livekitRoomRef.current?.disconnect();
+    livekitRoomRef.current = null;
+    setLivekitRoom(null);
+    if (expirationRedirectRef.current === null) {
+      message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
+      expirationRedirectRef.current = window.setTimeout(() => {
+        navigate('/group/new', { replace: true });
+      }, 3000);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const deadline = currentRoom?.lobby_expires_at;
+    if (!deadline || !waitingForMembers || isLobbyExpired) {
+      setLobbyRemainingSeconds(null);
+      return;
+    }
+
+    const updateRemaining = () => {
+      setLobbyRemainingSeconds(Math.max(0, Math.ceil((Date.parse(deadline) - Date.now()) / 1000)));
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [currentRoom?.lobby_expires_at, isLobbyExpired, waitingForMembers]);
 
   const handleRequestBack = useCallback((targetPath?: string) => {
     setPendingBackPath(targetPath || (isHost ? '/group/new/frame' : '/'));
@@ -105,12 +138,13 @@ export default function GroupLobbyPage() {
 
   useEffect(() => {
     let sk: Socket | null = null;
-    let lk: any = null;
+    let lk: LiveKitRoomClient | null = null;
     let pollInterval: any;
     let isCancelled = false;
 
     async function init() {
       if (!code || isCancelled) return;
+      setIsLobbyExpired(false);
 
       let room: Room;
       try {
@@ -119,7 +153,7 @@ export default function GroupLobbyPage() {
         setCurrentRoom(room);
 
         if (room.status === 'expired') {
-          navigate('/group/new');
+          handleLobbyExpired();
           return;
         }
 
@@ -149,6 +183,10 @@ export default function GroupLobbyPage() {
           if (!isCancelled) navigate(`/group/${code}/studio`);
         });
 
+        sk.on('room:expired', () => {
+          if (!isCancelled) handleLobbyExpired();
+        });
+
         try {
           const newLk = await joinLivekit(room.id);
           if (isCancelled) {
@@ -156,6 +194,7 @@ export default function GroupLobbyPage() {
             return;
           }
           lk = newLk;
+          livekitRoomRef.current = newLk;
           setLivekitRoom(lk);
           // Auto set ready when camera is on
           await roomsApi.ready(room.id);
@@ -178,6 +217,10 @@ export default function GroupLobbyPage() {
             const r = await roomsApi.getByCode(code);
             if (isCancelled) return;
             setCurrentRoom(r);
+            if (r.status === 'expired') {
+              handleLobbyExpired();
+              return;
+            }
             if (r.status === 'waiting' || r.status === 'countdown' || r.status === 'capturing') {
               navigate(`/group/${code}/studio`);
             }
@@ -195,9 +238,20 @@ export default function GroupLobbyPage() {
       isCancelled = true;
       if (sk) sk.disconnect();
       if (lk) lk.disconnect();
+      if (livekitRoomRef.current === lk) livekitRoomRef.current = null;
       if (pollInterval) clearInterval(pollInterval);
+      if (expirationRedirectRef.current !== null) {
+        window.clearTimeout(expirationRedirectRef.current);
+        expirationRedirectRef.current = null;
+      }
     };
-  }, [code, navigate, setCurrentRoom]);
+  }, [code, handleLobbyExpired, navigate, setCurrentRoom]);
+
+  useEffect(() => () => {
+    if (expirationRedirectRef.current !== null) {
+      window.clearTimeout(expirationRedirectRef.current);
+    }
+  }, []);
 
   const handleStart = async () => {
     if (!currentRoom) return;
@@ -237,6 +291,18 @@ export default function GroupLobbyPage() {
     );
   }
 
+  if (isLobbyExpired) {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-xl items-center px-4 pt-24 md:pt-28">
+        <Card className="w-full text-center shadow-sm">
+          <Title level={3}>Phòng chờ đã kết thúc</Title>
+          <Text>Đã hết thời gian chờ nhưng phòng chưa đủ thành viên. Tất cả mọi người đã rời phiên chụp.</Text>
+          <Text className="mt-3 block" type="secondary">Đang chuyển về trang tạo phòng...</Text>
+        </Card>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-24 md:px-8 md:pt-28">
       <GroupCaptureProgress
@@ -260,6 +326,24 @@ export default function GroupLobbyPage() {
           Quay lại chọn frame
         </Button>
       </div>
+
+      {waitingForMembers && (
+        <Alert
+          className="mb-6"
+          type={lobbyRemainingSeconds === null ? 'info' : 'warning'}
+          showIcon
+          message={
+            lobbyRemainingSeconds === null
+              ? `Đang chờ thành viên thứ hai · Thời gian chờ đã chọn: ${currentRoom.lobby_timeout_seconds / 60} phút`
+              : `Thời gian chờ thành viên còn lại: ${String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:${String(lobbyRemainingSeconds % 60).padStart(2, '0')}`
+          }
+          description={
+            lobbyRemainingSeconds === null
+              ? 'Đồng hồ sẽ tự bắt đầu khi thành viên thứ hai vào phòng.'
+              : 'Nếu hết giờ mà phòng chưa đủ thành viên, buổi chụp sẽ kết thúc và mọi người sẽ được đưa ra khỏi phòng.'
+          }
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-4">

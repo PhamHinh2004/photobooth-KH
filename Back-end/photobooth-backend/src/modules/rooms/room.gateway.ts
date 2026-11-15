@@ -66,6 +66,48 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
     client.join(`room:${roomId}`);
   }
 
+  @SubscribeMessage('room:editing_prepared')
+  async handleEditingPrepared(
+    @MessageBody() body: { roomId: string },
+    @ConnectedSocket() client: Socket,
+  ) {
+    const accountId = this.requireAccountId(client);
+    if (!body || typeof body.roomId !== 'string' || !body.roomId) {
+      throw new BadRequestException('Mã phòng không hợp lệ');
+    }
+
+    try {
+      const progress = await this.roomsService.markParticipantPreparedForEditing(
+        body.roomId,
+        accountId,
+      );
+      this.server
+        .to(`room:${body.roomId}`)
+        .emit('room:editing_progress', progress);
+      if (progress.allReady) {
+        this.server
+          .to(`room:${body.roomId}`)
+          .emit('room:editing_ready', { roomId: body.roomId });
+      }
+      return progress;
+    } catch (error) {
+      if (error instanceof HttpException) {
+        const response = error.getResponse();
+        const detail = typeof response === 'string'
+          ? response
+          : typeof response === 'object' &&
+              response !== null &&
+              'message' in response
+            ? response.message
+            : error.message;
+        return {
+          message: Array.isArray(detail) ? detail.join(', ') : detail,
+        };
+      }
+      throw error;
+    }
+  }
+
   @SubscribeMessage('shared:join')
   async handleJoinSharedEdit(
     @MessageBody() roomId: string,
@@ -191,6 +233,11 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @OnEvent('room.participant_joined')
   onParticipantJoined(payload: { roomId: string; participant: any }) {
     this.server.to(`room:${payload.roomId}`).emit('room:participant_joined', payload.participant);
+  }
+
+  @OnEvent('room.expired')
+  onRoomExpired(payload: { roomId: string }) {
+    this.server.to(`room:${payload.roomId}`).emit('room:expired', payload);
   }
 
   @OnEvent('room.studio_opened')

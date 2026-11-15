@@ -69,6 +69,7 @@ interface CaptureSequence {
 @Injectable()
 export class RoomsService {
   private readonly captureSequences = new Map<string, CaptureSequence>();
+  private readonly editPreparationByRoom = new Map<string, Set<string>>();
 
   constructor(
     @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
@@ -87,8 +88,10 @@ export class RoomsService {
   ) { }
 
   async getLivekitToken(roomId: string, accountId: string) {
+    await this.expireLobbyIfNeeded(roomId);
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
 
     const participant = await this.participantRepository.findOne({
       where: { room_id: roomId, account_id: accountId },
@@ -117,6 +120,8 @@ export class RoomsService {
       host_account_id: hostAccountId,
       max_participants: dto.max_participants,
       countdown_seconds: dto.countdown_seconds || 5,
+      lobby_timeout_seconds: dto.lobby_timeout_seconds ?? 120,
+      lobby_expires_at: null,
       status: RoomStatus.SETUP,
       expires_at: expiresAt,
     });
@@ -138,7 +143,12 @@ export class RoomsService {
   }
 
   async getByCode(code: string) {
-    const room = await this.roomRepository.findOne({ where: { room_code: code } });
+    const existingRoom = await this.roomRepository.findOne({ where: { room_code: code } });
+    if (!existingRoom) throw new NotFoundException('Phòng không tồn tại');
+
+    await this.expireLobbyIfNeeded(existingRoom.id);
+
+    const room = await this.roomRepository.findOne({ where: { id: existingRoom.id } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
 
     const participants = await this.participantRepository.find({
@@ -153,12 +163,44 @@ export class RoomsService {
     return { ...room, participants, frame_id, edit_policy };
   }
 
+  private async expireLobbyIfNeeded(roomId: string) {
+    const expired = await this.roomRepository.manager.transaction(async (manager) => {
+      const room = await manager
+        .getRepository(Room)
+        .createQueryBuilder('room')
+        .setLock('pessimistic_write')
+        .where('room.id = :roomId', { roomId })
+        .getOne();
+      if (
+        !room ||
+        (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) ||
+        !room.lobby_expires_at ||
+        room.lobby_expires_at.getTime() > Date.now()
+      ) {
+        return false;
+      }
+
+      const participantsCount = await manager.getRepository(RoomParticipant).count({
+        where: { room_id: roomId },
+      });
+      if (participantsCount >= room.max_participants) return false;
+
+      await manager.getRepository(Room).update(roomId, { status: RoomStatus.EXPIRED });
+      return true;
+    });
+
+    if (expired) this.eventEmitter.emit('room.expired', { roomId });
+    return expired;
+  }
+
   async setEditPolicy(roomId: string, accountId: string, policy: RoomEditPolicy) {
     if (policy !== 'host_only' && policy !== 'all_participants' && policy !== 'collaborative') {
       throw new BadRequestException('Chế độ chỉnh ảnh không hợp lệ');
     }
+    await this.expireLobbyIfNeeded(roomId);
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
     if (room.host_account_id !== accountId) throw new ForbiddenException('Chỉ chủ phòng được đổi quyền chỉnh ảnh');
     if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
       throw new BadRequestException('Không thể đổi quyền sau khi buổi chụp bắt đầu');
@@ -184,6 +226,41 @@ export class RoomsService {
     return { room, policy };
   }
 
+  async markParticipantPreparedForEditing(roomId: string, accountId: string) {
+    const { policy } = await this.assertCanEditRoom(roomId, accountId);
+    if (policy !== 'all_participants') {
+      throw new ForbiddenException('Chỉ dùng đồng bộ chuẩn bị cho chế độ mỗi thành viên chỉnh ảnh riêng');
+    }
+
+    const sequence = this.captureSequences.get(roomId);
+    if (!sequence?.complete) throw new BadRequestException('Buổi chụp chưa hoàn tất');
+
+    const participants = await this.participantRepository.find({
+      where: { room_id: roomId },
+    });
+    if (!participants.some((participant) => participant.account_id === accountId)) {
+      throw new ForbiddenException('Bạn không ở trong phòng này');
+    }
+
+    let preparedAccounts = this.editPreparationByRoom.get(roomId);
+    if (!preparedAccounts) {
+      preparedAccounts = new Set<string>();
+      this.editPreparationByRoom.set(roomId, preparedAccounts);
+    }
+    preparedAccounts.add(accountId);
+
+    const totalCount = participants.length;
+    const readyCount = participants.filter((participant) =>
+      preparedAccounts.has(participant.account_id),
+    ).length;
+    return {
+      roomId,
+      readyCount,
+      totalCount,
+      allReady: totalCount > 0 && readyCount === totalCount,
+    };
+  }
+
   async selectFrame(roomId: string, frameId: string) {
     this.frameSelectionStore.set(roomId, frameId);
     this.eventEmitter.emit('room.frame_selected', { roomId, frameId });
@@ -199,17 +276,29 @@ export class RoomsService {
         .where('room.id = :roomId', { roomId })
         .getOne();
       if (!room) throw new NotFoundException('Phòng không tồn tại');
+      if (room.status === RoomStatus.EXPIRED) {
+        return { expired: true as const, emitExpired: false as const };
+      }
       if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
         throw new BadRequestException('Phòng không thể tham gia lúc này');
       }
 
       const participantsRepository = manager.getRepository(RoomParticipant);
+      const participants = await participantsRepository.find({ where: { room_id: roomId } });
+      if (
+        room.lobby_expires_at &&
+        room.lobby_expires_at.getTime() <= Date.now() &&
+        participants.length < room.max_participants
+      ) {
+        await manager.getRepository(Room).update(roomId, { status: RoomStatus.EXPIRED });
+        return { expired: true as const, emitExpired: true as const };
+      }
+
       const existing = await participantsRepository.findOne({
         where: { room_id: roomId, account_id: accountId },
       });
-      if (existing) return { participant: existing, created: false };
+      if (existing) return { expired: false as const, participant: existing, created: false };
 
-      const participants = await participantsRepository.find({ where: { room_id: roomId } });
       if (participants.length >= room.max_participants) {
         throw new BadRequestException('Phòng đã đầy');
       }
@@ -225,8 +314,23 @@ export class RoomsService {
         status: ParticipantStatus.JOINED,
         slot_index: nextSlot,
       });
-      return { participant, created: true };
+      const participantCount = participants.length + 1;
+      const roomUpdates: Partial<Room> = {};
+      if (participantCount === 2 && participantCount < room.max_participants && !room.lobby_expires_at) {
+        roomUpdates.lobby_expires_at = new Date(Date.now() + room.lobby_timeout_seconds * 1000);
+      } else if (participantCount >= room.max_participants && room.lobby_expires_at) {
+        roomUpdates.lobby_expires_at = null;
+      }
+      if (Object.keys(roomUpdates).length > 0) {
+        await manager.getRepository(Room).update(roomId, roomUpdates);
+      }
+      return { expired: false as const, participant, created: true };
     });
+
+    if (joined.expired) {
+      if (joined.emitExpired) this.eventEmitter.emit('room.expired', { roomId });
+      throw new GoneException('Thời gian chờ phòng đã hết');
+    }
 
     const participant = await this.participantRepository.findOne({
       where: { id: joined.participant.id },
@@ -238,6 +342,11 @@ export class RoomsService {
   }
 
   async setReady(roomId: string, accountId: string) {
+    await this.expireLobbyIfNeeded(roomId);
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
+
     const participant = await this.participantRepository.findOne({
       where: { room_id: roomId, account_id: accountId },
       relations: { account: true }
@@ -260,8 +369,10 @@ export class RoomsService {
 
   async openStudio(roomId: string, accountId: string) {
     await this.assertIsHost(roomId, accountId);
+    await this.expireLobbyIfNeeded(roomId);
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
     if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
       throw new BadRequestException('Phòng đã bắt đầu chụp');
     }
@@ -600,7 +711,7 @@ export class RoomsService {
         if (index < 0) throw new NotFoundException('Đối tượng chỉnh sửa không tồn tại');
         const current = objects[index];
         const updated = { ...current };
-        const allowed = new Set(['x', 'y', 'rotation', 'fontSize', 'value', 'color', 'fontFamily', 'fontWeight']);
+        const allowed = new Set(['x', 'y', 'rotation', 'fontSize', 'flipX', 'value', 'color', 'fontFamily', 'fontWeight']);
         for (const [key, value] of Object.entries(operation.props)) {
           if (!allowed.has(key)) throw new BadRequestException(`Không thể cập nhật thuộc tính ${key}`);
           if (key === 'x' || key === 'y') {
@@ -614,6 +725,10 @@ export class RoomsService {
           } else if (key === 'fontSize') {
             if (typeof value !== 'number' || !Number.isFinite(value) || value < 16 || value > 400) {
               throw new BadRequestException('Kích thước đối tượng không hợp lệ');
+            }
+          } else if (key === 'flipX') {
+            if (typeof value !== 'boolean') {
+              throw new BadRequestException('Trạng thái lật đối tượng không hợp lệ');
             }
           } else if (key === 'value') {
             if (typeof value !== 'string' || value.length > 60 ||
@@ -638,6 +753,8 @@ export class RoomsService {
             updated[key] = value as number;
           } else if (key === 'rotation' || key === 'fontSize') {
             updated[key] = value as number;
+          } else if (key === 'flipX') {
+            updated.flipX = value as boolean;
           } else if (key === 'value') {
             updated.value = value as string;
           } else if (key === 'color' && updated.type === 'text') {
@@ -792,7 +909,8 @@ export class RoomsService {
         !Number.isFinite(object.x) || object.x < 0 || object.x > 1 ||
         !Number.isFinite(object.y) || object.y < 0 || object.y > 1 ||
         !Number.isFinite(object.fontSize) || object.fontSize < 16 || object.fontSize > 400 ||
-        !Number.isFinite(object.rotation) || Math.abs(object.rotation) > 360) {
+        !Number.isFinite(object.rotation) || Math.abs(object.rotation) > 360 ||
+        (object.flipX !== undefined && typeof object.flipX !== 'boolean')) {
       throw new BadRequestException('Dữ liệu đối tượng không hợp lệ');
     }
     if (object.type === 'sticker' && !SHARED_STICKERS.has(object.value)) {
@@ -895,6 +1013,7 @@ export class RoomsService {
       }).filter(Boolean);
       await this.captureStore.deleteMany(captureKeys);
       this.captureSequences.delete(roomId);
+      this.editPreparationByRoom.delete(roomId);
 
       const allResults = await this.sessionResultRepository.find({
         where: { room_id: roomId, session_type: SessionType.GROUP },
@@ -996,6 +1115,7 @@ export class RoomsService {
     const sequence = this.captureSequences.get(roomId);
     if (sequence?.timer) clearTimeout(sequence.timer);
     this.captureSequences.delete(roomId);
+    this.editPreparationByRoom.delete(roomId);
 
     const selectedFrame = await this.frameRepository.findOne({ where: { id: frameId } });
     const captureKeys = (selectedFrame?.layout_config.slots ?? []).map((_, slotIndex) => {

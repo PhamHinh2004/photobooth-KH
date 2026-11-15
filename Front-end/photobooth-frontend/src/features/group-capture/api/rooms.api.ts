@@ -53,6 +53,7 @@ export interface SharedEditObject {
   y: number;
   fontSize: number;
   rotation: number;
+  flipX?: boolean;
   color?: string;
   fontFamily?: string;
   fontWeight?: number;
@@ -99,7 +100,8 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const roomsApi = {
-  create: (dto: { name?: string; max_participants: number; countdown_seconds: number }) => req<Room>('/rooms', json(dto)),
+  create: (dto: { name?: string; max_participants: number; countdown_seconds: number; lobby_timeout_seconds: number }) =>
+    req<Room>('/rooms', json(dto)),
 
   selectFrame: (id: string, frameId: string) =>
     req(`/rooms/${id}/frame`, { ...json({ frameId }), method: 'PATCH' }),

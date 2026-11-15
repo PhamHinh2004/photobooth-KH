@@ -18,6 +18,7 @@ export type SharedEditObject =
       y: number;
       fontSize: number;
       rotation: number;
+      flipX?: boolean;
       createdBy: string;
     }
   | {
@@ -31,6 +32,7 @@ export type SharedEditObject =
       fontFamily?: string;
       fontWeight?: number;
       rotation: number;
+      flipX?: boolean;
       createdBy: string;
     }
   | {
@@ -41,6 +43,7 @@ export type SharedEditObject =
       y: number;
       fontSize: number;
       rotation: number;
+      flipX?: boolean;
       createdBy: string;
     };
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, message, Spin, Typography } from 'antd';
+import axios from 'axios';
 import { removeBackground } from '@imgly/background-removal';
-import { Layer, Stage, Text as KonvaText, Image as KonvaImage } from 'react-konva';
+import { Layer, Stage, Text as KonvaText, Image as KonvaImage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
@@ -101,7 +102,23 @@ function getIconUrl(icon: string) {
   return `https://api.iconify.design/${icon.replace(':', '/')}.svg`;
 }
 
+let textMeasureContext: CanvasRenderingContext2D | null | undefined;
+
+function getSharedObjectWidth(object: SharedEditObject) {
+  if (object.type === 'image') return object.fontSize;
+  if (textMeasureContext === undefined) {
+    textMeasureContext = window.document.createElement('canvas').getContext('2d');
+  }
+  if (!textMeasureContext) return Math.max(object.fontSize, object.value.length * object.fontSize * 0.6);
+
+  const fontFamily = object.type === 'text' ? object.fontFamily || 'Arial' : 'Arial';
+  const fontWeight = object.type === 'text' ? object.fontWeight || 700 : 400;
+  textMeasureContext.font = `${fontWeight >= 600 ? 'bold' : 'normal'} ${object.fontSize}px "${fontFamily}"`;
+  return Math.max(1, textMeasureContext.measureText(object.value).width + (object.type === 'text' ? 6 : 0));
+}
+
 type SharedLock = { objectId: string; accountId: string };
+type SharedTransformProps = { x: number; y: number; fontSize: number; rotation: number; flipX: boolean };
 type SharedOperation =
   | { type: 'add'; object: Omit<SharedEditObject, 'createdBy'> }
   | { type: 'update'; id: string; props: Record<string, unknown> }
@@ -186,6 +203,12 @@ export default function GroupSharedEditPage() {
   const [outlineWidth, setOutlineWidth] = useState(4);
   const socketRef = useRef<Socket | null>(null);
   const stageRef = useRef<Konva.Stage>(null);
+  const transformerRef = useRef<Konva.Transformer>(null);
+  const selectedNodeRef = useRef<Konva.Node | null>(null);
+  const transformLockStateRef = useRef(new Map<string, 'pending' | 'acquired' | 'denied'>());
+  const pendingTransformRef = useRef(new Map<string, SharedTransformProps>());
+  const stageContainerRef = useRef<HTMLDivElement>(null);
+  const [stageViewport, setStageViewport] = useState({ width: 0, height: 0 });
   const finalizedRef = useRef(false);
   const reportCanvasAssetError = useCallback((error: string) => {
     setCanvasAssetError(error);
@@ -214,9 +237,20 @@ export default function GroupSharedEditPage() {
     () => document?.objects.find((item) => item.id === selectedId) ?? null,
     [document?.objects, selectedId],
   );
+  const selectedObjectImage = selectedObject?.type === 'image' ? customImages[selectedObject.value] : null;
   const canManageSelectedObject = selectedObject
     ? (!selectedObject.createdBy || selectedObject.createdBy === String(user?.id) || isHost)
     : false;
+  const selectedLockedByOther = selectedObject
+    ? locks.some((lock) => lock.objectId === selectedObject.id && lock.accountId !== String(user?.id))
+    : false;
+  const stageScale = document && stageViewport.width > 0 && stageViewport.height > 0
+    ? Math.min(
+      1,
+      stageViewport.width / document.canvasWidth,
+      stageViewport.height / document.canvasHeight,
+    )
+    : 1;
   const visibleFonts = useMemo(
     () => GOOGLE_FONTS.filter((font) =>
       (fontCategory === 'Tất cả' || font.category === fontCategory)
@@ -231,6 +265,41 @@ export default function GroupSharedEditPage() {
       message.error(error instanceof Error ? error.message : 'Không tải được font chữ đã chia sẻ.');
     });
   }, [sharedFonts]);
+
+  useEffect(() => {
+    const transformer = transformerRef.current;
+    if (!transformer) return;
+
+    const node = selectedNodeRef.current;
+    transformer.nodes(
+      node && isEditable && canManageSelectedObject && !selectedLockedByOther ? [node] : [],
+    );
+    transformer.getLayer()?.batchDraw();
+  }, [canManageSelectedObject, isEditable, selectedLockedByOther, selectedId, selectedObject, selectedObjectImage]);
+
+  useEffect(() => {
+    const container = stageContainerRef.current;
+    if (!container) return;
+
+    const updateViewport = () => {
+      const viewport = {
+        width: Math.max(0, container.clientWidth - 20),
+        height: Math.max(0, Math.min(window.innerHeight * 0.72, 900)),
+      };
+      setStageViewport((current) => (
+        current.width === viewport.width && current.height === viewport.height ? current : viewport
+      ));
+    };
+    const initialMeasure = window.requestAnimationFrame(updateViewport);
+    const observer = new ResizeObserver(updateViewport);
+    observer.observe(container);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      window.cancelAnimationFrame(initialMeasure);
+      observer.disconnect();
+      window.removeEventListener('resize', updateViewport);
+    };
+  }, [baseImage, document?.canvasHeight, document?.canvasWidth, frameImage, loading]);
 
   useEffect(() => {
     let interval: number | undefined;
@@ -255,6 +324,7 @@ export default function GroupSharedEditPage() {
 
   const normalizeSharedObject = useCallback((object: SharedEditObject | Omit<SharedEditObject, 'createdBy'>) => ({
     ...object,
+    flipX: object.flipX ?? false,
     createdBy: 'createdBy' in object ? (object.createdBy ?? String(user?.id ?? '')) : String(user?.id ?? ''),
   }), [user?.id]);
 
@@ -389,17 +459,37 @@ export default function GroupSharedEditPage() {
     try {
       await Promise.all(sharedFonts.map(loadGoogleFont));
       await window.document.fonts.ready;
-      const dataUrl = stage.toDataURL({ mimeType: 'image/png', pixelRatio: 1 });
-      const image = await fetch(dataUrl).then((response) => response.blob());
+      const dataUrl = stage.toDataURL({ mimeType: 'image/png', pixelRatio: 1 / stageScale });
+      const renderedImage = new Image();
+      renderedImage.src = dataUrl;
+      await renderedImage.decode();
+      const outputCanvas = window.document.createElement('canvas');
+      outputCanvas.width = document.canvasWidth;
+      outputCanvas.height = document.canvasHeight;
+      const context = outputCanvas.getContext('2d');
+      if (!context) throw new Error('Không thể tạo ảnh kết quả.');
+      context.drawImage(renderedImage, 0, 0, outputCanvas.width, outputCanvas.height);
+      const image = await new Promise<Blob>((resolve, reject) => {
+        outputCanvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else reject(new Error('Không thể xuất ảnh kết quả.'));
+        }, 'image/png');
+      });
       await roomsApi.finalizeSharedEditing(room.id, image, document.seq);
       navigate(`/group/${code}/result`, { replace: true });
     } catch (error) {
       finalizedRef.current = false;
-      message.error(error instanceof Error ? error.message : 'Không thể chốt ảnh nhóm');
+      const apiMessage = axios.isAxiosError<{ message?: string | string[] }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      message.error(
+        (Array.isArray(apiMessage) ? apiMessage.join(', ') : apiMessage)
+        || (error instanceof Error ? error.message : 'Không thể chốt ảnh nhóm'),
+      );
     } finally {
       setFinishing(false);
     }
-  }, [baseImage, code, document, finishing, frameImage, isHost, navigate, room, sharedFonts]);
+  }, [baseImage, code, document, finishing, frameImage, isHost, navigate, room, sharedFonts, stageScale]);
 
   useEffect(() => {
     if (document?.status === 'editing' &&
@@ -410,10 +500,11 @@ export default function GroupSharedEditPage() {
 
   const addSticker = (value: string) => {
     if (!document) return;
+    const id = crypto.randomUUID();
     applyOperation({
       type: 'add',
       object: {
-        id: crypto.randomUUID(),
+        id,
         type: 'sticker',
         value,
         x: 0.5 - Math.min(document.canvasWidth * 0.13, 160) / (2 * document.canvasWidth),
@@ -422,6 +513,7 @@ export default function GroupSharedEditPage() {
         rotation: 0,
       },
     });
+    setSelectedId(null);
   };
 
   const addText = async () => {
@@ -442,10 +534,11 @@ export default function GroupSharedEditPage() {
           },
         });
       } else {
+        const id = crypto.randomUUID();
         applyOperation({
           type: 'add',
           object: {
-            id: crypto.randomUUID(),
+            id,
             type: 'text',
             value: textValue.trim(),
             x: 0.5,
@@ -457,6 +550,7 @@ export default function GroupSharedEditPage() {
             fontWeight: textWeight,
           },
         });
+        setSelectedId(null);
       }
       setTextValue('');
       setEditingTextId(null);
@@ -513,10 +607,11 @@ export default function GroupSharedEditPage() {
     if (!document || !room) return;
     const imageUrl = await roomsApi.uploadSharedEditAsset(room.id, blob);
     const size = Math.min(document.canvasWidth * 0.2, 128);
+    const id = crypto.randomUUID();
     applyOperation({
       type: 'add',
       object: {
-        id: crypto.randomUUID(),
+        id,
         type: 'image',
         value: imageUrl,
         x: 0.5 - size / (2 * document.canvasWidth),
@@ -525,6 +620,7 @@ export default function GroupSharedEditPage() {
         rotation: 0,
       },
     });
+    setSelectedId(null);
   };
 
   const addIconify = async (iconName: string) => {
@@ -617,16 +713,104 @@ export default function GroupSharedEditPage() {
 
   const handleDragMove = (object: SharedEditObject, node: Konva.Node) => {
     if (!room || !document) return;
-    const x = Math.max(0, Math.min(1, node.x() / document.canvasWidth));
+    const objectWidth = object.flipX ? getSharedObjectWidth(object) : 0;
+    const x = Math.max(0, Math.min(1, (node.x() - objectWidth) / document.canvasWidth));
     const y = Math.max(0, Math.min(1, node.y() / document.canvasHeight));
     socketRef.current?.emit('shared:move', { roomId: room.id, objectId: object.id, x, y });
   };
 
   const handleDragEnd = (object: SharedEditObject, node: Konva.Node) => {
-    const x = Math.max(0, Math.min(1, node.x() / (document?.canvasWidth ?? 1)));
+    const objectWidth = object.flipX ? getSharedObjectWidth(object) : 0;
+    const x = Math.max(0, Math.min(1, (node.x() - objectWidth) / (document?.canvasWidth ?? 1)));
     const y = Math.max(0, Math.min(1, node.y() / (document?.canvasHeight ?? 1)));
     applyOperation({ type: 'update', id: object.id, props: { x, y } });
     socketRef.current?.emit('shared:release', { roomId: room?.id, objectId: object.id });
+  };
+
+  const resetTransformedNode = (object: SharedEditObject, node: Konva.Node) => {
+    if (!document) return;
+    const objectWidth = object.flipX ? getSharedObjectWidth(object) : 0;
+    node.setAttrs({
+      x: object.x * document.canvasWidth + objectWidth,
+      y: object.y * document.canvasHeight,
+      scaleX: object.flipX ? -1 : 1,
+      scaleY: 1,
+      rotation: object.rotation,
+    });
+    node.getLayer()?.batchDraw();
+  };
+
+  const commitTransform = (objectId: string, props: SharedTransformProps) => {
+    applyOperation({ type: 'update', id: objectId, props });
+    socketRef.current?.emit('shared:release', { roomId: room?.id, objectId });
+    transformLockStateRef.current.delete(objectId);
+    pendingTransformRef.current.delete(objectId);
+  };
+
+  const handleTransformStart = (object: SharedEditObject, node: Konva.Node) => {
+    const socket = socketRef.current;
+    if (!socket || !room || !document) {
+      resetTransformedNode(object, node);
+      transformerRef.current?.stopTransform();
+      message.error('Mất kết nối canvas; vui lòng thử lại.');
+      return;
+    }
+    transformLockStateRef.current.set(object.id, 'pending');
+    socket.emit('shared:lock', { roomId: room.id, objectId: object.id }, (reply: { acquired?: boolean }) => {
+      if (reply?.acquired) {
+        transformLockStateRef.current.set(object.id, 'acquired');
+        const pending = pendingTransformRef.current.get(object.id);
+        if (pending) commitTransform(object.id, pending);
+        return;
+      }
+
+      transformLockStateRef.current.set(object.id, 'denied');
+      pendingTransformRef.current.delete(object.id);
+      transformerRef.current?.stopTransform();
+      resetTransformedNode(object, node);
+      transformLockStateRef.current.delete(object.id);
+      message.info('Thành viên khác đang chỉnh đối tượng này.');
+    });
+  };
+
+  const handleTransform = (object: SharedEditObject, node: Konva.Node) => {
+    if (!document || !room) return;
+    const flipX = node.scaleX() < 0;
+    const scale = Math.sqrt(Math.abs(node.scaleX() * node.scaleY()));
+    const transformedObject = {
+      ...object,
+      fontSize: Math.max(16, Math.min(400, object.fontSize * scale)),
+    };
+    const objectWidth = flipX ? getSharedObjectWidth(transformedObject) : 0;
+    const x = Math.max(0, Math.min(1, (node.x() - objectWidth) / document.canvasWidth));
+    const y = Math.max(0, Math.min(1, node.y() / document.canvasHeight));
+    socketRef.current?.emit('shared:move', { roomId: room.id, objectId: object.id, x, y });
+  };
+
+  const handleTransformEnd = (object: SharedEditObject, node: Konva.Node) => {
+    const lockState = transformLockStateRef.current.get(object.id);
+    if (lockState === 'denied') return;
+    if (lockState !== 'pending' && lockState !== 'acquired') {
+      resetTransformedNode(object, node);
+      return;
+    }
+    const flipX = node.scaleX() < 0;
+    const scale = Math.sqrt(Math.abs(node.scaleX() * node.scaleY()));
+    const fontSize = Math.max(16, Math.min(400, Math.round(object.fontSize * scale)));
+    const transformedObject = { ...object, fontSize };
+    const objectWidth = flipX ? getSharedObjectWidth(transformedObject) : 0;
+    const x = Math.max(0, Math.min(1, (node.x() - objectWidth) / (document?.canvasWidth ?? 1)));
+    const y = Math.max(0, Math.min(1, node.y() / (document?.canvasHeight ?? 1)));
+    const rotation = ((node.rotation() % 360) + 360) % 360;
+
+    node.scaleX(flipX ? -1 : 1);
+    node.scaleY(1);
+    const props = { x, y, fontSize, rotation, flipX };
+    if (lockState === 'pending') {
+      pendingTransformRef.current.set(object.id, props);
+      return;
+    }
+    commitTransform(object.id, props);
   };
 
   const handleDelete = () => {
@@ -639,7 +823,7 @@ export default function GroupSharedEditPage() {
     setSelectedId(null);
   };
 
-  const transformSelected = (props: { fontSize?: number; rotation?: number }) => {
+  const transformSelected = (props: { fontSize?: number; rotation?: number; flipX?: boolean }) => {
     if (!selectedObject) return;
     if (!canManageSelectedObject) {
       message.info('Bạn chỉ có thể chỉnh vật thể do chính mình tạo hoặc do chủ phòng quản lý.');
@@ -647,6 +831,53 @@ export default function GroupSharedEditPage() {
     }
     applyOperation({ type: 'update', id: selectedObject.id, props });
   };
+
+  const selectedObjectControls = selectedObject ? (
+    <section className="mt-4 rounded-xl border border-fuchsia-200 bg-fuchsia-50/60 p-3">
+      <Text strong className="block">Điều khiển đối tượng đang chọn</Text>
+      <Text type="secondary" className="mt-1 block">
+        Kéo để di chuyển; kéo nút góc để phóng to/thu nhỏ; kéo nút tròn phía trên để xoay; kéo ngang qua cạnh đối diện để lật.
+      </Text>
+      <Text type="secondary" className="mt-1 block truncate">
+        {selectedObject.type === 'text' ? selectedObject.value : selectedObject.type === 'sticker' ? selectedObject.value : 'Icon'}
+      </Text>
+      {selectedObject.type === 'text' && (
+        <Button
+          className="mt-2 w-full"
+          disabled={!isEditable || !canManageSelectedObject}
+          onClick={() => {
+            setEditingTextId(selectedObject.id);
+            setTextValue(selectedObject.value);
+            setTextColor(selectedObject.color || '#d946ef');
+            setTextFont(selectedObject.fontFamily || 'Dancing Script');
+            setTextWeight(selectedObject.fontWeight || 700);
+          }}
+        >
+          Sửa chữ đã chọn
+        </Button>
+      )}
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: ((selectedObject.rotation - 15) % 360 + 360) % 360 })}>Xoay trái</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 15) % 360 })}>Xoay phải</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 180) % 360 })}>Xoay 180°</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ flipX: !selectedObject.flipX })}>
+          {selectedObject.flipX ? 'Bỏ lật ngang' : 'Lật trái/phải'}
+        </Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize >= 400} onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}>Phóng to</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize <= 16} onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}>Thu nhỏ</Button>
+      </div>
+      <Button danger className="mt-2 w-full" disabled={!isEditable || !canManageSelectedObject} onClick={handleDelete}>
+        Xóa đối tượng
+      </Button>
+    </section>
+  ) : (
+    <Alert
+      className="mt-4"
+      type="info"
+      showIcon
+      message="Chọn đối tượng rồi kéo các nút quanh khung: kéo góc để đổi kích thước, nút tròn để xoay (kể cả 180°), kéo ngang qua cạnh đối diện để lật."
+    />
+  );
 
   if (loading || !document || !room) {
     return <div className="flex min-h-[65vh] items-center justify-center pt-24"><Spin size="large" /></div>;
@@ -685,11 +916,11 @@ export default function GroupSharedEditPage() {
           ) : !baseImage || (document.baseIncludesFrame === false && !frameImage) ? (
             <div className="flex min-h-80 items-center justify-center"><Spin tip="Đang tải canvas..." /></div>
           ) : (
-            <div className="shared-edit-stage w-full">
+            <div ref={stageContainerRef} className="shared-edit-stage w-full">
               <Stage
                 ref={stageRef}
-                width={document.canvasWidth}
-                height={document.canvasHeight}
+                width={Math.round(document.canvasWidth * stageScale)}
+                height={Math.round(document.canvasHeight * stageScale)}
                 onMouseDown={(event) => {
                   if (event.target === event.target.getStage()) setSelectedId(null);
                 }}
@@ -697,15 +928,16 @@ export default function GroupSharedEditPage() {
                   if (event.target === event.target.getStage()) setSelectedId(null);
                 }}
               >
-                <Layer listening={false}>
+                <Layer listening={false} scaleX={stageScale} scaleY={stageScale}>
                   <KonvaImage image={baseImage} width={document.canvasWidth} height={document.canvasHeight} />
                   {document.baseIncludesFrame === false && frameImage && (
                     <KonvaImage image={frameImage} width={document.canvasWidth} height={document.canvasHeight} />
                   )}
                 </Layer>
-                <Layer>
+                <Layer scaleX={stageScale} scaleY={stageScale}>
                   {document.objects.map((object) => {
                     const lockedByOther = locks.some((lock) => lock.objectId === object.id && lock.accountId !== String(user?.id));
+                    const objectWidth = getSharedObjectWidth(object);
                     if (object.type === 'image') {
                       const image = customImages[object.value];
                       if (!image) return null;
@@ -713,11 +945,16 @@ export default function GroupSharedEditPage() {
                         <KonvaImage
                           key={object.id}
                           image={image}
-                          x={object.x * document.canvasWidth}
+                          x={object.x * document.canvasWidth + (object.flipX ? objectWidth : 0)}
                           y={object.y * document.canvasHeight}
                           width={object.fontSize}
                           height={object.fontSize}
+                          offsetX={object.flipX ? objectWidth : 0}
+                          scaleX={object.flipX ? -1 : 1}
                           rotation={object.rotation}
+                          ref={(node) => {
+                            if (selectedId === object.id) selectedNodeRef.current = node;
+                          }}
                           draggable={Boolean(isEditable && !lockedByOther)}
                           onClick={(event) => {
                             event.cancelBubble = true;
@@ -730,6 +967,9 @@ export default function GroupSharedEditPage() {
                           onDragStart={(event) => handleDragStart(object, event.target)}
                           onDragMove={(event) => handleDragMove(object, event.target)}
                           onDragEnd={(event) => handleDragEnd(object, event.target)}
+                          onTransformStart={(event) => handleTransformStart(object, event.target)}
+                          onTransform={(event) => handleTransform(object, event.target)}
+                          onTransformEnd={(event) => handleTransformEnd(object, event.target)}
                           shadowColor={selectedId === object.id ? '#ec4899' : undefined}
                           shadowBlur={selectedId === object.id ? 12 : 0}
                         />
@@ -739,8 +979,10 @@ export default function GroupSharedEditPage() {
                       <KonvaText
                         key={object.id}
                         text={object.value}
-                        x={object.x * document.canvasWidth}
+                        x={object.x * document.canvasWidth + (object.flipX ? objectWidth : 0)}
                         y={object.y * document.canvasHeight}
+                        offsetX={object.flipX ? objectWidth : 0}
+                        scaleX={object.flipX ? -1 : 1}
                         fontSize={object.fontSize}
                         fill={object.type === 'text' ? object.color || '#ffffff' : '#ffffff'}
                         fontFamily={object.type === 'text' ? object.fontFamily || 'Arial' : 'Arial'}
@@ -748,6 +990,9 @@ export default function GroupSharedEditPage() {
                         stroke={object.type === 'text' ? '#4a1942' : undefined}
                         strokeWidth={object.type === 'text' ? 3 : 0}
                         rotation={object.rotation}
+                        ref={(node) => {
+                          if (selectedId === object.id) selectedNodeRef.current = node;
+                        }}
                         draggable={Boolean(isEditable && !lockedByOther)}
                         onClick={(event) => {
                           event.cancelBubble = true;
@@ -760,11 +1005,35 @@ export default function GroupSharedEditPage() {
                         onDragStart={(event) => handleDragStart(object, event.target)}
                         onDragMove={(event) => handleDragMove(object, event.target)}
                         onDragEnd={(event) => handleDragEnd(object, event.target)}
+                        onTransformStart={(event) => handleTransformStart(object, event.target)}
+                        onTransform={(event) => handleTransform(object, event.target)}
+                        onTransformEnd={(event) => handleTransformEnd(object, event.target)}
                         shadowColor={selectedId === object.id ? '#ec4899' : undefined}
                         shadowBlur={selectedId === object.id ? 12 : 0}
                       />
                     );
                   })}
+                  <Transformer
+                    ref={transformerRef}
+                    rotateEnabled
+                    flipEnabled
+                    keepRatio
+                    enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']}
+                    rotationSnaps={[0, 90, 180, 270]}
+                    boundBoxFunc={(oldBox, newBox) => (
+                      newBox.height < 0 || Math.abs(newBox.width) < 16 || Math.abs(newBox.height) < 16
+                        ? oldBox
+                        : newBox
+                    )}
+                    anchorSize={14 / stageScale}
+                    anchorStrokeWidth={2 / stageScale}
+                    anchorFill="#ffffff"
+                    anchorStroke="#d946ef"
+                    borderStroke="#d946ef"
+                    borderStrokeWidth={2 / stageScale}
+                    padding={4 / stageScale}
+                    rotateAnchorOffset={32 / stageScale}
+                  />
                 </Layer>
               </Stage>
             </div>
@@ -773,6 +1042,7 @@ export default function GroupSharedEditPage() {
 
         <Card title="Công cụ chung" className="h-fit group-shared-tools">
           <Text type="secondary">Mọi người trong phòng đều thấy thay đổi ngay khi được xác nhận.</Text>
+          {selectedObjectControls}
           <div className="group-shared-toolbar mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-3">
             {ICON_STYLES.map((style) => (
               <button
@@ -1004,63 +1274,6 @@ export default function GroupSharedEditPage() {
             </div>
             {fontError && <p role="alert" className="mt-2 text-xs text-red-600">{fontError}</p>}
           </section>
-          {selectedObject && (
-            <>
-              {selectedObject.type === 'text' && (
-                <Button
-                  className="mt-2 w-full"
-                  disabled={!isEditable || !canManageSelectedObject}
-                  onClick={() => {
-                    setEditingTextId(selectedObject.id);
-                    setTextValue(selectedObject.value);
-                    setTextColor(selectedObject.color || '#d946ef');
-                    setTextFont(selectedObject.fontFamily || 'Dancing Script');
-                    setTextWeight(selectedObject.fontWeight || 700);
-                  }}
-                >
-                  Sửa chữ đã chọn
-                </Button>
-              )}
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <Button
-                  size="small"
-                  disabled={!isEditable || !canManageSelectedObject}
-                  onClick={() => transformSelected({ rotation: ((selectedObject.rotation - 15) % 360 + 360) % 360 })}
-                >
-                  Xoay trái
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!isEditable || !canManageSelectedObject}
-                  onClick={() => transformSelected({ rotation: (selectedObject.rotation + 15) % 360 })}
-                >
-                  Xoay phải
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize >= 400}
-                  onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}
-                >
-                  Phóng to
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize <= 16}
-                  onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}
-                >
-                  Thu nhỏ
-                </Button>
-              </div>
-              <Button
-                danger
-                className="mt-2 w-full"
-                disabled={!isEditable || !canManageSelectedObject}
-                onClick={handleDelete}
-              >
-                Xóa đối tượng đã chọn
-              </Button>
-            </>
-          )}
           <div className="mt-5 border-t pt-4">
             <Text strong>Đang chỉnh sửa</Text>
             <div className="mt-2 flex flex-wrap gap-2">

@@ -90,6 +90,12 @@ export class Room {
   @Column({ type: 'int', default: 5 })
   countdown_seconds: number;
 
+  @Column({ type: 'int', default: 120 })
+  lobby_timeout_seconds: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lobby_expires_at: Date | null;
+
   @Column({ nullable: true })
   livekit_room_name: string | null;
 
@@ -350,7 +356,7 @@ export class Gift {
 
 | Method | Endpoint | Mô tả | Bước Figma |
 |---|---|---|---|
-| `POST` | `/rooms` | Host tạo phòng (`maxParticipants`, `countdownSeconds`) | Bước 1 |
+| `POST` | `/rooms` | Host tạo phòng (`max_participants`, `countdown_seconds`, `lobby_timeout_seconds`: 120/150/180) | Bước 1 |
 | `PATCH` | `/rooms/:id/frame` | Host chọn frame (lưu in-memory, broadcast qua socket) | Bước 2 |
 | `GET` | `/rooms/code/:roomCode` | Lấy thông tin phòng cho màn chờ | Bước 3 |
 | `POST` | `/rooms/:id/join` | Participant join bằng `room_code`, gán `slot_index` | Bước 3 |
@@ -361,6 +367,8 @@ export class Gift {
 | `GET` | `/rooms/:id/captures/:slotIndex` | **Chỉ host**: lấy ảnh raw của 1 slot từ Redis (`410` nếu hết TTL) | Bước 5 |
 | `POST` | `/rooms/:id/compose` | **Chỉ host**: gửi `original` + `processed` đã ghép ở client → tạo `Photo` + `Session_Result` | Bước 5 |
 | `GET` | `/rooms/:id/result` | Lấy `Session_Result` + `Photo` đã ghép xong | Bước 5 |
+
+`lobby_expires_at` bắt đầu được thiết lập khi thành viên thứ hai vào phòng và phòng vẫn còn thiếu người. Khi đến hạn, nếu phòng chưa đủ `max_participants`, backend chuyển trạng thái sang `EXPIRED`, phát event `room:expired` và từ chối các yêu cầu tham gia / sẵn sàng / mở buồng chụp tiếp theo.
 
 ### Controller — các endpoint chính
 

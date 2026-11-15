@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { message, Modal, Spin } from 'antd'
+import { Button, message, Modal, Spin } from 'antd'
+import { ClockCircleOutlined, FolderOpenOutlined } from '@ant-design/icons'
 import { authApi } from '@/api/auth.api'
 import { socialApi } from '@/api/social.api'
-import { roomsApi, type RoomResultVariant } from '@/features/group-capture/api/rooms.api'
 import { useAuthStore } from '@/stores/auth.store'
-import type { CustomerProfile, PhotoSession } from '@/types/auth.types'
+import type { CustomerProfile, GroupPhotoHistoryResponse, GroupPhotoHistoryVariant, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
 
 type Province = { code: number; name: string }
@@ -29,6 +29,7 @@ type MemoryItem = {
 const provinceApiUrl = 'https://provinces.open-api.vn/api/?depth=1'
 
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : 'Chưa cập nhật'
+const getRemainingStorageTime = (expiresAt: string) => new Date(expiresAt).getTime() - Date.now()
 
 const ProfilePage = () => {
   const navigate = useNavigate()
@@ -47,8 +48,11 @@ const ProfilePage = () => {
   const [form, setForm] = useState({ fullName: '', birthday: '', city: '', gender: 'others' as CustomerProfile['gender'], image: '' })
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedGroupSession, setSelectedGroupSession] = useState<MemoryItem | null>(null)
-  const [groupVariants, setGroupVariants] = useState<RoomResultVariant[]>([])
+  const [groupVariants, setGroupVariants] = useState<GroupPhotoHistoryVariant[]>([])
   const [groupVariantsLoading, setGroupVariantsLoading] = useState(false)
+  const [groupAlbum, setGroupAlbum] = useState<GroupPhotoHistoryResponse['album'] | null>(null)
+  const [groupAlbumExpired, setGroupAlbumExpired] = useState(true)
+  const [groupAlbumExpiryDelay, setGroupAlbumExpiryDelay] = useState<number | null>(null)
 
   useEffect(() => {
     const load = async () => {
@@ -141,6 +145,13 @@ const ProfilePage = () => {
     if (profile) void loadHistory()
   }, [filter, sort, profile])
 
+  useEffect(() => {
+    if (groupAlbumExpiryDelay === null) return
+
+    const timeout = window.setTimeout(() => setGroupAlbumExpired(true), groupAlbumExpiryDelay)
+    return () => window.clearTimeout(timeout)
+  }, [groupAlbumExpiryDelay])
+
   const totalPhotos = history.length
   const soloPhotos = history.filter((photo) => photo.sessionType === 'solo').length
   const groupPhotos = history.filter((photo) => photo.sessionType === 'group').length
@@ -152,17 +163,25 @@ const ProfilePage = () => {
   const updateField = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }))
 
   const openGroupSession = async (session: MemoryItem) => {
-    if (!session.roomId) {
+    if (session.source !== 'history') {
       window.open(session.imageUrl, '_blank', 'noopener,noreferrer')
       return
     }
 
     setSelectedGroupSession(session)
     setGroupVariants([])
+    setGroupAlbum(null)
+    setGroupAlbumExpiryDelay(null)
     setGroupVariantsLoading(true)
     try {
-      const response = await roomsApi.results(session.roomId)
+      const response = await authApi.getGroupPhotoHistoryVariants(session.id)
       setGroupVariants(response.results)
+      setGroupAlbum(response.album)
+      const expiresAt = new Date(response.album.expiresAt).getTime()
+      const expiryDelay = getRemainingStorageTime(response.album.expiresAt)
+      const hasValidExpiry = Number.isFinite(expiresAt)
+      setGroupAlbumExpired(!hasValidExpiry || expiryDelay <= 0)
+      setGroupAlbumExpiryDelay(hasValidExpiry ? Math.max(0, expiryDelay) : null)
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể tải các phiên bản ảnh nhóm.')
     } finally {
@@ -314,7 +333,7 @@ const ProfilePage = () => {
                               ? void openGroupSession(photo)
                               : window.open(photo.imageUrl, '_blank', 'noopener,noreferrer')}
                           >
-                            {photo.sessionType === 'group' && photo.roomId ? '🔍 Xem các phiên bản' : '🔍 Xem ảnh'}
+                            {photo.sessionType === 'group' && photo.source === 'history' ? '🔍 Xem các phiên bản' : '🔍 Xem ảnh'}
                           </button>
                         </div>
                       </div>
@@ -364,10 +383,42 @@ const ProfilePage = () => {
       <Modal
         title="Các phiên bản ảnh nhóm"
         open={Boolean(selectedGroupSession)}
-        onCancel={() => setSelectedGroupSession(null)}
+        onCancel={() => {
+          setSelectedGroupSession(null)
+          setGroupAlbum(null)
+          setGroupAlbumExpiryDelay(null)
+        }}
         footer={null}
         width={840}
       >
+        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-sm">
+            <ClockCircleOutlined className={groupAlbumExpired ? 'mt-0.5 text-slate-400' : 'mt-0.5 text-sky-600'} />
+            <div>
+              <p className="font-semibold text-slate-800">
+                {groupAlbumExpired
+                  ? (groupAlbum ? 'Album đã hết thời hạn lưu trữ' : 'Không có thông tin album')
+                  : 'Album kỷ niệm của buổi chụp nhóm'}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {groupAlbum
+                  ? `Thời hạn lưu đến ${formatDate(groupAlbum.expiresAt)}`
+                  : 'Không thể xác định đường dẫn thư mục lưu trữ.'}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="primary"
+            icon={<FolderOpenOutlined />}
+            disabled={!groupAlbum?.roomCode || groupAlbumExpired}
+            onClick={() => {
+              if (!groupAlbum?.roomCode) return
+              navigate(`/group/${encodeURIComponent(groupAlbum.roomCode)}/album`)
+            }}
+          >
+            {groupAlbumExpired ? 'Folder đã hết hạn' : 'Mở folder album'}
+          </Button>
+        </div>
         {groupVariantsLoading ? (
           <div className="flex justify-center py-12"><Spin /></div>
         ) : groupVariants.length ? (

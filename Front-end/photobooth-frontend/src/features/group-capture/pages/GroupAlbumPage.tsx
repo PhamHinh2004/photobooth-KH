@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { roomsApi, type RoomAlbumResponse } from '../api/rooms.api';
-import { Button, Typography, Card, Spin, Alert, Tag, Row, Col, Modal, message } from 'antd';
+import { useNavigate, useParams } from 'react-router-dom';
+import { message, Modal, Spin } from 'antd';
 import {
-  DownloadOutlined,
-  ClockCircleOutlined,
-  PictureOutlined,
-  VideoCameraOutlined,
-  FileGifOutlined,
-  LockOutlined,
-  ArrowLeftOutlined,
-} from '@ant-design/icons';
-
-const { Title, Text, Paragraph } = Typography;
+  ArrowLeft,
+  Clock3,
+  Download,
+  FolderHeart,
+  Image as ImageIcon,
+  LockKeyhole,
+  ShieldCheck,
+  Sparkles,
+  Video,
+  X,
+} from 'lucide-react';
+import { roomsApi, type RoomAlbumResponse } from '../api/rooms.api';
 
 export default function GroupAlbumPage() {
   const { code } = useParams<{ code: string }>();
@@ -20,69 +21,74 @@ export default function GroupAlbumPage() {
   const [loading, setLoading] = useState(true);
   const [album, setAlbum] = useState<RoomAlbumResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [previewMedia, setPreviewMedia] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [downloadingAll, setDownloadingAll] = useState(false);
+  const [diffDays, setDiffDays] = useState(0);
 
   useEffect(() => {
     async function fetchAlbum() {
-      if (!code) return;
+      if (!code) {
+        setErrorMsg('Mã phòng không hợp lệ.');
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       setErrorMsg(null);
       try {
         const data = await roomsApi.getAlbum(code);
         setAlbum(data);
-      } catch (err: any) {
-        setErrorMsg(err.message || 'Không thể truy cập thư mục ảnh nhóm');
+        const remainingTime = new Date(data.room.expiresAt).getTime() - Date.now();
+        setDiffDays(Math.max(0, Math.ceil(remainingTime / (1000 * 60 * 60 * 24))));
+      } catch (error) {
+        setErrorMsg(error instanceof Error ? error.message : 'Không thể truy cập album ảnh nhóm.');
       } finally {
         setLoading(false);
       }
     }
-    fetchAlbum();
+
+    void fetchAlbum();
   }, [code]);
 
-  // Tải file trực tiếp về máy
   const downloadFile = (url: string, filename: string) => {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.target = '_blank';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.target = '_blank';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
-  // Tải tất cả file
-  const handleDownloadAll = async () => {
-    if (!album) return;
+  const handleDownloadAll = () => {
+    if (!album || !code) return;
+
     setDownloadingAll(true);
     message.loading({ content: 'Đang chuẩn bị tải toàn bộ file...', key: 'dl' });
 
     let delay = 0;
-    // Tải toàn bộ ảnh
-    album.photos.forEach((photo, idx) => {
-      setTimeout(() => {
-        downloadFile(photo.url, `Photobooth_Photo_${code}_${idx + 1}.png`);
+    album.photos.forEach((photo, index) => {
+      window.setTimeout(() => {
+        downloadFile(photo.url, `Photobooth_Photo_${code}_${index + 1}.png`);
       }, delay);
       delay += 400;
     });
 
-    // Tải video
     if (album.recording?.url) {
-      setTimeout(() => {
+      window.setTimeout(() => {
         downloadFile(album.recording!.url, `Photobooth_Video_${code}.webm`);
       }, delay);
       delay += 400;
     }
 
-    // Tải GIF
     if (album.gif?.url) {
-      setTimeout(() => {
+      window.setTimeout(() => {
         downloadFile(album.gif!.url, `Photobooth_Gif_${code}.gif`);
       }, delay);
       delay += 400;
     }
 
-    setTimeout(() => {
+    window.setTimeout(() => {
       setDownloadingAll(false);
       message.success({ content: 'Đã gửi lệnh tải tất cả file về máy!', key: 'dl' });
     }, delay + 200);
@@ -90,213 +96,288 @@ export default function GroupAlbumPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4">
-        <Spin size="large" />
-        <Paragraph className="mt-4 text-slate-500 font-medium">Đang tải thư mục lưu trữ ảnh nhóm...</Paragraph>
-      </div>
+      <main className="mx-auto flex min-h-[65vh] w-full max-w-6xl items-center justify-center px-4 pb-16 pt-24 md:px-8 md:pt-28">
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/75 px-10 py-12 text-center shadow-[0_16px_50px_rgba(45,55,72,0.08)] backdrop-blur-xl">
+          <Spin size="large" />
+          <p className="text-sm font-medium text-slate-500">Đang mở album kỷ niệm...</p>
+        </div>
+      </main>
     );
   }
 
   if (errorMsg) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4">
-        <Card className="max-w-md w-full text-center shadow-lg rounded-2xl border-rose-100">
-          <div className="w-16 h-16 mx-auto mb-4 bg-rose-50 rounded-full flex items-center justify-center text-rose-500 text-2xl">
-            <LockOutlined />
+      <main className="mx-auto flex min-h-[65vh] w-full max-w-6xl items-center justify-center px-4 pb-16 pt-24 md:px-8 md:pt-28">
+        <section className="w-full max-w-lg rounded-3xl border border-white/70 bg-white/85 p-8 text-center shadow-[0_16px_50px_rgba(45,55,72,0.1)] backdrop-blur-xl sm:p-10">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+            <LockKeyhole size={28} />
           </div>
-          <Title level={4} className="text-slate-800">Không thể truy cập thư mục</Title>
-          <Paragraph className="text-slate-500 mb-6">{errorMsg}</Paragraph>
-          <Button type="primary" onClick={() => navigate('/')} icon={<ArrowLeftOutlined />}>
-            Về Trang Chủ
-          </Button>
-        </Card>
-      </div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-rose-500">Không thể mở album</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Album không khả dụng</h1>
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mt-7 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/20 transition hover:-translate-y-0.5 hover:shadow-pink-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
+          >
+            <ArrowLeft size={17} />
+            Về trang chủ
+          </button>
+        </section>
+      </main>
     );
   }
 
-  if (!album) return null;
+  if (!album || !code) return null;
 
   const expireDate = new Date(album.room.expiresAt);
-  const diffDays = Math.max(0, Math.ceil((expireDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+  const expiryLabel = `${expireDate.toLocaleDateString('vi-VN')} lúc ${expireDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+  const editPolicyLabel = {
+    host_only: 'Trưởng nhóm chỉnh sửa',
+    all_participants: 'Mỗi thành viên có ảnh riêng',
+    collaborative: 'Cùng chỉnh sửa canvas',
+  }[album.room.editPolicy];
+  const hasDownloadableFiles = album.photos.length > 0 || Boolean(album.recording?.url || album.gif?.url);
 
   return (
-    <div className="min-h-screen bg-slate-50/60 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        {/* Header Banner */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Tag color="purple" className="px-3 py-1 text-sm font-semibold rounded-full">
-                Phòng #{album.room.roomCode}
-              </Tag>
-              <Tag color="cyan" className="px-3 py-1 text-sm rounded-full">
-                {album.room.editPolicy === 'host_only' && '1 ảnh (Trưởng nhóm edit)'}
-                {album.room.editPolicy === 'all_participants' && `${album.photos.length} ảnh (Tất cả tự edit)`}
-                {album.room.editPolicy === 'collaborative' && '1 ảnh (Cùng edit canvas)'}
-              </Tag>
+    <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-24 md:px-8 md:pt-28">
+      <div className="space-y-6 md:space-y-7">
+        <header className="relative isolate overflow-hidden rounded-[28px] border border-white/80 bg-white/85 p-6 shadow-[0_18px_60px_rgba(45,55,72,0.09)] backdrop-blur-xl sm:p-8 lg:p-10">
+          <div className="pointer-events-none absolute -right-20 -top-28 -z-10 h-72 w-72 rounded-full bg-fuchsia-200/50 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-36 left-1/3 -z-10 h-64 w-64 rounded-full bg-sky-200/50 blur-3xl" />
+
+          <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+              >
+                <ArrowLeft size={15} />
+                Quay lại
+              </button>
+
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 ring-1 ring-inset ring-sky-100">
+                  <FolderHeart size={14} />
+                  PHÒNG {album.room.roomCode}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-50 px-3 py-1.5 text-xs font-semibold text-fuchsia-700 ring-1 ring-inset ring-fuchsia-100">
+                  <ImageIcon size={14} />
+                  {album.photos.length} ảnh
+                </span>
+              </div>
+
+              <h1 className="max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
+                {album.room.name || 'Album kỷ niệm nhóm'}
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 sm:text-base">
+                Tất cả khoảnh khắc trong buổi chụp được lưu tại đây để cả nhóm cùng xem và tải về.
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck size={15} className="text-emerald-500" />
+                  Chỉ thành viên trong phòng
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles size={15} className="text-violet-500" />
+                  {editPolicyLabel}
+                </span>
+              </div>
             </div>
-            <Title level={2} className="!mb-1 text-slate-800">
-              📁 Thư Mục Lưu Trữ Kỷ Niệm Nhóm
-            </Title>
-            <Text type="secondary" className="text-sm">
-              Chỉ dành cho các thành viên đã tham gia buổi chụp này.
-            </Text>
+
+            <button
+              type="button"
+              onClick={handleDownloadAll}
+              disabled={downloadingAll || !hasDownloadableFiles}
+              className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/20 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+            >
+              <Download size={17} />
+              {downloadingAll ? 'Đang chuẩn bị...' : 'Tải toàn bộ album'}
+            </button>
+          </div>
+        </header>
+
+        <aside className="flex flex-col gap-4 rounded-2xl border border-amber-200/80 bg-amber-50/90 p-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
+          <div className="flex gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 shadow-sm">
+              <Clock3 size={18} />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-amber-900">
+                Album còn lưu trữ {diffDays} ngày
+              </h2>
+              <p className="mt-1 text-xs leading-5 text-amber-800/80">
+                Album sẽ tự động xóa sau thời hạn lưu trữ. Hãy tải ảnh và video về máy trước khi hết hạn.
+              </p>
+            </div>
+          </div>
+          <p className="shrink-0 pl-12 text-xs font-semibold text-amber-800 sm:pl-0 sm:pt-2">
+            Hết hạn {expiryLabel}
+          </p>
+        </aside>
+
+        <section className="overflow-hidden rounded-[28px] border border-white/80 bg-white/90 shadow-[0_16px_50px_rgba(45,55,72,0.07)] backdrop-blur-xl">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-100 to-fuchsia-100 text-violet-700">
+                <ImageIcon size={19} />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Ảnh kỷ niệm</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{album.photos.length} tấm ảnh trong album</p>
+              </div>
+            </div>
+            <span className="w-fit rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+              {album.photos.length} ảnh
+            </span>
           </div>
 
-          <Button
-            type="primary"
-            size="large"
-            icon={<DownloadOutlined />}
-            loading={downloadingAll}
-            onClick={handleDownloadAll}
-            className="h-12 px-6 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 border-none shadow-md shadow-indigo-100"
-          >
-            Tải Toàn Bộ Album (Ảnh + Video + GIF)
-          </Button>
-        </div>
-
-        {/* Cảnh báo 7 ngày */}
-        <Alert
-          message={
-            <div className="flex items-center gap-2 text-rose-700 font-bold">
-              <ClockCircleOutlined className="text-lg" />
-              <span>Thời gian lưu trữ: Còn {diffDays} ngày (Hết hạn vào {expireDate.toLocaleDateString('vi-VN')} {expireDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})</span>
-            </div>
-          }
-          description="⚠️ Lưu ý: Vì lý do bảo mật và tối ưu dung lượng, thư mục này sẽ tự động xóa vĩnh viễn sau 7 ngày kể từ khi hoàn tất. Quý khách vui lòng tải toàn bộ ảnh, video và gif về máy của mình sớm!"
-          type="warning"
-          showIcon={false}
-          className="rounded-2xl border-amber-200 bg-amber-50/80 p-4"
-        />
-
-        {/* Danh sách Ảnh Hoàn Tất */}
-        <Card
-          className="rounded-3xl shadow-sm border-slate-100"
-          title={
-            <div className="flex items-center gap-2 text-slate-800 font-bold">
-              <PictureOutlined className="text-indigo-600 text-lg" />
-              <span>Bộ Ảnh Kỷ Niệm Hoàn Chỉnh ({album.photos.length})</span>
-            </div>
-          }
-        >
-          <Row gutter={[20, 20]}>
-            {album.photos.map((photo, index) => (
-              <Col xs={24} sm={12} md={8} key={photo.id}>
-                <div className="group relative bg-slate-100 rounded-2xl overflow-hidden border border-slate-200/80 shadow-sm transition hover:shadow-md">
-                  <div
-                    className="aspect-[3/4] cursor-pointer overflow-hidden bg-slate-200 flex items-center justify-center"
-                    onClick={() => setPreviewMedia({ url: photo.url, type: 'image' })}
+          {album.photos.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 sm:gap-4 sm:p-6 lg:grid-cols-4">
+              {album.photos.map((photo, index) => (
+                <article
+                  key={photo.id}
+                  className="group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPreviewUrl(photo.url)}
+                    aria-label={`Xem ảnh ${index + 1} của ${photo.ownerName}`}
+                    className="relative block aspect-[3/4] w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-slate-100 via-slate-50 to-fuchsia-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-sky-500"
                   >
                     <img
                       src={photo.url}
-                      alt={`Ảnh ${index + 1}`}
-                      className="w-full h-full object-contain transition duration-300 group-hover:scale-105"
+                      alt={`Ảnh ${index + 1} của ${photo.ownerName}`}
                       loading="lazy"
+                      className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
                     />
-                  </div>
-                  <div className="p-3 bg-white flex items-center justify-between">
-                    <div>
-                      <Text strong className="text-xs text-slate-700 block truncate max-w-[120px]">
-                        {photo.ownerName}
-                      </Text>
-                      <Text type="secondary" className="text-[11px]">
-                        Ảnh #{index + 1}
-                      </Text>
+                    <span className="absolute left-2.5 top-2.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur">
+                      ẢNH {String(index + 1).padStart(2, '0')}
+                    </span>
+                  </button>
+                  <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-3.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-800">{photo.ownerName}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">Thành viên</p>
                     </div>
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<DownloadOutlined className="text-indigo-600 text-base" />}
+                    <button
+                      type="button"
                       onClick={() => downloadFile(photo.url, `Photobooth_${code}_photo_${index + 1}.png`)}
-                    />
+                      aria-label={`Tải ảnh ${index + 1}`}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-700 transition hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                    >
+                      <Download size={16} />
+                    </button>
                   </div>
-                </div>
-              </Col>
-            ))}
-          </Row>
-        </Card>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center px-6 py-16 text-center">
+              <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <ImageIcon size={27} />
+              </span>
+              <h3 className="text-sm font-bold text-slate-700">Chưa có ảnh trong album</h3>
+              <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Ảnh hoàn chỉnh sẽ xuất hiện tại đây sau khi buổi chụp kết thúc.</p>
+            </div>
+          )}
+        </section>
 
-        {/* Video & GIF Hậu Trường */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Video Hậu Trường */}
-          <Card
-            className="rounded-3xl shadow-sm border-slate-100"
-            title={
-              <div className="flex items-center gap-2 text-slate-800 font-bold">
-                <VideoCameraOutlined className="text-purple-600 text-lg" />
-                <span>Video Hậu Trường (Behind The Scenes)</span>
+        <section className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <article className="overflow-hidden rounded-[26px] border border-white/80 bg-white/90 shadow-[0_16px_50px_rgba(45,55,72,0.07)] backdrop-blur-xl">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                <Video size={19} />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Video hậu trường</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Những khoảnh khắc phía sau buổi chụp</p>
               </div>
-            }
-          >
-            {album.recording?.url ? (
-              <div className="space-y-4">
-                <div className="rounded-2xl overflow-hidden bg-black aspect-video flex items-center justify-center">
-                  <video src={album.recording.url} controls className="w-full h-full object-contain" />
+            </div>
+            <div className="p-4 sm:p-5">
+              {album.recording?.url ? (
+                <>
+                  <div className="aspect-video overflow-hidden rounded-2xl bg-slate-950">
+                    <video src={album.recording.url} controls className="h-full w-full object-contain" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => downloadFile(album.recording!.url, `Photobooth_${code}_video.webm`)}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                  >
+                    <Download size={15} />
+                    Tải video (.webm)
+                  </button>
+                </>
+              ) : (
+                <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-slate-50 text-center">
+                  <Video size={23} className="text-slate-300" />
+                  <p className="mt-2 text-xs font-medium text-slate-500">Buổi chụp này không có video</p>
                 </div>
-                <Button
-                  block
-                  icon={<DownloadOutlined />}
-                  onClick={() => downloadFile(album.recording!.url, `Photobooth_${code}_video.webm`)}
-                  className="rounded-xl font-medium"
-                >
-                  Tải Video Hậu Trường (.webm)
-                </Button>
-              </div>
-            ) : (
-              <div className="py-12 text-center text-slate-400">Không có video hậu trường cho buổi chụp này</div>
-            )}
-          </Card>
+              )}
+            </div>
+          </article>
 
-          {/* GIF Hậu Trường */}
-          <Card
-            className="rounded-3xl shadow-sm border-slate-100"
-            title={
-              <div className="flex items-center gap-2 text-slate-800 font-bold">
-                <FileGifOutlined className="text-pink-600 text-lg" />
-                <span>Animation GIF Nhóm</span>
+          <article className="overflow-hidden rounded-[26px] border border-white/80 bg-white/90 shadow-[0_16px_50px_rgba(45,55,72,0.07)] backdrop-blur-xl">
+            <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-50 text-pink-600">
+                <Sparkles size={19} />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Ảnh động GIF</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Chia sẻ khoảnh khắc chuyển động</p>
               </div>
-            }
-          >
-            {album.gif?.url ? (
-              <div className="space-y-4">
-                <div
-                  className="rounded-2xl overflow-hidden bg-slate-100 aspect-video flex items-center justify-center cursor-pointer"
-                  onClick={() => setPreviewMedia({ url: album.gif!.url, type: 'image' })}
-                >
-                  <img src={album.gif.url} alt="GIF" className="w-full h-full object-contain" />
+            </div>
+            <div className="p-4 sm:p-5">
+              {album.gif?.url ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewUrl(album.gif!.url)}
+                    aria-label="Xem ảnh GIF"
+                    className="block aspect-video w-full overflow-hidden rounded-2xl bg-gradient-to-br from-pink-50 to-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
+                  >
+                    <img src={album.gif.url} alt="Ảnh động GIF của nhóm" className="h-full w-full object-contain" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadFile(album.gif!.url, `Photobooth_${code}_animation.gif`)}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-pink-200 hover:bg-pink-50 hover:text-pink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
+                  >
+                    <Download size={15} />
+                    Tải ảnh GIF
+                  </button>
+                </>
+              ) : (
+                <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-slate-50 text-center">
+                  <Sparkles size={23} className="text-slate-300" />
+                  <p className="mt-2 text-xs font-medium text-slate-500">Buổi chụp này không có ảnh GIF</p>
                 </div>
-                <Button
-                  block
-                  icon={<DownloadOutlined />}
-                  onClick={() => downloadFile(album.gif!.url, `Photobooth_${code}_animation.gif`)}
-                  className="rounded-xl font-medium"
-                >
-                  Tải Ảnh Động GIF (.gif)
-                </Button>
-              </div>
-            ) : (
-              <div className="py-12 text-center text-slate-400">Không có GIF cho buổi chụp này</div>
-            )}
-          </Card>
-        </div>
+              )}
+            </div>
+          </article>
+        </section>
       </div>
 
-      {/* Modal Preview phóng to */}
       <Modal
-        open={!!previewMedia}
+        open={Boolean(previewUrl)}
         footer={null}
-        onCancel={() => setPreviewMedia(null)}
-        width={700}
+        onCancel={() => setPreviewUrl(null)}
+        width={900}
         centered
-        className="rounded-3xl overflow-hidden"
+        closeIcon={<X size={18} />}
+        styles={{ root: { borderRadius: 24, overflow: 'hidden' }, body: { padding: 8 } }}
       >
-        {previewMedia && (
-          <div className="p-2 flex items-center justify-center">
-            <img src={previewMedia.url} alt="Preview" className="max-h-[80vh] w-auto object-contain rounded-xl" />
-          </div>
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="Ảnh xem trước"
+            className="mx-auto max-h-[82vh] w-auto max-w-full rounded-xl object-contain"
+          />
         )}
       </Modal>
-    </div>
+    </main>
   );
 }
-

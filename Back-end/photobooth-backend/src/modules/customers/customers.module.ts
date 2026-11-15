@@ -6,11 +6,24 @@ import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
 import { Customer } from './entities/customer.entity';
 import { PhotoSession } from './entities/photo-session.entity';
+import { SessionResult } from '../session-results/entities/session-result.entity';
+import { RoomParticipant } from '../rooms/entities/room-participant.entity';
+import { Room } from '../rooms/entities/room.entity';
 
 import { StorageModule } from '../storage/storage.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Customer, Account, PhotoSession]), StorageModule],
+  imports: [
+    TypeOrmModule.forFeature([
+      Customer,
+      Account,
+      PhotoSession,
+      SessionResult,
+      RoomParticipant,
+      Room,
+    ]),
+    StorageModule,
+  ],
   controllers: [CustomersController, AdminCustomersController],
   providers: [CustomersService],
   exports: [CustomersService, TypeOrmModule],

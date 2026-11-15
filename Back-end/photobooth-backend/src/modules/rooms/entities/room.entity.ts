@@ -45,6 +45,12 @@ export class Room {
   @Column({ type: 'int', default: 5 })
   countdown_seconds: number;
 
+  @Column({ type: 'int', default: 120 })
+  lobby_timeout_seconds: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lobby_expires_at: Date | null;
+
   @Column({ type: 'varchar', nullable: true })
   livekit_room_name: string | null;
 

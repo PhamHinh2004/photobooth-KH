@@ -115,7 +115,7 @@ function drawComposedGifFrame(
 }
 
 interface GroupPostProduction {
-  photoUrl: string;
+  slotPhotoUrls: string[];
   frame: Frame;
   recordingId?: string;
   gifId?: string;
@@ -146,6 +146,8 @@ export default function GroupStudioPage() {
   const [livekitRoomObj, setLivekitRoomObj] = useState<LiveKitRoomObj | null>(null);
   const [connectedCameraCount, setConnectedCameraCount] = useState(0);
   const [flash, setFlash] = useState(false);
+  const [editingPreparationProgress, setEditingPreparationProgress] = useState({ readyCount: 0, totalCount: 0 });
+  const [isLocallyPreparedForEditing, setIsLocallyPreparedForEditing] = useState(false);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const canCreateGroupMedia = isHost || currentRoom?.edit_policy === 'all_participants';
@@ -157,9 +159,9 @@ export default function GroupStudioPage() {
   const livekitRoomRef = useRef<LiveKitRoomObj | null>(null);
 
   useEffect(() => {
-    if (!postProduction?.photoUrl) return;
-    return () => URL.revokeObjectURL(postProduction.photoUrl);
-  }, [postProduction?.photoUrl]);
+    if (!postProduction?.slotPhotoUrls.length) return;
+    return () => postProduction.slotPhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+  }, [postProduction?.slotPhotoUrls]);
 
   // Recording refs
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -432,6 +434,21 @@ export default function GroupStudioPage() {
         }
       });
 
+      sk.on('room:editing_progress', (progress: { readyCount: number; totalCount: number }) => {
+        if (!isCancelled) {
+          setEditingPreparationProgress({
+            readyCount: progress.readyCount,
+            totalCount: progress.totalCount,
+          });
+        }
+      });
+
+      sk.on('room:editing_ready', () => {
+        if (!isCancelled && captureRoom.edit_policy === 'all_participants') {
+          setPhase('editing');
+        }
+      });
+
       sk.on('room:all_captured', async ({ roomId, slots }: any) => {
         const canEditResult = isHost || captureRoom.edit_policy === 'all_participants';
         if (!canEditResult) {
@@ -447,13 +464,11 @@ export default function GroupStudioPage() {
           const frame = frames.find(f => f.id === frameId);
           if (!frame) throw new Error('Không tìm thấy khung trên hệ thống');
 
-          const images = await Promise.all(
-            slots.map(async (slot: any) => {
-              const blob = await roomsApi.getCapture(roomId, slot.slotIndex);
-              // @ts-ignore
-              return createImageBitmap(blob);
-            })
+          const orderedSlots = [...slots].sort((a: { slotIndex: number }, b: { slotIndex: number }) => a.slotIndex - b.slotIndex);
+          const captureBlobs = await Promise.all(
+            orderedSlots.map((slot: { slotIndex: number }) => roomsApi.getCapture(roomId, slot.slotIndex))
           );
+          const images = await Promise.all(captureBlobs.map((blob) => createImageBitmap(blob)));
 
           if (isCancelled) return;
           const { originalBlob } = await composeGroupPhoto({
@@ -554,12 +569,24 @@ export default function GroupStudioPage() {
             return;
           }
           setPostProduction({
-            photoUrl: URL.createObjectURL(originalBlob),
+            slotPhotoUrls: captureBlobs.map((blob) => URL.createObjectURL(blob)),
             frame,
             recordingId: videoId,
             gifId,
           });
-          setPhase('editing');
+          if (captureRoom.edit_policy === 'all_participants') {
+            setIsLocallyPreparedForEditing(true);
+            sk?.emit(
+              'room:editing_prepared',
+              { roomId },
+              (progress: { readyCount?: number; totalCount?: number; message?: string } | undefined) => {
+                if (!progress?.message) return;
+                message.error(progress.message);
+              },
+            );
+          } else {
+            setPhase('editing');
+          }
         } catch (e: any) {
           if (!isCancelled) {
             message.error(e.message || 'Lỗi ghép ảnh');
@@ -625,9 +652,9 @@ export default function GroupStudioPage() {
     return (
       <main className="mx-auto min-h-screen w-full max-w-7xl px-4 pb-6 pt-24 sm:px-6 md:pt-28">
         <FilterScreen
-          photos={[postProduction.photoUrl]}
+          photos={postProduction.slotPhotoUrls}
           frame={postProduction.frame}
-          precomposed
+          enableBackgroundRemoval
           onBack={() => setPhase('idle')}
           onNext={async (processedCanvas, originalCanvas) => {
             if (!currentRoom) return;
@@ -743,9 +770,19 @@ export default function GroupStudioPage() {
                     : isWaitingForHost
                       ? 'Đang chờ trưởng phòng chỉnh sửa ảnh nhóm...'
                       : currentRoom?.edit_policy === 'all_participants'
-                        ? 'Đang chuẩn bị ảnh riêng của bạn để chỉnh sửa...'
+                        ? isLocallyPreparedForEditing
+                          ? 'Đang đồng bộ với các thành viên trước khi mở chỉnh sửa...'
+                          : 'Đang chuẩn bị ảnh riêng của bạn để chỉnh sửa...'
                         : 'Đang chuẩn bị ảnh hậu kỳ...'}
                 </div>
+                {phase === 'composing' &&
+                  currentRoom?.edit_policy === 'all_participants' &&
+                  isLocallyPreparedForEditing &&
+                  editingPreparationProgress.totalCount > 0 && (
+                    <div className="mt-2 text-sm text-white/80">
+                      Đã chuẩn bị {editingPreparationProgress.readyCount}/{editingPreparationProgress.totalCount} thành viên
+                    </div>
+                  )}
               </div>
             )}
           </Card>

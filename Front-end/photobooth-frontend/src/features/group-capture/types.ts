@@ -28,6 +28,8 @@ export interface Room {
   host_account_id: string;
   max_participants: number; 
   countdown_seconds: number;
+  lobby_timeout_seconds: number;
+  lobby_expires_at: string | null;
   status: RoomStatus; 
   expires_at: string; // ISO
   participants?: Participant[];
