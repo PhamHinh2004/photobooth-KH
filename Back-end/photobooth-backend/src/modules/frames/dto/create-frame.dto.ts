@@ -1,6 +1,6 @@
 import { IsEnum, IsNumber, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { SessionTypeSupported, FrameAspectRatio } from '../entities/frame.entity';
+import { SessionTypeSupported, FrameAspectRatio, SubscriptionTier } from '../entities/frame.entity';
 
 export class CreateFrameDto {
   @IsString()
@@ -13,6 +13,10 @@ export class CreateFrameDto {
   @IsOptional()
   @IsEnum(SessionTypeSupported)
   session_type_supported?: SessionTypeSupported = SessionTypeSupported.BOTH;
+
+  @IsOptional()
+  @IsEnum(SubscriptionTier)
+  required_tier?: SubscriptionTier = SubscriptionTier.FREE;
 
   @IsOptional()
   @IsNumber()

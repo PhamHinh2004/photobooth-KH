@@ -1,5 +1,7 @@
-import { ConflictException,
-Injectable, BadRequestException, ForbiddenException, GoneException, NotFoundException, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable, BadRequestException, ForbiddenException, GoneException, NotFoundException, Logger
+} from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
@@ -22,6 +24,7 @@ import { StorageService } from '../storage/storage.service';
 import { Photo, MediaType, PhotoStatus } from '../photos/entities/photo.entity';
 import { SessionResult, SessionResultStatus, SessionType } from '../session-results/entities/session-result.entity';
 import { CustomersService } from '../customers/customers.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { Recording } from '../recordings/entities/recording.entity';
 import { Gif } from '../gifs/entities/gif.entity';
 
@@ -49,8 +52,8 @@ type SharedEditOperation =
 
 function getPngDimensions(buffer: Buffer) {
   if (buffer.length < 24 ||
-      buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
-      buffer.subarray(12, 16).toString('ascii') !== 'IHDR') {
+    buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+    buffer.subarray(12, 16).toString('ascii') !== 'IHDR') {
     return null;
   }
   return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
@@ -85,6 +88,7 @@ export class RoomsService {
     private readonly captureStore: RoomCaptureStore,
     private readonly eventEmitter: EventEmitter2,
     private readonly customersService: CustomersService,
+    private readonly subscriptionsService: SubscriptionsService,
   ) { }
 
   async getLivekitToken(roomId: string, accountId: string) {
@@ -261,7 +265,20 @@ export class RoomsService {
     };
   }
 
-  async selectFrame(roomId: string, frameId: string) {
+  async selectFrame(roomId: string, frameId: string, actorAccountId?: string) {
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (actorAccountId && room.host_account_id !== actorAccountId) {
+      throw new ForbiddenException('Chỉ chủ phòng được chọn mẫu frame cho phòng chụp nhóm');
+    }
+
+    // Kiểm tra đặc quyền gói thuê bao của Chủ phòng: Host có Plus/Pro thì cả phòng LiveKit được mở khóa
+    await this.subscriptionsService.assertCanUseFrame(
+      room.host_account_id,
+      frameId,
+      'mở khóa mẫu frame này cho phòng chụp nhóm',
+    );
+
     this.frameSelectionStore.set(roomId, frameId);
     this.eventEmitter.emit('room.frame_selected', { roomId, frameId });
     return { roomId, frameId };
@@ -599,44 +616,44 @@ export class RoomsService {
     }
     const baseDimensions = getPngDimensions(baseImage);
     if (!baseDimensions || baseImage.length > 50 * 1024 * 1024 ||
-        baseDimensions.width !== frame.layout_config.canvas_width ||
-        baseDimensions.height !== frame.layout_config.canvas_height) {
+      baseDimensions.width !== frame.layout_config.canvas_width ||
+      baseDimensions.height !== frame.layout_config.canvas_height) {
       throw new BadRequestException('Ảnh nền phải là PNG hợp lệ và không vượt quá 50 MB');
     }
 
     const baseImageUrl = await this.storageService.uploadFile('photos/group/shared-base', baseImage, 'png');
     const document = existing
       ? Object.assign(existing, {
-          baseImageUrl,
-          frameImageUrl: frame.image_url,
-          baseIncludesFrame: false,
-          frameId,
-          recordingId: recordingId ?? null,
-          gifId: gifId ?? null,
-          canvasWidth: frame.layout_config.canvas_width,
-          canvasHeight: frame.layout_config.canvas_height,
-          objects: [],
-          seq: 0,
-          status: SharedDocumentStatus.EDITING,
-          editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
-          finalImageUrl: null,
-        })
+        baseImageUrl,
+        frameImageUrl: frame.image_url,
+        baseIncludesFrame: false,
+        frameId,
+        recordingId: recordingId ?? null,
+        gifId: gifId ?? null,
+        canvasWidth: frame.layout_config.canvas_width,
+        canvasHeight: frame.layout_config.canvas_height,
+        objects: [],
+        seq: 0,
+        status: SharedDocumentStatus.EDITING,
+        editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+        finalImageUrl: null,
+      })
       : this.sharedDocumentRepository.create({
-          roomId,
-          baseImageUrl,
-          frameImageUrl: frame.image_url,
-          baseIncludesFrame: false,
-          frameId,
-          recordingId: recordingId ?? null,
-          gifId: gifId ?? null,
-          canvasWidth: frame.layout_config.canvas_width,
-          canvasHeight: frame.layout_config.canvas_height,
-          objects: [],
-          seq: 0,
-          status: SharedDocumentStatus.EDITING,
-          editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
-          finalImageUrl: null,
-        });
+        roomId,
+        baseImageUrl,
+        frameImageUrl: frame.image_url,
+        baseIncludesFrame: false,
+        frameId,
+        recordingId: recordingId ?? null,
+        gifId: gifId ?? null,
+        canvasWidth: frame.layout_config.canvas_width,
+        canvasHeight: frame.layout_config.canvas_height,
+        objects: [],
+        seq: 0,
+        status: SharedDocumentStatus.EDITING,
+        editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+        finalImageUrl: null,
+      });
     const saved = await this.sharedDocumentRepository.save(document);
     this.eventEmitter.emit('room.shared_edit_ready', { roomId });
     return saved;
@@ -694,7 +711,7 @@ export class RoomsService {
       if (operation.type === 'add') {
         const draft = operation.object;
         if (!draft || typeof draft.id !== 'string' || draft.id.length > 64 ||
-            objects.some((object) => object.id === draft.id)) {
+          objects.some((object) => object.id === draft.id)) {
           throw new BadRequestException('Mã đối tượng không hợp lệ hoặc đã tồn tại');
         }
         if (objects.length >= 150 || objects.filter((object) => object.createdBy === accountId).length >= 30) {
@@ -732,8 +749,8 @@ export class RoomsService {
             }
           } else if (key === 'value') {
             if (typeof value !== 'string' || value.length > 60 ||
-                current.type === 'image' ||
-                (current.type === 'sticker' && !SHARED_STICKERS.has(value))) {
+              current.type === 'image' ||
+              (current.type === 'sticker' && !SHARED_STICKERS.has(value))) {
               throw new BadRequestException('Nội dung đối tượng không hợp lệ');
             }
           } else if (key === 'color') {
@@ -825,7 +842,7 @@ export class RoomsService {
       }
       const finalDimensions = getPngDimensions(file);
       if (!finalDimensions || finalDimensions.width !== document.canvasWidth ||
-          finalDimensions.height !== document.canvasHeight) {
+        finalDimensions.height !== document.canvasHeight) {
         throw new BadRequestException('Kích thước ảnh kết quả không khớp với canvas');
       }
       if (accountId !== room.host_account_id && Date.now() < document.editEndsAt.getTime()) {
@@ -905,12 +922,12 @@ export class RoomsService {
       throw new BadRequestException('Loại đối tượng không hợp lệ');
     }
     if (typeof object.id !== 'string' || typeof object.value !== 'string' ||
-        object.value.length > (object.type === 'image' ? 1000 : 60) ||
-        !Number.isFinite(object.x) || object.x < 0 || object.x > 1 ||
-        !Number.isFinite(object.y) || object.y < 0 || object.y > 1 ||
-        !Number.isFinite(object.fontSize) || object.fontSize < 16 || object.fontSize > 400 ||
-        !Number.isFinite(object.rotation) || Math.abs(object.rotation) > 360 ||
-        (object.flipX !== undefined && typeof object.flipX !== 'boolean')) {
+      object.value.length > (object.type === 'image' ? 1000 : 60) ||
+      !Number.isFinite(object.x) || object.x < 0 || object.x > 1 ||
+      !Number.isFinite(object.y) || object.y < 0 || object.y > 1 ||
+      !Number.isFinite(object.fontSize) || object.fontSize < 16 || object.fontSize > 400 ||
+      !Number.isFinite(object.rotation) || Math.abs(object.rotation) > 360 ||
+      (object.flipX !== undefined && typeof object.flipX !== 'boolean')) {
       throw new BadRequestException('Dữ liệu đối tượng không hợp lệ');
     }
     if (object.type === 'sticker' && !SHARED_STICKERS.has(object.value)) {
@@ -933,7 +950,7 @@ export class RoomsService {
       }
     }
     if (object.type === 'image' &&
-        (!this.storageService.isPublicUrlInFolder(object.value, 'photos/group/shared-edit-assets'))) {
+      (!this.storageService.isPublicUrlInFolder(object.value, 'photos/group/shared-edit-assets'))) {
       throw new BadRequestException('Icon không hợp lệ');
     }
   }
@@ -996,11 +1013,11 @@ export class RoomsService {
     if (resultCount >= room.max_participants) {
       await this.roomRepository.update(roomId, { status: RoomStatus.COMPLETED, completed_at: new Date() });
       if (frameId) {
-      try {
-        await this.frameRepository.increment({ id: frameId }, 'usage_count', 1);
-      } catch {}
-    }
-    this.frameSelectionStore.clear(roomId);
+        try {
+          await this.frameRepository.increment({ id: frameId }, 'usage_count', 1);
+        } catch { }
+      }
+      this.frameSelectionStore.clear(roomId);
       const participants = await this.participantRepository.find({
         where: { room_id: roomId },
         relations: { account: true },
@@ -1109,7 +1126,7 @@ export class RoomsService {
     if (frameId) {
       try {
         await this.frameRepository.increment({ id: frameId }, 'usage_count', 1);
-      } catch {}
+      } catch { }
     }
     this.frameSelectionStore.clear(roomId);
     const sequence = this.captureSequences.get(roomId);
@@ -1276,16 +1293,16 @@ export class RoomsService {
 
         for (const res of results) {
           if (res.photo?.processed_file_url) {
-            await this.storageService.deleteFile(res.photo.processed_file_url).catch(() => {});
+            await this.storageService.deleteFile(res.photo.processed_file_url).catch(() => { });
           }
           if (res.photo?.original_file_url) {
-            await this.storageService.deleteFile(res.photo.original_file_url).catch(() => {});
+            await this.storageService.deleteFile(res.photo.original_file_url).catch(() => { });
           }
           if (res.recording?.file_url) {
-            await this.storageService.deleteFile(res.recording.file_url).catch(() => {});
+            await this.storageService.deleteFile(res.recording.file_url).catch(() => { });
           }
           if (res.gif?.image_url) {
-            await this.storageService.deleteFile(res.gif.image_url).catch(() => {});
+            await this.storageService.deleteFile(res.gif.image_url).catch(() => { });
           }
         }
 

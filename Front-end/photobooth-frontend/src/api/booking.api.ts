@@ -13,6 +13,9 @@ export interface PriceBreakdownResponse {
   subtotal: number
   addons_total?: number
   discount_total: number
+  vip_discount_amount?: number
+  vip_tier?: string
+  free_frames_limit?: number
   travel_fee: number
   total: number
   duration_hours: number

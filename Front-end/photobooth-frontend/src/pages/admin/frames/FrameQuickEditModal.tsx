@@ -41,6 +41,7 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
         name: frame.name,
         type_style_id: frame.type_style_id || undefined,
         session_type_supported: frame.session_type_supported || 'both',
+        required_tier: frame.required_tier || 'free',
         aspect_ratio: frame.aspect_ratio || undefined,
         sort_order: frame.sort_order ?? 0,
         is_active: Boolean(frame.is_active),
@@ -68,6 +69,7 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
       name: values.name.trim(),
       type_style_id: values.type_style_id || null,
       session_type_supported: values.session_type_supported,
+      required_tier: values.required_tier || 'free',
       aspect_ratio: values.aspect_ratio,
       sort_order: Number(values.sort_order) || 0,
       is_active: Boolean(values.is_active),
@@ -175,6 +177,19 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
             <InputNumber min={0} max={99999} className="w-full" />
           </Form.Item>
         </div>
+
+        <Form.Item
+          name="required_tier"
+          label={<span className="text-xs font-bold text-gray-700">Hạng thành viên yêu cầu (Gói thuê bao)</span>}
+        >
+          <Select
+            options={[
+              { label: 'Miễn phí (Free - Tất cả khách)', value: 'free' },
+              { label: 'KH Plus (Cần gói Plus hoặc Pro)', value: 'plus' },
+              { label: 'KH Pro VIP (Chỉ dành cho gói Pro)', value: 'pro' },
+            ]}
+          />
+        </Form.Item>
 
         <div className="flex items-center justify-between p-3.5 bg-gray-50 rounded-xl border border-gray-100 mt-2">
           <div>

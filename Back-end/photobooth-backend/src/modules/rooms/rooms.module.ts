@@ -19,6 +19,7 @@ import { Recording } from '../recordings/entities/recording.entity';
 import { Gif } from '../gifs/entities/gif.entity';
 import { RedisModule } from '../redis/redis.module';
 import { CustomersModule } from '../customers/customers.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { CustomersModule } from '../customers/customers.module';
     StorageModule,
     CustomersModule,
     RedisModule,
+    SubscriptionsModule,
   ],
   controllers: [RoomsController],
   providers: [RoomsService, RoomGateway, RoomFrameSelectionStore, RoomCaptureStore],

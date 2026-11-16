@@ -26,6 +26,7 @@ export interface AdminFrameItem {
   rating: number;
   rating_count: number;
   is_active: boolean;
+  required_tier?: 'free' | 'plus' | 'pro';
   sort_order: number;
   usage_count: number;
   type_style_id?: string | null;
@@ -48,6 +49,7 @@ export interface AdminFrameQueryParams {
   search?: string;
   typeStyleId?: string;
   sessionType?: 'single' | 'group' | 'both';
+  requiredTier?: 'free' | 'plus' | 'pro';
   aspectRatio?: string;
   isActive?: boolean | string;
   page?: number;
@@ -77,6 +79,7 @@ export interface UpdateFramePayload {
   name?: string;
   aspect_ratio?: string;
   session_type_supported?: 'single' | 'group' | 'both';
+  required_tier?: 'free' | 'plus' | 'pro';
   sort_order?: number;
   is_active?: boolean;
   type_style_id?: string | null;

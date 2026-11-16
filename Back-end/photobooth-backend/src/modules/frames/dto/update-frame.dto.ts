@@ -1,13 +1,18 @@
 import { IsEnum, IsNumber, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SessionTypeSupported, FrameAspectRatio } from '../entities/frame.entity';
+import { SessionTypeSupported, FrameAspectRatio, SubscriptionTier } from '../entities/frame.entity';
 
 export class UpdateFrameDto {
   @ApiPropertyOptional({ description: 'Tên frame', example: 'Sweet Moments V2' })
   @IsOptional()
   @IsString()
   name?: string;
+
+  @ApiPropertyOptional({ enum: SubscriptionTier, description: 'Hạng thuê bao tối thiểu: free, plus, pro' })
+  @IsOptional()
+  @IsEnum(SubscriptionTier)
+  required_tier?: SubscriptionTier;
 
   @ApiPropertyOptional({ enum: FrameAspectRatio, description: 'Tỷ lệ khung hình' })
   @IsOptional()

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Spin, Alert } from 'antd'
+import { CrownOutlined, LockOutlined } from '@ant-design/icons'
 import { getFrames, getFramesByAspectRatio } from '@/api/capture.api'
 import type { Frame, PackageOption } from '@/types/capture.types'
 
@@ -11,6 +13,7 @@ interface FrameSelectorProps {
 }
 
 export default function FrameSelector({ selectedPackage, initialFrameId, onSelect, onBack }: FrameSelectorProps) {
+  const navigate = useNavigate()
   const [frames, setFrames] = useState<Frame[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -47,8 +50,9 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       .then((data) => {
         setFrames(data)
         if (data.length > 0) {
+          const firstUsable = data.find((f) => !f.is_locked)
           const matchedFrame = initialFrameId ? data.find(f => f.id === initialFrameId) : null;
-          setSelectedFrame(matchedFrame || data[0])
+          setSelectedFrame(matchedFrame || firstUsable || data[0])
         }
       })
       .catch(() => setError('Không tải được danh sách frame. Vui lòng thử lại.'))
@@ -218,6 +222,8 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
             const code = getFrameCode(frame, idx)
             const desc = getFrameDescription(frame)
             const bgClass = getFrameBgClass(frame, isSelected)
+            const requiredTier = frame.required_tier || 'free'
+            const isLocked = Boolean(frame.is_locked)
 
             return (
               <div
@@ -231,7 +237,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                 <div>
                   {/* Top Badges */}
                   <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {isSelected ? (
                         <span className="px-3 py-1 rounded-full text-[10px] font-black bg-[#d946ef] text-white uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -240,6 +246,17 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                       ) : (
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badge.bg}`}>
                           {badge.label}
+                        </span>
+                      )}
+                      {requiredTier !== 'free' && (
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                            requiredTier === 'pro'
+                              ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                              : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'
+                          }`}
+                        >
+                          <CrownOutlined /> {requiredTier.toUpperCase()}
                         </span>
                       )}
                       {(frame.rating_count && frame.rating_count > 0) ? (
@@ -258,12 +275,22 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                     <img
                       src={frame.image_url || frame.thumbnail_url}
                       alt={frame.name}
-                      className="max-h-full max-w-full object-contain drop-shadow-md rounded-sm transition-transform duration-300 hover:scale-105"
+                      className={`max-h-full max-w-full object-contain drop-shadow-md rounded-sm transition-transform duration-300 hover:scale-105 ${isLocked ? 'opacity-80' : ''}`}
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = frame.thumbnail_url || frame.image_url
                       }}
                     />
-                    {isSelected && (
+                    {isLocked && (
+                      <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-[1px] flex flex-col items-center justify-center gap-1.5 text-white p-3 text-center">
+                        <div className="w-9 h-9 rounded-full bg-slate-900/90 border border-amber-400/70 flex items-center justify-center text-amber-400">
+                          <LockOutlined />
+                        </div>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider bg-slate-900/85 px-2.5 py-0.5 rounded-full">
+                          Cần gói {requiredTier.toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    {isSelected && !isLocked && (
                       <span className="absolute bottom-2.5 left-3 text-white/40 text-xs">☆</span>
                     )}
                   </div>
@@ -288,7 +315,18 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
 
                 {/* Action Button */}
                 <div>
-                  {isSelected ? (
+                  {isLocked ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        navigate('/pricing')
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                    >
+                      <CrownOutlined /> Mở khóa với gói {requiredTier.toUpperCase()}
+                    </button>
+                  ) : isSelected ? (
                     <button
                       type="button"
                       className="w-full py-2.5 rounded-xl bg-[#c026d3] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
@@ -343,12 +381,28 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
 
           {/* Right button */}
           <button
-            onClick={() => selectedFrame && onSelect(selectedFrame)}
+            onClick={() => {
+              if (!selectedFrame) return
+              if (selectedFrame.is_locked) {
+                navigate('/pricing')
+                return
+              }
+              onSelect(selectedFrame)
+            }}
             disabled={!selectedFrame}
             className="px-6 md:px-8 py-3 rounded-full bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(179,20,185,0.35)] hover:shadow-[0_6px_25px_rgba(179,20,185,0.5)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span>TIẾP TỤC: VÀO BUỒNG CHỤP (BƯỚC 3)</span>
-            <span>📷</span>
+            {selectedFrame?.is_locked ? (
+              <>
+                <CrownOutlined />
+                <span>MỞ KHÓA GÓI {(selectedFrame.required_tier || 'plus').toUpperCase()}</span>
+              </>
+            ) : (
+              <>
+                <span>TIẾP TỤC: VÀO BUỒNG CHỤP (BƯỚC 3)</span>
+                <span>📷</span>
+              </>
+            )}
           </button>
         </div>
       </div>

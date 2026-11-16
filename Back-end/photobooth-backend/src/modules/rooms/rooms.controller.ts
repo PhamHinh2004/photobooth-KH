@@ -37,8 +37,12 @@ export class RoomsController {
   }
 
   @Patch(':id/frame')
-  selectFrame(@Param('id') roomId: string, @Body('frameId') frameId: string) {
-    return this.roomsService.selectFrame(roomId, frameId);
+  selectFrame(
+    @Param('id') roomId: string,
+    @Body('frameId') frameId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.roomsService.selectFrame(roomId, frameId, user?.id);
   }
 
   @Post(':id/join')

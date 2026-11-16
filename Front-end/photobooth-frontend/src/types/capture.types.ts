@@ -19,6 +19,9 @@ export interface Frame {
   thumbnail_url: string
   aspect_ratio: string
   session_type_supported: string
+  required_tier?: 'free' | 'plus' | 'pro'
+  can_use?: boolean
+  is_locked?: boolean
   layout_config: LayoutConfig
   sort_order: number
   is_active: boolean

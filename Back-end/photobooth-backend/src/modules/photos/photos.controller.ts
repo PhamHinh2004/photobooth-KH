@@ -20,6 +20,7 @@ import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
 import { StorageService } from '../storage/storage.service';
 import { FramesService } from '../frames/frames.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { PhotosService } from './photos.service';
 import { CreatePhotoDto } from './dto/create-photo.dto';
 import { PhotoStatus } from './entities/photo.entity';
@@ -31,6 +32,7 @@ export class PhotosController {
     private readonly storageService: StorageService,
     private readonly photosService: PhotosService,
     private readonly framesService: FramesService,
+    private readonly subscriptionsService: SubscriptionsService,
   ) {}
 
   @Post()
@@ -65,6 +67,15 @@ export class PhotosController {
 
     if (!originalFile || !processedFile) {
       throw new BadRequestException('Cần upload đủ cả originalFile và processedFile');
+    }
+
+    // Kiểm tra quyền hạng thuê bao (Free / Plus / Pro) ở tầng Server trước khi lưu lên R2
+    if (dto.frameId) {
+      await this.subscriptionsService.assertCanUseFrame(
+        dto.accountId,
+        dto.frameId,
+        'lưu ảnh với mẫu frame này',
+      );
     }
 
     // 1. Upload cả 2 file lên R2, đặt theo thư mục riêng của account

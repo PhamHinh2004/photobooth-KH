@@ -26,6 +26,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { StorageService } from '../storage/storage.service';
 import { CreateFrameDto } from './dto/create-frame.dto';
@@ -128,6 +129,7 @@ export class FramesController {
       height: meta.height || layoutConfig.canvas_height,
       aspect_ratio: dto.aspect_ratio,
       session_type_supported: dto.session_type_supported ?? SessionTypeSupported.BOTH,
+      required_tier: dto.required_tier,
       sort_order: dto.sort_order ?? 0,
       layout_config: layoutConfig,
       type_style_id: dto.type_style_id ?? null,
@@ -159,18 +161,24 @@ export class FramesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách frame public (dành cho khách hàng chọn khi chụp ảnh)' })
-  findAll(@Query() query: GetFramesQueryDto) {
-    return this.framesService.findAll(query);
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: 'Danh sách frame public (kèm cờ can_use & is_locked theo hạng thành viên hiện tại)' })
+  findAll(
+    @Query() query: GetFramesQueryDto,
+    @CurrentUser() user?: { id?: string } | null,
+  ) {
+    return this.framesService.findAll(query, user?.id);
   }
 
   @Get('aspect-ratio/:aspectRatio')
-  @ApiOperation({ summary: 'Danh sách frame theo aspect ratio' })
+  @UseGuards(OptionalJwtAuthGuard)
+  @ApiOperation({ summary: 'Danh sách frame theo aspect ratio (kèm cờ can_use & is_locked)' })
   findByAspectRatio(
     @Param('aspectRatio') aspectRatio: string,
     @Query('name') name?: string,
+    @CurrentUser() user?: { id?: string } | null,
   ) {
-    return this.framesService.findByAspectRatio(aspectRatio, name);
+    return this.framesService.findByAspectRatio(aspectRatio, name, user?.id);
   }
 
   @Get(':id')
@@ -200,6 +208,7 @@ export class FramesController {
       updateData.session_type_supported = dto.session_type_supported;
     if (dto.sort_order !== undefined) updateData.sort_order = dto.sort_order;
     if (dto.is_active !== undefined) updateData.is_active = dto.is_active;
+    if (dto.required_tier !== undefined) updateData.required_tier = dto.required_tier;
 
     if (dto.type_style_id !== undefined) {
       if (dto.type_style_id) {
