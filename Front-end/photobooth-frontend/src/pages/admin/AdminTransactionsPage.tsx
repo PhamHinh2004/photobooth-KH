@@ -80,10 +80,39 @@ const AdminTransactionsPage = () => {
       ),
     },
     {
-      title: 'Đơn đặt lịch',
-      key: 'booking',
+      title: 'Loại giao dịch',
+      key: 'target_type',
+      width: 145,
       render: (_: any, record: any) =>
-        record.booking ? (
+        record.target_type === 'subscription' ? (
+          <Tag color="magenta" className="font-bold">Gói Plus/Pro</Tag>
+        ) : (
+          <Tag color="blue" className="font-bold">Đặt lịch Booking</Tag>
+        ),
+    },
+    {
+      title: 'Chi tiết đơn / Gói',
+      key: 'booking',
+      render: (_: any, record: any) => {
+        if (record.target_type === 'subscription') {
+          const modeLabel =
+            record.metadata?.checkout_mode === 'UPGRADE'
+              ? 'Nâng cấp Proration'
+              : record.metadata?.checkout_mode === 'EXTEND'
+                ? 'Gia hạn cộng dồn'
+                : 'Đăng ký mới'
+          return (
+            <div>
+              <div className="font-semibold text-gray-900">
+                {record.subscription?.plan?.name || record.metadata?.plan_name || 'Gói thành viên'}
+              </div>
+              <div className="text-xs text-gray-500">
+                {record.account?.username || record.account?.email || 'Khách hàng'} • {modeLabel}
+              </div>
+            </div>
+          )
+        }
+        return record.booking ? (
           <div>
             <div className="font-semibold text-gray-900">
               #{record.booking.id.slice(0, 8).toUpperCase()} • {record.booking.contact_name}
@@ -94,7 +123,8 @@ const AdminTransactionsPage = () => {
           </div>
         ) : (
           <span className="text-gray-400">—</span>
-        ),
+        )
+      },
     },
     {
       title: 'Số tiền',

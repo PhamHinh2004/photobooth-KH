@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { Booking } from './entities/booking.entity';
@@ -9,6 +9,7 @@ import { Refund } from './entities/refund.entity';
 import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
+import { UserSubscription } from '../subscriptions/entities/user-subscription.entity';
 
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
@@ -17,6 +18,7 @@ import { ZaloPayService } from './zalopay.service';
 import { BookingsSchedulerService } from './bookings-scheduler.service';
 import { BookingsListener } from './bookings.listener';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -29,8 +31,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
       Addon,
       Frame,
       Account,
+      UserSubscription,
     ]),
     NotificationsModule,
+    forwardRef(() => SubscriptionsModule),
   ],
   controllers: [BookingsController],
   providers: [

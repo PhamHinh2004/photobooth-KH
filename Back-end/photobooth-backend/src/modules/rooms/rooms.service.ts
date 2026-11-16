@@ -14,6 +14,7 @@ import { StorageService } from '../storage/storage.service';
 import { Photo, MediaType, PhotoStatus } from '../photos/entities/photo.entity';
 import { SessionResult, SessionResultStatus, SessionType } from '../session-results/entities/session-result.entity';
 import { CustomersService } from '../customers/customers.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 import { AccessToken } from 'livekit-server-sdk';
 
@@ -45,6 +46,7 @@ export class RoomsService {
     private readonly captureStore: RoomCaptureStore,
     private readonly eventEmitter: EventEmitter2,
     private readonly customersService: CustomersService,
+    private readonly subscriptionsService: SubscriptionsService,
   ) { }
 
   async getLivekitToken(roomId: string, accountId: string) {
@@ -145,7 +147,20 @@ export class RoomsService {
     return { room, policy };
   }
 
-  async selectFrame(roomId: string, frameId: string) {
+  async selectFrame(roomId: string, frameId: string, actorAccountId?: string) {
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Phòng không tồn tại');
+    if (actorAccountId && room.host_account_id !== actorAccountId) {
+      throw new ForbiddenException('Chỉ chủ phòng được chọn mẫu frame cho phòng chụp nhóm');
+    }
+
+    // Kiểm tra đặc quyền gói thuê bao của Chủ phòng: Host có Plus/Pro thì cả phòng LiveKit được mở khóa
+    await this.subscriptionsService.assertCanUseFrame(
+      room.host_account_id,
+      frameId,
+      'mở khóa mẫu frame này cho phòng chụp nhóm',
+    );
+
     this.frameSelectionStore.set(roomId, frameId);
     this.eventEmitter.emit('room.frame_selected', { roomId, frameId });
     return { roomId, frameId };

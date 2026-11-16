@@ -21,6 +21,7 @@ import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { ProcessRefundDto } from './dto/process-refund.dto';
 
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -34,13 +35,17 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   /**
-   * Tính toán chi phí dự kiến trước khi đặt lịch
+   * Tính toán chi phí dự kiến trước khi đặt lịch (tự động áp dụng ưu đãi VIP nếu khách đang đăng nhập)
    */
   @Public()
+  @UseGuards(OptionalJwtAuthGuard)
   @Post('calculate-price')
-  @ApiOperation({ summary: 'Tính toán chi tiết bảng giá (thời lượng, frame, phí di chuyển)' })
-  async calculatePrice(@Body() dto: CalculatePriceDto) {
-    return this.bookingsService.calculatePrice(dto);
+  @ApiOperation({ summary: 'Tính toán chi tiết bảng giá (thời lượng, frame, phí di chuyển, ưu đãi VIP Pro)' })
+  async calculatePrice(
+    @Body() dto: CalculatePriceDto,
+    @CurrentUser() user?: { id?: string } | null,
+  ) {
+    return this.bookingsService.calculatePrice(dto, user?.id);
   }
 
   /**

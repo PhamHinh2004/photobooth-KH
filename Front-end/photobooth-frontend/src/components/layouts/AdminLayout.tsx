@@ -18,6 +18,7 @@ import {
   AppstoreAddOutlined,
   TransactionOutlined,
   ShopOutlined,
+  CrownOutlined,
 } from '@ant-design/icons'
 import { useAuthStore } from '@/stores/auth.store'
 import { Dropdown } from 'antd'
@@ -54,8 +55,9 @@ const AdminLayout = () => {
       ],
     },
     {
-      title: 'DỊCH VỤ BOOKING',
+      title: 'DỊCH VỤ & DOANH THU',
       items: [
+        { key: 'subscriptions', icon: <CrownOutlined />, label: 'Gói Plus / Pro', path: '/admin/subscriptions' },
         { key: 'bookings', icon: <CalendarOutlined />, label: 'Quản lý Đặt lịch', path: '/admin/bookings' },
         { key: 'addons', icon: <AppstoreAddOutlined />, label: 'Quản lý Add-ons', path: '/admin/addons' },
         { key: 'transactions', icon: <TransactionOutlined />, label: 'Quản lý Giao dịch', path: '/admin/transactions' },

@@ -29,6 +29,8 @@ import AdminBookingsPage from '../pages/admin/AdminBookingsPage'
 import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
 import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
 import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
+import AdminSubscriptionsPage from '../pages/admin/AdminSubscriptionsPage'
+import SubscriptionPlansPage from '../pages/subscription/SubscriptionPlansPage'
 
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
@@ -162,6 +164,10 @@ const routes: RouteObject[] = [
         element: <AdminMerchantPage />,
       },
       {
+        path: 'subscriptions',
+        element: <AdminSubscriptionsPage />,
+      },
+      {
         path: 'type-styles',
         element: <Navigate to="/admin/frames?tab=type-styles" replace />,
       },
@@ -231,6 +237,10 @@ const routes: RouteObject[] = [
       {
         path: 'booking',
         element: <PublicLayout><BookingPage /></PublicLayout>,
+      },
+      {
+        path: 'pricing',
+        element: <PublicLayout><SubscriptionPlansPage /></PublicLayout>,
       },
       {
         path: 'booking/payment-result',

@@ -16,6 +16,7 @@ import { SessionResult } from '../session-results/entities/session-result.entity
 import { Frame } from '../frames/entities/frame.entity';
 import { RedisModule } from '../redis/redis.module';
 import { CustomersModule } from '../customers/customers.module';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { CustomersModule } from '../customers/customers.module';
     StorageModule,
     CustomersModule,
     RedisModule,
+    SubscriptionsModule,
   ],
   controllers: [RoomsController],
   providers: [RoomsService, RoomGateway, RoomFrameSelectionStore, RoomCaptureStore],

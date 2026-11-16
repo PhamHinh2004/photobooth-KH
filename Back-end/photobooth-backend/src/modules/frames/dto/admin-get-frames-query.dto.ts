@@ -1,13 +1,18 @@
 import { IsOptional, IsString, IsEnum, IsNumber, Min, Max, IsIn, IsBoolean } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { SessionTypeSupported, FrameAspectRatio } from '../entities/frame.entity';
+import { SessionTypeSupported, FrameAspectRatio, SubscriptionTier } from '../entities/frame.entity';
 
 export class AdminGetFramesQueryDto {
   @ApiPropertyOptional({ description: 'Từ khóa tìm kiếm theo tên frame' })
   @IsOptional()
   @IsString()
   search?: string;
+
+  @ApiPropertyOptional({ enum: SubscriptionTier, description: 'Lọc theo hạng thuê bao: free, plus, pro' })
+  @IsOptional()
+  @IsEnum(SubscriptionTier)
+  requiredTier?: SubscriptionTier;
 
   @ApiPropertyOptional({ description: 'Lọc theo ID của Type Style hoặc "unassigned" cho frame chưa phân loại' })
   @IsOptional()

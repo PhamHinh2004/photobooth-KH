@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { roomsApi } from '../api/rooms.api';
 import { Button, Typography, message, Spin, Empty } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CrownOutlined, LockOutlined } from '@ant-design/icons';
 import { getFramesByAspectRatio } from '@/api/capture.api';
 import type { Frame } from '@/types/capture.types';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
@@ -36,7 +36,8 @@ export default function GroupFramePage() {
         const groupFrames = frames.filter((frame) => frame.session_type_supported === 'both' || frame.session_type_supported === 'group');
         setAvailableFrames(groupFrames);
         if (!groupFrames.some((frame) => frame.id === selectedFrameId)) {
-          setSelectedFrameId(groupFrames[0]?.id ?? null);
+          const firstUsable = groupFrames.find((frame) => !frame.is_locked);
+          setSelectedFrameId((firstUsable || groupFrames[0])?.id ?? null);
         }
       } catch (error) {
         if (isCurrent) message.error('Lỗi tải danh sách style cho kích thước frame này');
@@ -115,26 +116,58 @@ export default function GroupFramePage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {availableFrames.map((frame) => {
               const isSelected = selectedFrameId === frame.id;
+              const requiredTier = frame.required_tier || 'free';
+              const isLocked = Boolean(frame.is_locked);
               return (
                 <button
                   key={frame.id}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedFrameId(frame.id)}
+                  onClick={() => {
+                    if (isLocked) {
+                      message.warning(`Frame "${frame.name}" yêu cầu gói ${requiredTier.toUpperCase()}. Chủ phòng chỉ cần nâng cấp gói là cả nhóm đều dùng được!`);
+                      return;
+                    }
+                    setSelectedFrameId(frame.id);
+                  }}
                   className={`rounded-2xl border-2 p-3 text-left transition ${isSelected ? 'border-fuchsia-500 bg-fuchsia-50 shadow-md' : 'border-slate-200 bg-white hover:border-sky-300'}`}
                 >
-                  <div className="mb-3 flex items-center justify-between gap-3">
+                  <div className="mb-3 flex items-center justify-between gap-2">
                     <span className="truncate text-sm font-bold text-slate-900">{frame.name || `Style ${frame.id.slice(0, 8)}`}</span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${isSelected ? 'bg-fuchsia-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                      {isSelected ? 'ĐANG CHỌN' : `${frame.layout_config?.slots?.length ?? selectedLayout?.slotsCount ?? 0} ô`}
-                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {requiredTier !== 'free' && (
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${requiredTier === 'pro' ? 'bg-amber-400 text-slate-950' : 'bg-fuchsia-600 text-white'}`}>
+                          <CrownOutlined /> {requiredTier}
+                        </span>
+                      )}
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${isSelected ? 'bg-fuchsia-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
+                        {isSelected ? 'ĐANG CHỌN' : `${frame.layout_config?.slots?.length ?? selectedLayout?.slotsCount ?? 0} ô`}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-slate-100 p-3">
+                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-slate-100 p-3">
                     <img
                       src={frame.image_url || frame.thumbnail_url}
                       alt={frame.name}
-                      className="max-h-full max-w-full rounded object-contain"
+                      className={`max-h-full max-w-full rounded object-contain ${isLocked ? 'opacity-70' : ''}`}
                     />
+                    {isLocked && (
+                      <div className="absolute inset-0 bg-slate-950/40 flex flex-col items-center justify-center gap-1.5 text-white">
+                        <LockOutlined className="text-lg text-amber-400" />
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900/90">
+                          Cần gói {requiredTier.toUpperCase()}
+                        </span>
+                        <span
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate('/pricing');
+                          }}
+                          className="text-[10px] font-extrabold text-amber-300 underline"
+                        >
+                          Nâng cấp ngay →
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </button>
               );

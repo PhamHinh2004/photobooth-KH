@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 import { bookingApi, type BookingResponse } from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
+import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import { useBookingSocket } from '@/hooks/useBookingSocket'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 import { NotionTimePicker } from '@/components/booking/NotionTimePicker'
@@ -160,6 +161,18 @@ export const BookingPage: React.FC = () => {
   // Danh sách dịch vụ Add-ons động từ API
   const [addons, setAddons] = useState<AddonItem[]>([])
   const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
+  const [mySubOverview, setMySubOverview] = useState<MySubscriptionOverview | null>(null)
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setMySubOverview(null)
+      return
+    }
+    subscriptionApi
+      .getMyOverview()
+      .then((res) => setMySubOverview(res))
+      .catch(() => setMySubOverview(null))
+  }, [isAuthenticated])
 
   useEffect(() => {
     let mounted = true
@@ -222,10 +235,12 @@ export const BookingPage: React.FC = () => {
     // 3. Phí vận chuyển tỉnh thành & quận huyện
     const travelFee = addressData.fee
 
-    // 4. Subtotal & Chiết khấu đặt sớm 10%
+    // 4. Subtotal & Chiết khấu đặt sớm 10% + Ưu đãi VIP Thành viên Plus/Pro
     const subtotal = hourlyPrice + addonsTotal
     const discount = isEarlyBird ? Math.round(subtotal * 0.1) : 0
-    const total = subtotal - discount + travelFee
+    const vipDiscountPct = mySubOverview?.benefits?.booking_discount_pct || 0
+    const vipDiscount = vipDiscountPct > 0 ? Math.round((subtotal * vipDiscountPct) / 100) : 0
+    const total = Math.max(0, subtotal - discount - vipDiscount) + travelFee
 
     return {
       durationHours,
@@ -233,10 +248,13 @@ export const BookingPage: React.FC = () => {
       addonsTotal,
       travelFee,
       discount,
+      vipDiscount,
+      vipDiscountPct,
+      vipTier: mySubOverview?.current_tier || 'free',
       subtotal,
       total,
     }
-  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird])
+  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird, mySubOverview])
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
@@ -825,6 +843,16 @@ export const BookingPage: React.FC = () => {
                       Ưu đãi đặt sớm (10%):
                     </span>
                     <span className="font-mono">-{quotation.discount.toLocaleString('vi-VN')}đ</span>
+                  </div>
+                )}
+
+                {quotation.vipDiscount > 0 && (
+                  <div className="flex justify-between text-amber-700 font-bold bg-amber-50 border border-amber-200 p-2 rounded-xl">
+                    <span className="flex items-center gap-1">
+                      <span className="material-symbols-outlined text-sm">workspace_premium</span>
+                      Đặc quyền VIP {quotation.vipTier.toUpperCase()} (-{quotation.vipDiscountPct}%):
+                    </span>
+                    <span className="font-mono">-{quotation.vipDiscount.toLocaleString('vi-VN')}đ</span>
                   </div>
                 )}
               </div>

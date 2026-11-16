@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { message } from 'antd'
+import { message, Modal, Tag } from 'antd'
 import { authApi } from '@/api/auth.api'
 import { socialApi } from '@/api/social.api'
+import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
 import type { CustomerProfile, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
@@ -44,26 +45,80 @@ const ProfilePage = () => {
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const [form, setForm] = useState({ fullName: '', birthday: '', city: '', gender: 'others' as CustomerProfile['gender'], image: '' })
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+  const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(null)
+  const [subLoading, setSubLoading] = useState(false)
+  const [subActionLoading, setSubActionLoading] = useState(false)
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [profileData, provincesResponse] = await Promise.all([
+        setSubLoading(true)
+        const [profileData, provincesResponse, subRes] = await Promise.all([
           authApi.getMyProfile(),
           fetch(provinceApiUrl).then((response) => response.json() as Promise<Province[]>),
+          subscriptionApi.getMyOverview().catch(() => null),
         ])
         setProfile(profileData)
         setProvinces(provincesResponse)
+        setSubOverview(subRes)
         setForm({ fullName: profileData.fullName || '', birthday: profileData.birthday?.slice(0, 10) || '', city: profileData.city || '', gender: profileData.gender || 'others', image: profileData.image || '' })
       } catch {
         message.error('Không thể tải hồ sơ. Vui lòng đăng nhập lại.')
         navigate('/login')
       } finally {
         setLoading(false)
+        setSubLoading(false)
       }
     }
     void load()
   }, [navigate])
+
+  const reloadSubscription = async () => {
+    try {
+      setSubLoading(true)
+      const res = await subscriptionApi.getMyOverview()
+      setSubOverview(res)
+    } catch {
+      // silent
+    } finally {
+      setSubLoading(false)
+    }
+  }
+
+  const handleCancelSubscription = () => {
+    Modal.confirm({
+      title: 'Hủy gia hạn gói thành viên?',
+      content: 'Bạn vẫn được sử dụng đầy đủ đặc quyền của gói cho đến hết ngày hết hạn hiện tại.',
+      okText: 'Xác nhận hủy gia hạn',
+      okButtonProps: { danger: true },
+      cancelText: 'Giữ lại',
+      onOk: async () => {
+        try {
+          setSubActionLoading(true)
+          await subscriptionApi.cancelAtPeriodEnd('Hủy từ trang hồ sơ cá nhân')
+          message.success('Đã ghi nhận hủy gia hạn cuối kỳ.')
+          await reloadSubscription()
+        } catch (err: any) {
+          message.error(err?.response?.data?.message || 'Không thể hủy gia hạn gói')
+        } finally {
+          setSubActionLoading(false)
+        }
+      },
+    })
+  }
+
+  const handleResumeSubscription = async () => {
+    try {
+      setSubActionLoading(true)
+      await subscriptionApi.resumeSubscription()
+      message.success('Đã khôi phục gói thành viên thành công!')
+      await reloadSubscription()
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || 'Không thể khôi phục gói')
+    } finally {
+      setSubActionLoading(false)
+    }
+  }
 
   useEffect(() => {
     const loadHistory = async () => {
@@ -189,13 +244,42 @@ const ProfilePage = () => {
   if (loading) return <div className="profile-loading">ĐANG TẢI HỒ SƠ...</div>
   if (!profile) return null
 
+  const currentTier = subOverview?.current_tier || 'free'
+  const activeSub = subOverview?.active_subscription
+  const activePlan = activeSub?.plan
+  const startStr = activeSub?.current_period_start
+    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(activeSub.current_period_start),
+      )
+    : null
+  const endStr = activeSub?.current_period_end
+    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+        new Date(activeSub.current_period_end),
+      )
+    : null
+
   return (
     <div className="profile-page">
       <div className="profile-noise" aria-hidden="true" />
       <span className="profile-spark profile-spark-one" aria-hidden="true">✦</span>
       <span className="profile-spark profile-spark-two" aria-hidden="true">✦</span>
       <header className="profile-topbar">
-        <button className="profile-brand" onClick={() => navigate('/')}><span>KH</span> BOOTH</button>
+        <div className="flex items-center gap-2.5">
+          <button className="profile-brand" onClick={() => navigate('/')}><span>KH</span> BOOTH</button>
+          <span
+            onClick={() => navigate('/pricing')}
+            title="Xem chi tiết các gói thành viên"
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer ${
+              currentTier === 'pro'
+                ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm'
+                : currentTier === 'plus'
+                  ? 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-sm'
+                  : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            {currentTier === 'free' ? 'FREE' : `${currentTier.toUpperCase()} VIP`}
+          </span>
+        </div>
         <button className="profile-back" onClick={() => navigate('/')}>← Về trang chủ</button>
       </header>
 
@@ -205,9 +289,155 @@ const ProfilePage = () => {
         <section className="profile-overview chrome-panel">
           <div className="profile-identity">
             <div className="profile-avatar">{displayImage ? <img src={displayImage} alt="Ảnh đại diện" /> : <span>{initials}</span>}{editing && <label className="avatar-edit"><input type="file" accept="image/*" onChange={(event) => handleAvatar(event.target.files?.[0])} />✎</label>}</div>
-            <div><p className="profile-kicker">MEMBER SINCE</p><h2>{profile.fullName || 'Khách hàng'}</h2><p className="profile-email">{profile.account.email}</p></div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <p className="profile-kicker !m-0">MEMBER SINCE</p>
+                <span
+                  onClick={() => navigate('/pricing')}
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer ${
+                    currentTier === 'pro'
+                      ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                      : currentTier === 'plus'
+                        ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white'
+                        : 'bg-white/15 text-slate-200 border border-white/25'
+                  }`}
+                >
+                  {activeSub
+                    ? `${currentTier.toUpperCase()} • Còn ${subOverview?.remaining_days ?? 0} ngày`
+                    : 'HẠNG FREE'}
+                </span>
+              </div>
+              <h2>{profile.fullName || 'Khách hàng'}</h2>
+              <p className="profile-email">{profile.account.email}</p>
+            </div>
           </div>
           <div className="profile-stats"><div><strong>{totalPhotos}</strong><span>ẢNH ĐÃ CHỤP</span></div><div><strong>{soloPhotos}</strong><span>SOLO</span></div><div><strong>{groupPhotos}</strong><span>GROUP</span></div></div>
+        </section>
+
+        {/* Subscription Detail Banner Card */}
+        <section
+          className={`mt-6 rounded-2xl p-6 border shadow-sm transition-all ${
+            currentTier === 'pro'
+              ? 'bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white border-amber-400/50'
+              : currentTier === 'plus'
+                ? 'bg-gradient-to-r from-fuchsia-50 via-white to-purple-50 text-slate-900 border-fuchsia-200'
+                : 'bg-white/80 backdrop-blur-md text-slate-900 border-slate-200'
+          }`}
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+            <div className="space-y-2.5 flex-1">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-[11px] font-mono uppercase tracking-widest opacity-70">
+                  MEMBERSHIP.SUB
+                </span>
+                <Tag
+                  color={currentTier === 'pro' ? 'gold' : currentTier === 'plus' ? 'magenta' : 'default'}
+                  className="!m-0 !font-black !uppercase"
+                >
+                  HẠNG {currentTier.toUpperCase()}
+                </Tag>
+                {activeSub?.cancel_at_period_end && (
+                  <Tag color="orange" className="!m-0 !font-bold">
+                    Đã tắt gia hạn (Giữ quyền đến hết hạn)
+                  </Tag>
+                )}
+              </div>
+
+              <h3 className={`text-xl font-extrabold m-0 ${currentTier === 'pro' ? 'text-white' : 'text-slate-900'}`}>
+                {subLoading
+                  ? 'Đang kiểm tra gói thành viên...'
+                  : activePlan?.name || 'KH Free • Gói cơ bản miễn phí'}
+              </h3>
+
+              {activeSub ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
+                  <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">Ngày kích hoạt</div>
+                    <div className="font-bold mt-0.5">{startStr || '—'}</div>
+                  </div>
+                  <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">Ngày hết hạn</div>
+                    <div className={`font-extrabold mt-0.5 ${currentTier === 'pro' ? 'text-amber-300' : 'text-fuchsia-700'}`}>
+                      {endStr || '—'}
+                    </div>
+                  </div>
+                  <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">Thời gian còn lại & Ưu đãi</div>
+                    <div className="font-bold mt-0.5">
+                      Còn {subOverview?.remaining_days ?? 0} ngày
+                      {(subOverview?.benefits?.booking_discount_pct || 0) > 0 &&
+                        ` • Giảm ${subOverview?.benefits.booking_discount_pct}% Booking`}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600 m-0 max-w-2xl leading-relaxed">
+                  Bạn đang sử dụng các mẫu Frame Free cơ bản. Nâng cấp lên <b>KH Plus</b> hoặc <b>KH Pro VIP</b> để mở khóa kho Frame độc quyền và nhận chiết khấu khi đặt lịch chụp sự kiện.
+                </p>
+              )}
+
+              {activePlan?.features && activePlan.features.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {activePlan.features.map((feat, idx) => (
+                    <span
+                      key={idx}
+                      className={`text-[11px] px-2.5 py-1 rounded-full border ${
+                        currentTier === 'pro'
+                          ? 'bg-amber-400/10 border-amber-400/30 text-amber-200'
+                          : 'bg-white border-fuchsia-200 text-fuchsia-800'
+                      }`}
+                    >
+                      ✓ {feat}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-row lg:flex-col gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate('/pricing')}
+                className={`px-5 py-2.5 rounded-xl text-xs font-extrabold border-0 cursor-pointer transition-transform hover:scale-[1.02] ${
+                  currentTier === 'pro'
+                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                    : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'
+                }`}
+              >
+                {activeSub
+                  ? currentTier === 'plus'
+                    ? 'Nâng cấp Pro / Gia hạn →'
+                    : 'Gia hạn cộng dồn ngày →'
+                  : 'Nâng cấp Plus / Pro →'}
+              </button>
+
+              {activeSub && (
+                activeSub.cancel_at_period_end ? (
+                  <button
+                    type="button"
+                    disabled={subActionLoading}
+                    onClick={handleResumeSubscription}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white border-0 cursor-pointer hover:opacity-90 disabled:opacity-50"
+                  >
+                    {subActionLoading ? 'Đang xử lý...' : 'Khôi phục gia hạn'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={subActionLoading}
+                    onClick={handleCancelSubscription}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer border disabled:opacity-50 ${
+                      currentTier === 'pro'
+                        ? 'bg-transparent border-white/25 text-slate-300 hover:bg-white/10'
+                        : 'bg-white border-rose-200 text-rose-600 hover:bg-rose-50'
+                    }`}
+                  >
+                    {subActionLoading ? 'Đang xử lý...' : 'Hủy gia hạn cuối kỳ'}
+                  </button>
+                )
+              )}
+            </div>
+          </div>
         </section>
 
         <section className="profile-content-grid">

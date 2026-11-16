@@ -37,6 +37,10 @@ export enum NotificationType {
   CHAT_HANDOFF_REQUESTED = 'chat_handoff_requested',
   CHAT_ADMIN_REPLIED = 'chat_admin_replied',
   CHAT_RESOLVED = 'chat_resolved',
+  SUBSCRIPTION_ACTIVATED = 'subscription_activated',
+  SUBSCRIPTION_CANCELLED = 'subscription_cancelled',
+  SUBSCRIPTION_EXPIRING_SOON = 'subscription_expiring_soon',
+  SUBSCRIPTION_EXPIRED = 'subscription_expired',
 }
 
 @Entity('notification')

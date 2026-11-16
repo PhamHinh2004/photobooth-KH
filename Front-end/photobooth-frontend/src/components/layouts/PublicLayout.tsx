@@ -4,6 +4,7 @@ import { Dropdown, Modal, type MenuProps } from 'antd'
 import { message } from 'antd'
 import { useAuthStore } from '@/stores/auth.store'
 import { authApi } from '@/api/auth.api'
+import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import AiFrameAssistant from '@/components/assistant/AiFrameAssistant'
 import { useSocialStore } from '@/stores/social.store'
 import NotificationButton from '@/components/notifications/NotificationButton'
@@ -19,6 +20,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   const [lang, setLang] = useState<'VI' | 'EN'>('VI')
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl || null)
   const [avatarResolved, setAvatarResolved] = useState(!isAuthenticated)
+  const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(null)
   const isHome = location.pathname === '/'
   const { fetchInteractions, clearInteractions } = useSocialStore()
 
@@ -26,6 +28,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
     if (!isAuthenticated) {
       setAvatarUrl(null)
       setAvatarResolved(true)
+      setSubOverview(null)
       clearInteractions()
       return
     }
@@ -39,6 +42,14 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
     setAvatarResolved(Boolean(user?.avatarUrl))
 
     let active = true
+    void subscriptionApi.getMyOverview()
+      .then((res) => {
+        if (active) setSubOverview(res)
+      })
+      .catch(() => {
+        if (active) setSubOverview(null)
+      })
+
     void authApi.getMyProfile()
       .then((profile) => {
         if (active) {
@@ -94,7 +105,63 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
     })
   }
 
+  const currentTier = subOverview?.current_tier || 'free'
+  const activeSub = subOverview?.active_subscription
+  const expiryDateStr = activeSub?.current_period_end
+    ? new Date(activeSub.current_period_end).toLocaleDateString('vi-VN')
+    : null
+
   const accountMenuItems: MenuProps['items'] = [
+    {
+      key: 'sub-summary',
+      label: (
+        <div
+          onClick={() => navigate(activeSub ? '/profile' : '/pricing')}
+          className={`rounded-xl p-2.5 min-w-[230px] border ${
+            currentTier === 'pro'
+              ? 'bg-gradient-to-br from-slate-900 to-indigo-950 text-white border-amber-400/50'
+              : currentTier === 'plus'
+                ? 'bg-gradient-to-br from-fuchsia-50 to-purple-50 text-slate-900 border-fuchsia-200'
+                : 'bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-75">
+              Gói thành viên
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                currentTier === 'pro'
+                  ? 'bg-amber-400 text-slate-950'
+                  : currentTier === 'plus'
+                    ? 'bg-fuchsia-600 text-white'
+                    : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {currentTier}
+            </span>
+          </div>
+          <div className="text-xs font-extrabold truncate">
+            {activeSub?.plan?.name || 'KH Free • Gói cơ bản'}
+          </div>
+          <div className={`text-[11px] mt-1 ${currentTier === 'pro' ? 'text-amber-200' : 'text-slate-500'}`}>
+            {activeSub && expiryDateStr ? (
+              <>
+                Hết hạn: <b>{expiryDateStr}</b> (còn {subOverview?.remaining_days ?? 0} ngày)
+                {activeSub.cancel_at_period_end && (
+                  <div className="text-[10px] text-amber-400 mt-0.5">
+                    • Đã hủy gia hạn cuối kỳ
+                  </div>
+                )}
+              </>
+            ) : (
+              'Bấm để nâng cấp Plus / Pro ngay →'
+            )}
+          </div>
+        </div>
+      ),
+    },
+    { type: 'divider' },
     {
       key: 'profile',
       label: 'Trang cá nhân',
@@ -120,6 +187,12 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
       onClick: () => navigate('/my-bookings'),
     },
     {
+      key: 'subscription',
+      label: 'Gói Plus / Pro',
+      icon: <span className="material-symbols-outlined align-middle mr-2 text-[18px] text-amber-500">workspace_premium</span>,
+      onClick: () => navigate('/pricing'),
+    },
+    {
       key: 'change-password',
       label: 'Đổi mật khẩu',
       icon: <span className="material-symbols-outlined align-middle mr-2 text-[18px]">lock_reset</span>,
@@ -137,11 +210,30 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   return (
     <div className="min-h-screen flex flex-col font-body-md text-body-md text-on-background relative overflow-x-hidden">
       <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 py-2 bg-surface/80 backdrop-blur-xl rounded-full mt-3 mx-auto max-w-[95%] border border-outline-variant bg-gradient-to-b from-white/40 to-transparent shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
-        <button onClick={() => navigate('/')} className="font-display-bubble text-2xl md:text-3xl text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0">KH Booth</button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => navigate('/')} className="font-display-bubble text-2xl md:text-3xl text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0">KH Booth</button>
+          {isAuthenticated && currentTier !== 'free' && (
+            <button
+              onClick={() => navigate('/profile')}
+              title={expiryDateStr ? `${activeSub?.plan?.name || currentTier.toUpperCase()} • Hết hạn ${expiryDateStr}` : ''}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-transform hover:scale-105 ${
+                currentTier === 'pro'
+                  ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 border-amber-300 shadow-sm'
+                  : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white border-fuchsia-400 shadow-sm'
+              }`}
+            >
+              {currentTier.toUpperCase()}
+            </button>
+          )}
+        </div>
         <ul className="hidden md:flex gap-5 items-center font-headline-lg text-sm lg:text-base list-none">
           <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Trang chủ</li>
           <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Tính năng</li>
           <li onClick={() => navigate('/booking')} className={`${location.pathname.startsWith('/booking') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Dịch vụ Sự kiện</li>
+          <li onClick={() => navigate('/pricing')} className={`${location.pathname === '/pricing' ? 'text-amber-600 font-bold border-b-2 border-amber-500 pb-0.5' : 'text-amber-600/90 font-semibold'} cursor-pointer flex items-center gap-1`}>
+            <span className="material-symbols-outlined text-[16px]">workspace_premium</span>
+            <span>Gói VIP</span>
+          </li>
           <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Đánh giá</li>
           <li onClick={() => navigate('/guide')} className={`${location.pathname === '/guide' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Hướng dẫn</li>
           <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Về chúng tôi</li>
@@ -163,7 +255,14 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
           </button>
           {isAuthenticated ? (
             <Dropdown menu={{ items: accountMenuItems }} trigger={['click']} placement="bottomRight">
-              <button className="bg-secondary/10 border border-secondary/30 text-secondary font-headline-lg-mobile px-3 py-1.5 rounded-full flex items-center gap-1.5 cursor-pointer hover:bg-secondary/20 transition-colors">
+              <button
+                className="bg-secondary/10 border border-secondary/30 text-secondary font-headline-lg-mobile px-2.5 py-1.5 rounded-full flex items-center gap-2 cursor-pointer hover:bg-secondary/20 transition-colors"
+                title={
+                  activeSub && expiryDateStr
+                    ? `${activeSub.plan?.name} • Hết hạn ${expiryDateStr}`
+                    : 'Tài khoản Free'
+                }
+              >
                 {avatarUrl ? (
                   <img src={avatarUrl} alt="Ảnh đại diện" className="h-7 w-7 rounded-full object-cover" />
                 ) : !avatarResolved ? (
@@ -172,6 +271,19 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                   <span className="material-symbols-outlined text-lg">account_circle</span>
                 )}
                 {!avatarUrl && avatarResolved && (user?.name || 'Tài khoản')}
+                <span
+                  className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    currentTier === 'pro'
+                      ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                      : currentTier === 'plus'
+                        ? 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'
+                        : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {currentTier === 'free'
+                    ? 'FREE'
+                    : `${currentTier.toUpperCase()} • ${subOverview?.remaining_days ?? 0}d`}
+                </span>
               </button>
             </Dropdown>
           ) : (

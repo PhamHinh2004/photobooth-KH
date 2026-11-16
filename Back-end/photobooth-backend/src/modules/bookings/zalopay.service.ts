@@ -3,7 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
 export interface CreateZaloPayOrderParams {
-  bookingId: string;
+  bookingId?: string;
+  orderId?: string;
+  targetType?: 'booking' | 'subscription';
+  redirectPath?: string;
   amount: number;
   description: string;
   appUser?: string;
@@ -86,7 +89,16 @@ export class ZaloPayService {
    * Tạo yêu cầu thanh toán ZaloPay (Open API v2)
    */
   async createPaymentUrl(params: CreateZaloPayOrderParams): Promise<ZaloPayOrderResponse> {
-    const { bookingId, amount, description, appUser = 'photobooth_user' } = params;
+    const {
+      bookingId,
+      orderId,
+      targetType = 'booking',
+      redirectPath,
+      amount,
+      description,
+      appUser = 'photobooth_user',
+    } = params;
+    const refId = orderId || bookingId || 'order';
 
     // Sinh app_trans_id theo chuẩn: yyMMdd_xxxx
     const now = new Date();
@@ -94,18 +106,27 @@ export class ZaloPayService {
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
     const prefix = `${yy}${mm}${dd}`;
-    const cleanId = bookingId.replace(/-/g, '').slice(0, 8);
+    const cleanId = refId.replace(/-/g, '').slice(0, 8);
     const randomSuffix = Math.random().toString(36).substring(2, 6);
-    const appTransId = `${prefix}_${cleanId}_${randomSuffix}`;
+    const typePrefix = targetType === 'subscription' ? 'sub' : 'bk';
+    const appTransId = `${prefix}_${typePrefix}${cleanId}_${randomSuffix}`;
 
     const appTime = Date.now();
+    const finalRedirect = redirectPath
+      ? redirectPath
+      : targetType === 'subscription'
+        ? `${this.redirectUrl}?subscriptionId=${refId}&targetType=subscription`
+        : `${this.redirectUrl}?bookingId=${refId}`;
+
     const embedData = JSON.stringify({
-      redirecturl: `${this.redirectUrl}?bookingId=${bookingId}`,
-      booking_id: bookingId,
+      redirecturl: finalRedirect,
+      target_type: targetType,
+      order_id: refId,
+      ...(bookingId ? { booking_id: bookingId } : {}),
     });
     const item = JSON.stringify([
       {
-        itemid: bookingId,
+        itemid: refId,
         itemname: description,
         itemprice: Math.round(amount),
         itemquantity: 1,
@@ -131,7 +152,7 @@ export class ZaloPayService {
     });
 
     this.logger.log(
-      `[ZaloPay] Gửi yêu cầu tạo đơn: appTransId=${appTransId}, bookingId=${bookingId}, amount=${amount}đ`,
+      `[ZaloPay] Gửi yêu cầu tạo đơn: appTransId=${appTransId}, target=${targetType}, refId=${refId}, amount=${amount}đ`,
     );
 
     try {

@@ -56,6 +56,7 @@ export const FramesListTab: React.FC = () => {
   const [search, setSearch] = useState('');
   const [typeStyleId, setTypeStyleId] = useState<string | undefined>(undefined);
   const [sessionType, setSessionType] = useState<string | undefined>(undefined);
+  const [requiredTier, setRequiredTier] = useState<'free' | 'plus' | 'pro' | undefined>(undefined);
   const [aspectRatio, setAspectRatio] = useState<string | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<string>('sort_order');
@@ -96,6 +97,7 @@ export const FramesListTab: React.FC = () => {
     search: search.trim() || undefined,
     typeStyleId: typeStyleId || undefined,
     sessionType: sessionType as any,
+    requiredTier,
     aspectRatio: aspectRatio || undefined,
     isActive: statusFilter === 'all' ? undefined : statusFilter === 'active',
     sortBy: sortBy as any,
@@ -274,6 +276,17 @@ export const FramesListTab: React.FC = () => {
         ) : (
           <Tag color="default" className="text-gray-400 rounded-md">Chưa phân loại</Tag>
         ),
+    },
+    {
+      title: 'Hạng gói',
+      key: 'required_tier',
+      width: 100,
+      render: (_, record) => {
+        const tier = record.required_tier || 'free';
+        if (tier === 'pro') return <Tag color="gold" className="font-bold">PRO VIP</Tag>;
+        if (tier === 'plus') return <Tag color="magenta" className="font-bold">PLUS</Tag>;
+        return <Tag color="default">Free</Tag>;
+      },
     },
     {
       title: 'Phiên chụp',
@@ -479,7 +492,7 @@ export const FramesListTab: React.FC = () => {
         </div>
 
         {/* Filter Dropdowns row */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-t border-gray-100 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-gray-100 text-xs">
           {/* Type Style */}
           <Select
             allowClear
@@ -514,6 +527,24 @@ export const FramesListTab: React.FC = () => {
               { label: 'Cá nhân (Solo)', value: 'single' },
               { label: 'Nhóm (Group)', value: 'group' },
               { label: 'Hỗ trợ cả hai', value: 'both' },
+            ]}
+            className="w-full text-xs"
+          />
+
+          {/* Required Tier */}
+          <Select
+            allowClear
+            placeholder="Hạng gói"
+            value={requiredTier}
+            onChange={(val) => {
+              setRequiredTier(val);
+              setPage(1);
+            }}
+            options={[
+              { label: 'Tất cả hạng', value: undefined },
+              { label: 'Miễn phí (Free)', value: 'free' },
+              { label: 'KH Plus', value: 'plus' },
+              { label: 'KH Pro VIP', value: 'pro' },
             ]}
             className="w-full text-xs"
           />
@@ -594,6 +625,7 @@ export const FramesListTab: React.FC = () => {
               setSearch('');
               setTypeStyleId(undefined);
               setSessionType(undefined);
+              setRequiredTier(undefined);
               setAspectRatio(undefined);
               setStatusFilter('all');
             }}
@@ -636,6 +668,17 @@ export const FramesListTab: React.FC = () => {
                       {frame.aspect_ratio && (
                         <span className="text-[10px] font-bold px-2 py-0.5 bg-[#e94560]/80 backdrop-blur text-white rounded-md">
                           {frame.aspect_ratio}
+                        </span>
+                      )}
+                      {frame.required_tier && frame.required_tier !== 'free' && (
+                        <span
+                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
+                            frame.required_tier === 'pro'
+                              ? 'bg-amber-400 text-slate-950'
+                              : 'bg-fuchsia-600 text-white'
+                          }`}
+                        >
+                          {frame.required_tier}
                         </span>
                       )}
                     </div>

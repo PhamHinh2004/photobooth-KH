@@ -4,19 +4,22 @@ import { Repository, ILike } from 'typeorm';
 import { Frame } from './entities/frame.entity';
 import { GetFramesQueryDto } from './dto/get-frames-query.dto';
 import { AdminGetFramesQueryDto } from './dto/admin-get-frames-query.dto';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { canAccessTier, SubscriptionTier } from '../../common/enums/subscription-tier.enum';
 
 @Injectable()
 export class FramesService {
   constructor(
     @InjectRepository(Frame)
     private readonly frameRepository: Repository<Frame>,
+    private readonly subscriptionsService: SubscriptionsService,
   ) {}
 
   async create(
     data: Omit<
       Frame,
-      'id' | 'is_active' | 'usage_count' | 'created_at' | 'updated_at' | 'created_by' | 'rating' | 'rating_count' | 'type_style'
-    > & { created_by: string; is_active?: boolean },
+      'id' | 'is_active' | 'usage_count' | 'created_at' | 'updated_at' | 'created_by' | 'rating' | 'rating_count' | 'type_style' | 'required_tier'
+    > & { created_by: string; is_active?: boolean; required_tier?: SubscriptionTier },
   ) {
     const { created_by, ...rest } = data;
     const frame = this.frameRepository.create({
@@ -27,9 +30,9 @@ export class FramesService {
   }
 
   /**
-   * Danh sách frame public cho khách hàng chọn khi chụp ảnh (chỉ lấy frame is_active = true)
+   * Danh sách frame public cho khách hàng chọn khi chụp ảnh (kèm cờ can_use & is_locked theo hạng thành viên hiện tại)
    */
-  findAll(query: GetFramesQueryDto) {
+  async findAll(query: GetFramesQueryDto, accountId?: string | null) {
     const qb = this.frameRepository
       .createQueryBuilder('frame')
       .leftJoinAndSelect('frame.type_style', 'type_style')
@@ -45,6 +48,9 @@ export class FramesService {
     if (query.sessionType) {
       qb.andWhere('frame.session_type_supported = :sessionType', { sessionType: query.sessionType });
     }
+    if (query.tier) {
+      qb.andWhere('frame.required_tier = :tier', { tier: query.tier });
+    }
     if (query.minRating) {
       qb.andWhere('frame.rating >= :minRating', { minRating: query.minRating });
     }
@@ -53,7 +59,12 @@ export class FramesService {
     const sortOrder = (query.sortOrder || 'asc').toUpperCase() as 'ASC' | 'DESC';
     qb.orderBy(`frame.${sortBy}`, sortOrder);
 
-    return qb.getMany();
+    const [frames, userTier] = await Promise.all([
+      qb.getMany(),
+      this.subscriptionsService.getEffectiveTier(accountId),
+    ]);
+
+    return frames.map((f) => this.attachTierAccessFlags(f, userTier));
   }
 
   /**
@@ -91,6 +102,10 @@ export class FramesService {
 
     if (typeof query.isActive === 'boolean') {
       qb.andWhere('frame.is_active = :isActive', { isActive: query.isActive });
+    }
+
+    if (query.requiredTier) {
+      qb.andWhere('frame.required_tier = :requiredTier', { requiredTier: query.requiredTier });
     }
 
     const sortBy = query.sortBy || 'sort_order';
@@ -143,16 +158,31 @@ export class FramesService {
     };
   }
 
-  findByAspectRatio(aspectRatio: string, name?: string) {
+  async findByAspectRatio(aspectRatio: string, name?: string, accountId?: string | null) {
     const where: any = { is_active: true, aspect_ratio: aspectRatio as any };
     if (name) {
       where.name = ILike(`%${name}%`);
     }
-    return this.frameRepository.find({
-      where,
-      relations: { type_style: true },
-      order: { sort_order: 'ASC' },
-    });
+    const [frames, userTier] = await Promise.all([
+      this.frameRepository.find({
+        where,
+        relations: { type_style: true },
+        order: { sort_order: 'ASC' },
+      }),
+      this.subscriptionsService.getEffectiveTier(accountId),
+    ]);
+    return frames.map((f) => this.attachTierAccessFlags(f, userTier));
+  }
+
+  private attachTierAccessFlags(frame: Frame, userTier: SubscriptionTier) {
+    const requiredTier = frame.required_tier || SubscriptionTier.FREE;
+    const canUse = canAccessTier(userTier, requiredTier);
+    return {
+      ...frame,
+      required_tier: requiredTier,
+      can_use: canUse,
+      is_locked: !canUse,
+    };
   }
 
   async findOne(id: string) {

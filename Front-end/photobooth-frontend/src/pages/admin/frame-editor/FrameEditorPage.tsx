@@ -171,6 +171,7 @@ const FrameEditorPage: React.FC = () => {
       const form = new FormData();
       form.append('name', values.name.trim());
       form.append('session_type_supported', values.sessionType);
+      form.append('required_tier', values.requiredTier || 'free');
       form.append('sort_order', '0');
 
       // Chuẩn hoá aspect_ratio khớp enum FrameAspectRatio backend
