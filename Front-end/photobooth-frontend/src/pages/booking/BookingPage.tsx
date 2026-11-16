@@ -2,9 +2,10 @@ import React, { useState, useMemo, useEffect } from 'react'
 import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
+import { useAccountCacheStore } from '@/stores/account-cache.store'
 import { bookingApi, type BookingResponse } from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
-import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
+import type { MySubscriptionOverview } from '@/api/subscription.api'
 import { useBookingSocket } from '@/hooks/useBookingSocket'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 import { NotionTimePicker } from '@/components/booking/NotionTimePicker'
@@ -162,17 +163,17 @@ export const BookingPage: React.FC = () => {
   const [addons, setAddons] = useState<AddonItem[]>([])
   const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
   const [mySubOverview, setMySubOverview] = useState<MySubscriptionOverview | null>(null)
+  const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !user?.id) {
       setMySubOverview(null)
       return
     }
-    subscriptionApi
-      .getMyOverview()
+    void ensureSubscription(String(user.id))
       .then((res) => setMySubOverview(res))
       .catch(() => setMySubOverview(null))
-  }, [isAuthenticated])
+  }, [isAuthenticated, user?.id, ensureSubscription])
 
   useEffect(() => {
     let mounted = true

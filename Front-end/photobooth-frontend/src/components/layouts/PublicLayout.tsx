@@ -4,7 +4,7 @@ import { Dropdown, Modal, type MenuProps } from 'antd'
 import { message } from 'antd'
 import { useAuthStore } from '@/stores/auth.store'
 import { authApi } from '@/api/auth.api'
-import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
+import { useAccountCacheStore } from '@/stores/account-cache.store'
 import AiFrameAssistant from '@/components/assistant/AiFrameAssistant'
 import { useSocialStore } from '@/stores/social.store'
 import NotificationButton from '@/components/notifications/NotificationButton'
@@ -16,19 +16,25 @@ interface PublicLayoutProps {
 const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   const navigate = useNavigate()
   const location = useLocation()
-  const { isAuthenticated, user, setUser } = useAuthStore()
+  const { isAuthenticated, user } = useAuthStore()
+  const cachedAccountId = useAccountCacheStore((s) => s.accountId)
+  const cachedProfile = useAccountCacheStore((s) => s.profile)
+  const cachedSubOverview = useAccountCacheStore((s) => s.subscriptionOverview)
+  const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
+  const ensureProfile = useAccountCacheStore((s) => s.ensureProfile)
+  const clearAccountCache = useAccountCacheStore((s) => s.clearAccountCache)
+
   const [lang, setLang] = useState<'VI' | 'EN'>('VI')
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl || null)
-  const [avatarResolved, setAvatarResolved] = useState(!isAuthenticated)
-  const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(null)
   const isHome = location.pathname === '/'
   const { fetchInteractions, clearInteractions } = useSocialStore()
 
+  const isSameCachedUser = Boolean(isAuthenticated && user?.id && cachedAccountId === String(user.id))
+  const subOverview = isSameCachedUser ? cachedSubOverview : null
+  const avatarUrl = (isSameCachedUser ? cachedProfile?.image : null) || user?.avatarUrl || null
+
   useEffect(() => {
-    if (!isAuthenticated) {
-      setAvatarUrl(null)
-      setAvatarResolved(true)
-      setSubOverview(null)
+    if (!isAuthenticated || !user?.id) {
+      clearAccountCache()
       clearInteractions()
       return
     }
@@ -38,41 +44,12 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
       return
     }
 
-    setAvatarUrl(user?.avatarUrl || null)
-    setAvatarResolved(Boolean(user?.avatarUrl))
-
-    let active = true
-    void subscriptionApi.getMyOverview()
-      .then((res) => {
-        if (active) setSubOverview(res)
-      })
-      .catch(() => {
-        if (active) setSubOverview(null)
-      })
-
-    void authApi.getMyProfile()
-      .then((profile) => {
-        if (active) {
-          setAvatarUrl(profile.image)
-          setAvatarResolved(true)
-          fetchInteractions()
-          const currentUser = useAuthStore.getState().user
-          if (currentUser && currentUser.avatarUrl !== profile.image) {
-            setUser({ ...currentUser, avatarUrl: profile.image })
-          }
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setAvatarUrl(null)
-          setAvatarResolved(true)
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [isAuthenticated, user?.avatarUrl])
+    const accountId = String(user.id)
+    // Đọc từ cache có TTL + deduplication: chuyển trang mượt mà 0ms, không bị nhấp nháy tải lại
+    void ensureSubscription(accountId)
+    void ensureProfile(accountId)
+    fetchInteractions()
+  }, [isAuthenticated, user?.id, user?.role])
 
   const scrollToSection = (id: string) => {
     if (!isHome) {
@@ -88,6 +65,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
     } catch (error) {
       console.error('Lỗi khi đăng xuất:', error)
     } finally {
+      clearAccountCache()
       useAuthStore.getState().logout()
       message.success('Đã đăng xuất')
       navigate('/login')
@@ -209,14 +187,14 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen flex flex-col font-body-md text-body-md text-on-background relative overflow-x-hidden">
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-4 md:px-6 py-2 bg-surface/80 backdrop-blur-xl rounded-full mt-3 mx-auto max-w-[95%] border border-outline-variant bg-gradient-to-b from-white/40 to-transparent shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
-        <div className="flex items-center gap-2">
-          <button onClick={() => navigate('/')} className="font-display-bubble text-2xl md:text-3xl text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0">KH Booth</button>
+      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 px-4 md:px-6 py-2 bg-surface/80 backdrop-blur-xl rounded-full mt-3 mx-auto max-w-[96%] border border-outline-variant bg-gradient-to-b from-white/40 to-transparent shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
+        <div className="flex items-center gap-2 shrink-0">
+          <button onClick={() => navigate('/')} className="font-display-bubble text-xl md:text-2xl lg:text-3xl text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0 whitespace-nowrap shrink-0 leading-none">KH Booth</button>
           {isAuthenticated && currentTier !== 'free' && (
             <button
               onClick={() => navigate('/profile')}
               title={expiryDateStr ? `${activeSub?.plan?.name || currentTier.toUpperCase()} • Hết hạn ${expiryDateStr}` : ''}
-              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-transform hover:scale-105 ${
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border cursor-pointer transition-transform hover:scale-105 whitespace-nowrap shrink-0 leading-none ${
                 currentTier === 'pro'
                   ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 border-amber-300 shadow-sm'
                   : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white border-fuchsia-400 shadow-sm'
@@ -226,20 +204,20 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
             </button>
           )}
         </div>
-        <ul className="hidden md:flex gap-5 items-center font-headline-lg text-sm lg:text-base list-none">
-          <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Trang chủ</li>
-          <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Tính năng</li>
-          <li onClick={() => navigate('/booking')} className={`${location.pathname.startsWith('/booking') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Dịch vụ Sự kiện</li>
-          <li onClick={() => navigate('/pricing')} className={`${location.pathname === '/pricing' ? 'text-amber-600 font-bold border-b-2 border-amber-500 pb-0.5' : 'text-amber-600/90 font-semibold'} cursor-pointer flex items-center gap-1`}>
+        <ul className="hidden lg:flex gap-3.5 xl:gap-5 items-center font-headline-lg text-xs xl:text-sm list-none m-0 p-0">
+          <li onClick={() => isHome ? scrollToSection('hero-section') : navigate('/')} className={`${isHome ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Trang chủ</li>
+          <li onClick={() => navigate('/features')} className={`${location.pathname === '/features' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Tính năng</li>
+          <li onClick={() => navigate('/booking')} className={`${location.pathname.startsWith('/booking') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Dịch vụ Sự kiện</li>
+          <li onClick={() => navigate('/pricing')} className={`${location.pathname === '/pricing' ? 'text-amber-600 font-bold border-b-2 border-amber-500 pb-0.5' : 'text-amber-600/90 font-semibold'} cursor-pointer flex items-center gap-1 whitespace-nowrap`}>
             <span className="material-symbols-outlined text-[16px]">workspace_premium</span>
             <span>Gói VIP</span>
           </li>
-          <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Đánh giá</li>
-          <li onClick={() => navigate('/guide')} className={`${location.pathname === '/guide' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Hướng dẫn</li>
-          <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer`}>Về chúng tôi</li>
+          <li onClick={() => navigate('/reviews')} className={`${location.pathname.startsWith('/reviews') ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Đánh giá</li>
+          <li onClick={() => navigate('/guide')} className={`${location.pathname === '/guide' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Hướng dẫn</li>
+          <li onClick={() => navigate('/about-us')} className={`${location.pathname === '/about-us' ? 'text-secondary font-bold border-b-2 border-secondary pb-0.5' : 'text-on-surface-variant font-medium'} cursor-pointer whitespace-nowrap`}>Về chúng tôi</li>
         </ul>
-        <div className="flex items-center gap-3 md:gap-4">
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-0.5 bg-surface-container/60 rounded-full border border-white/30 shadow-inner font-label-mono text-label-mono">
+        <div className="flex items-center gap-2 md:gap-3 shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-0.5 bg-surface-container/60 rounded-full border border-white/30 shadow-inner font-label-mono text-label-mono shrink-0">
             <button onClick={() => setLang('VI')} className={`bg-transparent border-0 cursor-pointer ${lang === 'VI' ? 'text-secondary font-bold' : 'text-on-surface-variant'}`}>VI</button>
             <span className="text-outline">|</span>
             <button onClick={() => setLang('EN')} className={`bg-transparent border-0 cursor-pointer ${lang === 'EN' ? 'text-secondary font-bold' : 'text-on-surface-variant'}`}>EN</button>
@@ -247,16 +225,16 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
           {isAuthenticated && <NotificationButton />}
           <button
             onClick={() => navigate('/booking')}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 text-white font-headline-lg-mobile text-xs md:text-sm rounded-full shadow-[0_2px_10px_rgba(219,39,119,0.3)] hover:shadow-[0_4px_16px_rgba(219,39,119,0.45)] hover:scale-105 active:scale-95 transition-all cursor-pointer border-0 whitespace-nowrap"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 text-white font-headline-lg-mobile text-xs rounded-full shadow-[0_2px_10px_rgba(219,39,119,0.3)] hover:shadow-[0_4px_16px_rgba(219,39,119,0.45)] hover:scale-105 active:scale-95 transition-all cursor-pointer border-0 whitespace-nowrap shrink-0"
             title="Đặt lịch sự kiện Photobooth"
           >
-            <span className="material-symbols-outlined text-[18px]">calendar_month</span>
+            <span className="material-symbols-outlined text-[16px]">calendar_month</span>
             <span>Đặt Lịch</span>
           </button>
           {isAuthenticated ? (
             <Dropdown menu={{ items: accountMenuItems }} trigger={['click']} placement="bottomRight">
               <button
-                className="bg-secondary/10 border border-secondary/30 text-secondary font-headline-lg-mobile px-2.5 py-1.5 rounded-full flex items-center gap-2 cursor-pointer hover:bg-secondary/20 transition-colors"
+                className="bg-secondary/10 border border-secondary/30 text-secondary font-headline-lg-mobile pl-1.5 pr-2.5 py-1 rounded-full flex items-center gap-1.5 cursor-pointer hover:bg-secondary/20 transition-colors whitespace-nowrap shrink-0"
                 title={
                   activeSub && expiryDateStr
                     ? `${activeSub.plan?.name} • Hết hạn ${expiryDateStr}`
@@ -264,15 +242,15 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
                 }
               >
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt="Ảnh đại diện" className="h-7 w-7 rounded-full object-cover" />
-                ) : !avatarResolved ? (
-                  <span className="material-symbols-outlined text-lg">account_circle</span>
+                  <img src={avatarUrl} alt="Ảnh đại diện" className="h-7 w-7 rounded-full object-cover shrink-0" />
                 ) : (
-                  <span className="material-symbols-outlined text-lg">account_circle</span>
+                  <span className="material-symbols-outlined text-lg shrink-0">account_circle</span>
                 )}
-                {!avatarUrl && avatarResolved && (user?.name || 'Tài khoản')}
+                {!avatarUrl && (
+                  <span className="max-w-[90px] truncate text-xs">{user?.name || 'Tài khoản'}</span>
+                )}
                 <span
-                  className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                  className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider whitespace-nowrap shrink-0 leading-none ${
                     currentTier === 'pro'
                       ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
                       : currentTier === 'plus'
@@ -287,9 +265,9 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
               </button>
             </Dropdown>
           ) : (
-            <button onClick={() => navigate('/login')} className="hidden lg:block text-primary font-body-md px-3 py-1.5 rounded-full bg-transparent border-0 cursor-pointer">Đăng nhập / Đăng ký</button>
+            <button onClick={() => navigate('/login')} className="hidden lg:block text-primary font-body-md px-3 py-1.5 rounded-full bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0">Đăng nhập / Đăng ký</button>
           )}
-          <button onClick={() => navigate(isAuthenticated ? '/capture' : '/login')} className="bg-primary text-on-primary font-headline-lg-mobile px-4 md:px-5 py-1.5 rounded-full cursor-pointer border border-white/50 shadow-md whitespace-nowrap">CHỤP NGAY</button>
+          <button onClick={() => navigate(isAuthenticated ? '/capture' : '/login')} className="bg-primary text-on-primary font-headline-lg-mobile px-4 py-1.5 text-xs md:text-sm rounded-full cursor-pointer border border-white/50 shadow-md whitespace-nowrap shrink-0">CHỤP NGAY</button>
         </div>
       </nav>
 

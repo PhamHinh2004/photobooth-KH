@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User } from '@/types/auth.types'
+import { ACCOUNT_CACHE_CONFIG } from '@/config/account-cache.config'
 
 interface AuthState {
   user: User | null
@@ -35,12 +36,18 @@ export const useAuthStore = create<AuthStore>()(
       setUser: (user) =>
         set({ user }),
 
-      logout: () =>
+      logout: () => {
+        try {
+          localStorage.removeItem(ACCOUNT_CACHE_CONFIG.storageKey)
+        } catch {
+          // ignore storage errors
+        }
         set({
           user: null,
           token: null,
           isAuthenticated: false,
-        }),
+        })
+      },
     }),
     {
       name: 'photobooth-auth', // key trong localStorage
