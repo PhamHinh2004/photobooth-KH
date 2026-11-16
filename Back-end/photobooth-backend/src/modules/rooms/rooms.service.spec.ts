@@ -35,6 +35,7 @@ describe('RoomsService lobby timeout', () => {
     captureStore as never,
     eventEmitter as unknown as EventEmitter2,
     {} as never,
+    {} as never,
   );
 
   it('starts the deadline when the second participant joins an underfilled room', async () => {
