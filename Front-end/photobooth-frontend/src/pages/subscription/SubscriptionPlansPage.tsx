@@ -20,6 +20,7 @@ import {
   type SubscriptionQuoteResponse,
 } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
+import { useAccountCacheStore } from '@/stores/account-cache.store'
 import { SubscriptionPaymentModal } from '@/components/subscription/SubscriptionPaymentModal'
 
 const TIER_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 }
@@ -39,7 +40,9 @@ const generateIdemKey = () =>
 
 export default function SubscriptionPlansPage() {
   const navigate = useNavigate()
-  const { isAuthenticated } = useAuthStore()
+  const { isAuthenticated, user } = useAuthStore()
+  const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
+  const invalidateSubscription = useAccountCacheStore((s) => s.invalidateSubscription)
 
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [overview, setOverview] = useState<MySubscriptionOverview | null>(null)
@@ -56,12 +59,16 @@ export default function SubscriptionPlansPage() {
 
   const idempotencyMapRef = useRef<Record<string, string>>({})
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true)
       const [plansData, myData] = await Promise.all([
         subscriptionApi.getPlans(),
-        isAuthenticated ? subscriptionApi.getMyOverview() : Promise.resolve(null),
+        isAuthenticated && user?.id
+          ? forceRefresh
+            ? invalidateSubscription(String(user.id))
+            : ensureSubscription(String(user.id))
+          : Promise.resolve(null),
       ])
       setPlans(plansData)
       setOverview(myData)
@@ -70,7 +77,7 @@ export default function SubscriptionPlansPage() {
     } finally {
       setLoading(false)
     }
-  }, [isAuthenticated])
+  }, [isAuthenticated, user?.id, ensureSubscription, invalidateSubscription])
 
   useEffect(() => {
     loadData()
@@ -142,7 +149,7 @@ export default function SubscriptionPlansPage() {
           setLifecycleLoading(true)
           await subscriptionApi.cancelAtPeriodEnd('Người dùng hủy gia hạn cuối kỳ trên web')
           message.success('Đã ghi nhận hủy gia hạn. Quyền lợi của bạn vẫn giữ đến hết chu kỳ!')
-          await loadData()
+          await loadData(true)
         } catch (err: any) {
           message.error(err?.response?.data?.message || 'Không thể hủy gói')
         } finally {
@@ -157,7 +164,7 @@ export default function SubscriptionPlansPage() {
       setLifecycleLoading(true)
       await subscriptionApi.resumeSubscription()
       message.success('Đã khôi phục gói thành viên thành công!')
-      await loadData()
+      await loadData(true)
     } catch (err: any) {
       message.error(err?.response?.data?.message || 'Không thể khôi phục gói')
     } finally {
@@ -554,7 +561,7 @@ export default function SubscriptionPlansPage() {
             delete idempotencyMapRef.current[checkoutData.subscription.plan_id]
           }
           setCheckoutModalOpen(false)
-          loadData()
+          void loadData(true)
         }}
       />
     </div>

@@ -6,6 +6,7 @@ import { authApi } from '@/api/auth.api'
 import { socialApi } from '@/api/social.api'
 import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
+import { useAccountCacheStore } from '@/stores/account-cache.store'
 import type { CustomerProfile, GroupPhotoHistoryResponse, GroupPhotoHistoryVariant, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
 
@@ -34,21 +35,37 @@ const getRemainingStorageTime = (expiresAt: string) => new Date(expiresAt).getTi
 
 const ProfilePage = () => {
   const navigate = useNavigate()
+  const authUser = useAuthStore((state) => state.user)
   const setAuthUser = useAuthStore((state) => state.setUser)
-  const [profile, setProfile] = useState<CustomerProfile | null>(null)
+  const cachedProfile = useAccountCacheStore((state) => state.profile)
+  const cachedSubOverview = useAccountCacheStore((state) => state.subscriptionOverview)
+  const cachedAccountId = useAccountCacheStore((state) => state.accountId)
+  const ensureProfile = useAccountCacheStore((state) => state.ensureProfile)
+  const ensureSubscription = useAccountCacheStore((state) => state.ensureSubscription)
+  const setCachedProfile = useAccountCacheStore((state) => state.setProfile)
+  const invalidateSubscription = useAccountCacheStore((state) => state.invalidateSubscription)
+
+  const sameUserCache = Boolean(authUser?.id && cachedAccountId === String(authUser.id))
+  const [profile, setProfile] = useState<CustomerProfile | null>(sameUserCache ? cachedProfile : null)
   const [provinces, setProvinces] = useState<Province[]>([])
   const [history, setHistory] = useState<MemoryItem[]>([])
   const [filter, setFilter] = useState<HistoryFilter>('all')
   const [sort, setSort] = useState<SortOrder>('newest')
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!(sameUserCache && cachedProfile))
   const [historyLoading, setHistoryLoading] = useState(false)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [previewImage, setPreviewImage] = useState<string | null>(null)
-  const [form, setForm] = useState({ fullName: '', birthday: '', city: '', gender: 'others' as CustomerProfile['gender'], image: '' })
+  const [form, setForm] = useState({
+    fullName: (sameUserCache ? cachedProfile?.fullName : '') || '',
+    birthday: (sameUserCache ? cachedProfile?.birthday?.slice(0, 10) : '') || '',
+    city: (sameUserCache ? cachedProfile?.city : '') || '',
+    gender: ((sameUserCache ? cachedProfile?.gender : undefined) || 'others') as CustomerProfile['gender'],
+    image: (sameUserCache ? cachedProfile?.image : '') || '',
+  })
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(null)
+  const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(sameUserCache ? cachedSubOverview : null)
   const [subLoading, setSubLoading] = useState(false)
   const [subActionLoading, setSubActionLoading] = useState(false)
   const [selectedGroupSession, setSelectedGroupSession] = useState<MemoryItem | null>(null)
@@ -61,12 +78,16 @@ const ProfilePage = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        setSubLoading(true)
+        if (!subOverview) setSubLoading(true)
+        const accountId = authUser?.id ? String(authUser.id) : null
         const [profileData, provincesResponse, subRes] = await Promise.all([
-          authApi.getMyProfile(),
+          accountId ? ensureProfile(accountId) : authApi.getMyProfile(),
           fetch(provinceApiUrl).then((response) => response.json() as Promise<Province[]>),
-          subscriptionApi.getMyOverview().catch(() => null),
+          accountId ? ensureSubscription(accountId) : subscriptionApi.getMyOverview().catch(() => null),
         ])
+        if (!profileData) {
+          throw new Error('Missing profile')
+        }
         setProfile(profileData)
         setProvinces(provincesResponse)
         setSubOverview(subRes)
@@ -80,12 +101,12 @@ const ProfilePage = () => {
       }
     }
     void load()
-  }, [navigate])
+  }, [navigate, authUser?.id])
 
   const reloadSubscription = async () => {
     try {
       setSubLoading(true)
-      const res = await subscriptionApi.getMyOverview()
+      const res = await invalidateSubscription(authUser?.id ? String(authUser.id) : undefined)
       setSubOverview(res)
     } catch {
       // silent
@@ -275,7 +296,10 @@ const ProfilePage = () => {
       const updated = await authApi.updateMyProfile(formData)
       setProfile(updated)
       const currentUser = useAuthStore.getState().user
-      if (currentUser) setAuthUser({ ...currentUser, name: updated.fullName || currentUser.name, avatarUrl: updated.image })
+      if (currentUser) {
+        setAuthUser({ ...currentUser, name: updated.fullName || currentUser.name, avatarUrl: updated.image })
+        setCachedProfile(String(currentUser.id), updated)
+      }
       setEditing(false)
       setPreviewImage(null)
       message.success('Đã cập nhật hồ sơ.')
