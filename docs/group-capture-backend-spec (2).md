@@ -25,16 +25,28 @@ Backend chỉ cấp **token** để client kết nối vào phòng video LiveKit
 
 ## 2. Nguyên tắc phân quyền cốt lõi
 
-**Chỉ Host của phòng được quyền rate/đăng bài (Post)** — dù phòng có nhiều `RoomParticipant`, kết quả cuối cùng (`Photo`, `Session_Result`) chỉ thuộc về **1 account duy nhất: host**. Participant khác chỉ là người tham gia tạo nội dung, không sở hữu kết quả.
+Quyền tạo kết quả phụ thuộc vào `edit_policy`:
+
+- `host_only`: host tạo và sở hữu kết quả nhóm duy nhất.
+- `all_participants`: mỗi participant có thể lưu một `Photo` và `Session_Result` riêng cho cùng `room_id`; người tạo sở hữu phiên bản của mình. Các phiên bản được liệt kê cho thành viên phòng qua `GET /rooms/:id/results`.
+- `collaborative`: các thành viên cùng sửa một canvas; một `Photo`/`Session_Result` thuộc host được tạo khi chốt. Ảnh chung được ghi vào `photo_sessions` của mọi thành viên; recording/GIF do host tạo trước khi sửa được gắn vào kết quả chung; chỉ host có quyền đăng bài.
+
+Chế độ chỉnh sửa chung lưu tài liệu canvas vào `room_shared_documents` và đồng bộ qua Socket.IO; icon tùy chỉnh được upload bằng `POST /rooms/:id/shared-edit/assets` vào R2; chạy [`../Back-end/photobooth-backend/src/database/group-shared-editing-migration.sql`](../Back-end/photobooth-backend/src/database/group-shared-editing-migration.sql) trước khi deploy backend. Thời gian chỉnh sửa là 180 giây; host có thể chốt sớm.
+
+Mỗi lịch sử ảnh nhóm (`photo_sessions`) lưu thêm `room_id` để từ hồ sơ có thể mở các kết quả của buổi chụp. Chế độ `host_only` không gom các kết quả riêng vào lịch sử của participant.
 
 ```
 Room (nhiều participant)
-   └── finalizeRoomPhoto()   ← host gửi ảnh đã ghép lên POST /rooms/:id/compose
-          └── Photo.account_id = room.host_account_id   ← chỉ 1 chủ sở hữu
-          └── Session_Result.account_id = room.host_account_id
+   ├── host_only → finalizeRoomPhoto() → kết quả thuộc host
+   └── all_participants → mỗi participant gửi ảnh đã chỉnh qua POST /rooms/:id/compose
+          └── Photo + Session_Result.account_id = participant
+          └── Session_Result.room_id = room.id
+   └── collaborative → room_shared_documents → Socket.IO operations
+          └── một ảnh chung, Photo + Session_Result.account_id = host
+          └── photo_sessions cho mọi thành viên trỏ cùng ảnh
 ```
 
-Nhờ đặt `account_id` trực tiếp trên `Session_Result`, logic kiểm tra quyền đăng bài **dùng chung được cho cả chụp đơn lẫn chụp nhóm**, không cần rẽ nhánh riêng ở tầng `PostsService`.
+Nhờ đặt `account_id` trực tiếp trên `Session_Result`, quyền đăng bài tiếp tục được kiểm tra theo chủ sở hữu của từng kết quả.
 
 ---
 
@@ -77,6 +89,12 @@ export class Room {
 
   @Column({ type: 'int', default: 5 })
   countdown_seconds: number;
+
+  @Column({ type: 'int', default: 120 })
+  lobby_timeout_seconds: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  lobby_expires_at: Date | null;
 
   @Column({ nullable: true })
   livekit_room_name: string | null;
@@ -338,7 +356,7 @@ export class Gift {
 
 | Method | Endpoint | Mô tả | Bước Figma |
 |---|---|---|---|
-| `POST` | `/rooms` | Host tạo phòng (`maxParticipants`, `countdownSeconds`) | Bước 1 |
+| `POST` | `/rooms` | Host tạo phòng (`max_participants`, `countdown_seconds`, `lobby_timeout_seconds`: 120/150/180) | Bước 1 |
 | `PATCH` | `/rooms/:id/frame` | Host chọn frame (lưu in-memory, broadcast qua socket) | Bước 2 |
 | `GET` | `/rooms/code/:roomCode` | Lấy thông tin phòng cho màn chờ | Bước 3 |
 | `POST` | `/rooms/:id/join` | Participant join bằng `room_code`, gán `slot_index` | Bước 3 |
@@ -349,6 +367,8 @@ export class Gift {
 | `GET` | `/rooms/:id/captures/:slotIndex` | **Chỉ host**: lấy ảnh raw của 1 slot từ Redis (`410` nếu hết TTL) | Bước 5 |
 | `POST` | `/rooms/:id/compose` | **Chỉ host**: gửi `original` + `processed` đã ghép ở client → tạo `Photo` + `Session_Result` | Bước 5 |
 | `GET` | `/rooms/:id/result` | Lấy `Session_Result` + `Photo` đã ghép xong | Bước 5 |
+
+`lobby_expires_at` bắt đầu được thiết lập khi thành viên thứ hai vào phòng và phòng vẫn còn thiếu người. Khi đến hạn, nếu phòng chưa đủ `max_participants`, backend chuyển trạng thái sang `EXPIRED`, phát event `room:expired` và từ chối các yêu cầu tham gia / sẵn sàng / mở buồng chụp tiếp theo.
 
 ### Controller — các endpoint chính
 

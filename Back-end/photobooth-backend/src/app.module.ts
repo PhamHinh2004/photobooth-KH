@@ -31,6 +31,7 @@ import { TypeStylesModule } from './modules/type-styles/type-styles.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { AddonsModule } from './modules/addons/addons.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -71,6 +72,7 @@ import { ModerationModule } from './modules/moderation/moderation.module';
     BookingsModule,
     AddonsModule,
     ModerationModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -54,6 +54,18 @@ export class CustomersController {
     return this.customersService.getPhotoHistory(account.id || '', type, order);
   }
 
+  @Get('me/photo-history/:id/variants')
+  @UseGuards(JwtAuthGuard)
+  getMyGroupPhotoHistoryVariants(
+    @CurrentUser() account: { id?: string },
+    @Param('id', ParseUUIDPipe) historyId: string,
+  ) {
+    return this.customersService.getGroupPhotoHistoryVariants(
+      account.id || '',
+      historyId,
+    );
+  }
+
   @Post('me/photo-history')
   @UseGuards(JwtAuthGuard)
   saveMyPhoto(

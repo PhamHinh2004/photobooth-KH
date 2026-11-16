@@ -1,0 +1,92 @@
+.shared-edit-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 420px;
+  padding: 10px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.6), rgba(248,250,252,0.8));
+}
+
+.shared-edit-stage .konvajs-content {
+  flex: 0 0 auto;
+}
+
+.shared-edit-stage canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border-radius: 18px;
+}
+
+.group-shared-tools .ant-card-head {
+  padding: 0 16px;
+  min-height: 46px;
+}
+
+.group-shared-tools .ant-card-head-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.group-shared-tools .ant-card-body {
+  padding: 16px;
+}
+
+.group-shared-toolbar {
+  padding: 8px;
+  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.group-shared-toolbar button {
+  min-height: 46px;
+  font-size: 0.76rem;
+  line-height: 1.25;
+}
+
+.group-shared-icon-grid {
+  gap: 10px;
+}
+
+.group-shared-icon-grid .ant-btn {
+  min-height: 54px;
+  border-radius: 12px;
+}
+
+.group-shared-icon-grid img {
+  width: 24px;
+  height: 24px;
+}
+
+.group-shared-section {
+  box-shadow: 0 10px 25px rgba(168, 85, 247, 0.06);
+}
+
+.group-shared-section .ant-input,
+.group-shared-section .ant-select,
+.group-shared-section textarea,
+.group-shared-section input {
+  font-size: 0.88rem;
+}
+
+.group-shared-section .ant-btn {
+  min-height: 38px;
+}
+
+@media (max-width: 640px) {
+  .group-shared-tools .ant-card-body {
+    padding: 14px;
+  }
+
+  .group-shared-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .group-shared-icon-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+

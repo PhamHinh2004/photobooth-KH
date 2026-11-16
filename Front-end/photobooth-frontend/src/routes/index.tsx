@@ -45,7 +45,9 @@ import GroupFramePage from '../features/group-capture/pages/GroupFramePage'
 import GroupJoinPage from '../features/group-capture/pages/GroupJoinPage'
 import GroupLobbyPage from '../features/group-capture/pages/GroupLobbyPage'
 import GroupStudioPage from '../features/group-capture/pages/GroupStudioPage'
+import GroupSharedEditPage from '../features/group-capture/pages/GroupSharedEditPage'
 import GroupResultPage from '../features/group-capture/pages/GroupResultPage'
+import GroupAlbumPage from '../features/group-capture/pages/GroupAlbumPage'
 
 // Booking Pages
 import BookingPage from '../pages/booking/BookingPage'
@@ -266,8 +268,16 @@ const routes: RouteObject[] = [
         element: <PublicLayout><GroupStudioPage /></PublicLayout>,
       },
       {
+        path: 'group/:code/shared-edit',
+        element: <PublicLayout><GroupSharedEditPage /></PublicLayout>,
+      },
+      {
         path: 'group/:code/result',
         element: <PublicLayout><GroupResultPage /></PublicLayout>,
+      },
+      {
+        path: 'group/:code/album',
+        element: <PublicLayout><GroupAlbumPage /></PublicLayout>,
       }
     ]
   },

@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import Redis from 'ioredis';
 
-export type RoomEditPolicy = 'host_only' | 'all_participants';
+export type RoomEditPolicy = 'host_only' | 'all_participants' | 'collaborative';
 
 @Injectable()
 export class RoomCaptureStore {
@@ -18,7 +18,8 @@ export class RoomCaptureStore {
 
   async getEditPolicy(roomCode: string): Promise<RoomEditPolicy> {
     const value = await this.redis.get(this.editPolicyKey(roomCode));
-    return value === 'host_only' ? 'host_only' : 'all_participants';
+    if (value === 'host_only' || value === 'collaborative') return value;
+    return 'all_participants';
   }
 
   setEditPolicy(roomCode: string, policy: RoomEditPolicy, ttlSeconds: number) {

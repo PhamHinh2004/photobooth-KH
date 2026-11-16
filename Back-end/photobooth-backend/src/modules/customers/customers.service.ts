@@ -1,6 +1,8 @@
 /* eslint-disable prettier/prettier */
 import {
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +16,9 @@ import { PhotoSession } from './entities/photo-session.entity';
 import { CreatePhotoSessionDto } from './dto/create-photo-session.dto';
 import { GetCustomersQueryDto } from './dto/get-customers-query.dto';
 import { StorageService } from '../storage/storage.service';
+import { SessionResult, SessionType } from '../session-results/entities/session-result.entity';
+import { RoomParticipant } from '../rooms/entities/room-participant.entity';
+import { Room } from '../rooms/entities/room.entity';
 
 @Injectable()
 export class CustomersService {
@@ -24,6 +29,12 @@ export class CustomersService {
     private readonly accountRepository: Repository<Account>,
     @InjectRepository(PhotoSession)
     private readonly photoSessionRepository: Repository<PhotoSession>,
+    @InjectRepository(SessionResult)
+    private readonly sessionResultRepository: Repository<SessionResult>,
+    @InjectRepository(RoomParticipant)
+    private readonly roomParticipantRepository: Repository<RoomParticipant>,
+    @InjectRepository(Room)
+    private readonly roomRepository: Repository<Room>,
     private readonly storageService: StorageService,
   ) {}
 
@@ -276,12 +287,72 @@ export class CustomersService {
     return { data: photos, total: photos.length };
   }
 
-  async savePhotoSession(accountId: string, dto: CreatePhotoSessionDto) {
-    const photo = this.photoSessionRepository.create({ accountId, ...dto });
+  async getGroupPhotoHistoryVariants(accountId: string, historyId: string) {
+    const history = await this.photoSessionRepository.findOne({
+      where: { id: historyId, accountId },
+    });
+    if (!history) throw new NotFoundException('Không tìm thấy ảnh lịch sử');
+    if (history.sessionType !== 'group') {
+      throw new BadRequestException('Ảnh này không thuộc buổi chụp nhóm');
+    }
+
+    let roomId = history.roomId;
+    if (!roomId) {
+      const roomMatches = await this.sessionResultRepository
+        .createQueryBuilder('result')
+        .innerJoin('result.photo', 'photo')
+        .select('result.room_id', 'roomId')
+        .distinct(true)
+        .where('result.session_type = :sessionType', { sessionType: SessionType.GROUP })
+        .andWhere('result.room_id IS NOT NULL')
+        .andWhere('photo.processed_file_url = :imageUrl', { imageUrl: history.imageUrl })
+        .getRawMany<{ roomId: string }>();
+
+      if (roomMatches.length !== 1) {
+        throw new NotFoundException('Không xác định được phòng của ảnh nhóm này');
+      }
+      roomId = roomMatches[0].roomId;
+    }
+
+    const participant = await this.roomParticipantRepository.findOne({
+      where: { room_id: roomId, account_id: accountId },
+    });
+    if (!participant) throw new ForbiddenException('Bạn không ở trong phòng này');
+
+    const room = await this.roomRepository.findOne({ where: { id: roomId } });
+    if (!room) throw new NotFoundException('Không tìm thấy phòng của ảnh nhóm');
+    const completedAt = room.completed_at || room.created_at;
+    const expiresAt = new Date(completedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const results = await this.sessionResultRepository.find({
+      where: { room_id: roomId, session_type: SessionType.GROUP },
+      relations: { photo: true, account: true },
+      order: { created_at: 'ASC' },
+    });
+
+    return {
+      album: {
+        roomCode: room.room_code,
+        expiresAt,
+      },
+      results: results
+        .filter((result) => result.photo?.processed_file_url)
+        .map((result) => ({
+          id: result.id,
+          accountId: result.account_id,
+          username: result.account?.username || 'Thành viên',
+          createdAt: result.created_at,
+          photoUrl: result.photo.processed_file_url!,
+        })),
+    };
+  }
+
+  async savePhotoSession(accountId: string, dto: CreatePhotoSessionDto, roomId?: string) {
+    const photo = this.photoSessionRepository.create({ accountId, ...dto, roomId: roomId ?? null });
     return this.photoSessionRepository.save(photo);
   }
 
-  async ensurePhotoSession(accountId: string, dto: CreatePhotoSessionDto) {
+  async ensurePhotoSession(accountId: string, dto: CreatePhotoSessionDto, roomId?: string) {
     // Kiểm tra nếu đã có bản ghi cùng accountId, sessionType, imageUrl
     // trong vòng 30 giây gần đây để tránh tạo trùng
     const existing = await this.photoSessionRepository.findOne({
@@ -300,12 +371,16 @@ export class CustomersService {
       const timeDiffInSeconds = (now.getTime() - existingCreatedAt.getTime()) / 1000;
       
       if (timeDiffInSeconds < 30) {
+        if (roomId && existing.roomId !== roomId) {
+          existing.roomId = roomId;
+          return this.photoSessionRepository.save(existing);
+        }
         return existing;
       }
     }
     
     // Nếu không có bản ghi hoặc bản ghi cũ hơn 30 giây, tạo mới
-    return this.savePhotoSession(accountId, dto);
+    return this.savePhotoSession(accountId, dto, roomId);
   }
 
   async remove(id: string): Promise<{ message: string }> {

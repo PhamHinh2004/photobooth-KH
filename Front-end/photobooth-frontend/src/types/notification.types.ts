@@ -6,6 +6,7 @@ export enum NotificationType {
   POST_REPOSTED = 'post_reposted',
   ROOM_PARTICIPANT_JOINED = 'room_participant_joined',
   ROOM_COUNTDOWN_STARTED = 'room_countdown_started',
+  ROOM_MEDIA_READY = 'room_media_ready',
   GIFT_READY = 'gift_ready',
   SYSTEM_ANNOUNCEMENT = 'system_announcement',
   ADMIN_FEEDBACK_REPLIED = 'admin_feedback_replied',

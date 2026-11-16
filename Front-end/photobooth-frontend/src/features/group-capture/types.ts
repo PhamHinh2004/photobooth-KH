@@ -1,5 +1,6 @@
 export type RoomStatus = 'setup' | 'waiting' | 'countdown' | 'capturing' | 'post_production' | 'completed' | 'expired';
 export type ParticipantStatus = 'joined' | 'ready' | 'captured' | 'left';
+export type RoomEditPolicy = 'host_only' | 'all_participants' | 'collaborative';
 
 export interface LayoutSlot { x: number; y: number; width: number; height: number; }
 export interface LayoutConfig { canvas_width: number; canvas_height: number; slots: LayoutSlot[]; }
@@ -27,11 +28,13 @@ export interface Room {
   host_account_id: string;
   max_participants: number; 
   countdown_seconds: number;
+  lobby_timeout_seconds: number;
+  lobby_expires_at: string | null;
   status: RoomStatus; 
   expires_at: string; // ISO
   participants?: Participant[];
   frame_id?: string;
-  edit_policy?: 'host_only' | 'all_participants';
+  edit_policy?: RoomEditPolicy;
 }
 
 // Payload realtime (namespace /rooms)

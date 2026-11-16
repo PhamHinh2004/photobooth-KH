@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, message } from 'antd';
-import { roomsApi } from '../api/rooms.api';
+import { ApiError, roomsApi } from '../api/rooms.api';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { RoomStatus } from '../types';
 
@@ -25,13 +25,20 @@ export default function GroupJoinPage() {
         }
 
         try {
-          // Attempt to join API endpoint
           await roomsApi.join(room.id);
-        } catch (e: any) {
-          // Ignore if already joined, or handle error
-          if (e.status !== 400 && e.status !== 403) {
-            console.error('Join error:', e);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 410) {
+            message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
+            navigate('/group/new');
+            return;
           }
+          if (error instanceof ApiError && error.status === 400) {
+            const isFull = /phòng đã (đầy|đủ người)/i.test(error.message);
+            message.error(isFull ? 'Phòng đã đủ người.' : error.message);
+            navigate('/group/new');
+            return;
+          }
+          throw error;
         }
 
         // Redirect based on room status
@@ -48,7 +55,7 @@ export default function GroupJoinPage() {
         navigate(statusMap[room.status] || `/group/${code}/lobby`);
 
       } catch (error) {
-        message.error('Không tìm thấy phòng hoặc lỗi kết nối');
+        message.error(error instanceof ApiError ? error.message : 'Không tìm thấy phòng hoặc lỗi kết nối');
         navigate('/');
       }
     }

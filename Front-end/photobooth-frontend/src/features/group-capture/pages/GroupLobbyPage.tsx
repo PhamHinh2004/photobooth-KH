@@ -5,15 +5,15 @@ import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
 import { joinLivekit } from '../media/useLiveKitRoom';
 import { roomsApi } from '../api/rooms.api';
-import { Button, Typography, message, Card, Switch, Modal, Spin } from 'antd';
+import { Alert, Button, Typography, message, Card, Radio, Modal, Spin } from 'antd';
 import { UserOutlined, ArrowLeftOutlined } from '@ant-design/icons';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
-import { Room } from '../types';
+import { Room, type RoomEditPolicy } from '../types';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { LiveKitRoom, ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { Track } from 'livekit-client';
+import { Track, type Room as LiveKitRoomClient } from 'livekit-client';
 import { QRCodeSVG } from 'qrcode.react';
 
 const { Title, Text } = Typography;
@@ -62,16 +62,49 @@ export default function GroupLobbyPage() {
   const { currentRoom, setCurrentRoom } = useGroupCaptureStore();
   const { user } = useAuthStore();
 
-  const [livekitRoom, setLivekitRoom] = useState<any>(null);
+  const [livekitRoom, setLivekitRoom] = useState<LiveKitRoomClient | null>(null);
   const [savingEditPolicy, setSavingEditPolicy] = useState(false);
   const [openingStudio, setOpeningStudio] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [pendingBackPath, setPendingBackPath] = useState<string | null>(null);
+  const [lobbyRemainingSeconds, setLobbyRemainingSeconds] = useState<number | null>(null);
+  const [isLobbyExpired, setIsLobbyExpired] = useState(false);
   const historyPushedRef = useRef(false);
+  const expirationRedirectRef = useRef<number | null>(null);
+  const livekitRoomRef = useRef<LiveKitRoomClient | null>(null);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const isAllReady = currentRoom?.participants?.length === currentRoom?.max_participants &&
     currentRoom?.participants?.every(p => p.status === 'ready');
+  const waitingForMembers = (currentRoom?.participants?.length ?? 0) < (currentRoom?.max_participants ?? 0);
+
+  const handleLobbyExpired = useCallback(() => {
+    setIsLobbyExpired(true);
+    livekitRoomRef.current?.disconnect();
+    livekitRoomRef.current = null;
+    setLivekitRoom(null);
+    if (expirationRedirectRef.current === null) {
+      message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
+      expirationRedirectRef.current = window.setTimeout(() => {
+        navigate('/group/new', { replace: true });
+      }, 3000);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const deadline = currentRoom?.lobby_expires_at;
+    if (!deadline || !waitingForMembers || isLobbyExpired) {
+      setLobbyRemainingSeconds(null);
+      return;
+    }
+
+    const updateRemaining = () => {
+      setLobbyRemainingSeconds(Math.max(0, Math.ceil((Date.parse(deadline) - Date.now()) / 1000)));
+    };
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [currentRoom?.lobby_expires_at, isLobbyExpired, waitingForMembers]);
 
   const handleRequestBack = useCallback((targetPath?: string) => {
     setPendingBackPath(targetPath || (isHost ? '/group/new/frame' : '/'));
@@ -105,12 +138,13 @@ export default function GroupLobbyPage() {
 
   useEffect(() => {
     let sk: Socket | null = null;
-    let lk: any = null;
+    let lk: LiveKitRoomClient | null = null;
     let pollInterval: any;
     let isCancelled = false;
 
     async function init() {
       if (!code || isCancelled) return;
+      setIsLobbyExpired(false);
 
       let room: Room;
       try {
@@ -119,7 +153,7 @@ export default function GroupLobbyPage() {
         setCurrentRoom(room);
 
         if (room.status === 'expired') {
-          navigate('/group/new');
+          handleLobbyExpired();
           return;
         }
 
@@ -149,6 +183,10 @@ export default function GroupLobbyPage() {
           if (!isCancelled) navigate(`/group/${code}/studio`);
         });
 
+        sk.on('room:expired', () => {
+          if (!isCancelled) handleLobbyExpired();
+        });
+
         try {
           const newLk = await joinLivekit(room.id);
           if (isCancelled) {
@@ -156,6 +194,7 @@ export default function GroupLobbyPage() {
             return;
           }
           lk = newLk;
+          livekitRoomRef.current = newLk;
           setLivekitRoom(lk);
           // Auto set ready when camera is on
           await roomsApi.ready(room.id);
@@ -178,6 +217,10 @@ export default function GroupLobbyPage() {
             const r = await roomsApi.getByCode(code);
             if (isCancelled) return;
             setCurrentRoom(r);
+            if (r.status === 'expired') {
+              handleLobbyExpired();
+              return;
+            }
             if (r.status === 'waiting' || r.status === 'countdown' || r.status === 'capturing') {
               navigate(`/group/${code}/studio`);
             }
@@ -195,9 +238,20 @@ export default function GroupLobbyPage() {
       isCancelled = true;
       if (sk) sk.disconnect();
       if (lk) lk.disconnect();
+      if (livekitRoomRef.current === lk) livekitRoomRef.current = null;
       if (pollInterval) clearInterval(pollInterval);
+      if (expirationRedirectRef.current !== null) {
+        window.clearTimeout(expirationRedirectRef.current);
+        expirationRedirectRef.current = null;
+      }
     };
-  }, [code, navigate, setCurrentRoom]);
+  }, [code, handleLobbyExpired, navigate, setCurrentRoom]);
+
+  useEffect(() => () => {
+    if (expirationRedirectRef.current !== null) {
+      window.clearTimeout(expirationRedirectRef.current);
+    }
+  }, []);
 
   const handleStart = async () => {
     if (!currentRoom) return;
@@ -210,13 +264,18 @@ export default function GroupLobbyPage() {
     }
   };
 
-  const handleEditPolicyChange = async (hostOnly: boolean) => {
+  const handleEditPolicyChange = async (policy: RoomEditPolicy) => {
     if (!currentRoom) return;
     setSavingEditPolicy(true);
     try {
-      await roomsApi.setEditPolicy(currentRoom.id, hostOnly ? 'host_only' : 'all_participants');
+      await roomsApi.setEditPolicy(currentRoom.id, policy);
       setCurrentRoom(await roomsApi.getByCode(code!));
-      message.success(hostOnly ? 'Chỉ trưởng phòng được chỉnh ảnh và đăng review' : 'Tất cả thành viên có thể chỉnh ảnh và đăng review');
+      const successMessage = {
+        host_only: 'Chỉ trưởng phòng được chỉnh ảnh và đăng review',
+        all_participants: 'Mỗi thành viên sẽ chỉnh một phiên bản ảnh riêng',
+        collaborative: 'Cả nhóm sẽ cùng chỉnh trên một ảnh chung',
+      }[policy];
+      message.success(successMessage);
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể cập nhật quyền hậu kỳ');
     } finally {
@@ -229,6 +288,18 @@ export default function GroupLobbyPage() {
       <div className="flex min-h-[60vh] items-center justify-center pt-28">
         <Spin size="large" tip="Đang tải thông tin phòng..." />
       </div>
+    );
+  }
+
+  if (isLobbyExpired) {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-xl items-center px-4 pt-24 md:pt-28">
+        <Card className="w-full text-center shadow-sm">
+          <Title level={3}>Phòng chờ đã kết thúc</Title>
+          <Text>Đã hết thời gian chờ nhưng phòng chưa đủ thành viên. Tất cả mọi người đã rời phiên chụp.</Text>
+          <Text className="mt-3 block" type="secondary">Đang chuyển về trang tạo phòng...</Text>
+        </Card>
+      </main>
     );
   }
 
@@ -255,6 +326,24 @@ export default function GroupLobbyPage() {
           Quay lại chọn frame
         </Button>
       </div>
+
+      {waitingForMembers && (
+        <Alert
+          className="mb-6"
+          type={lobbyRemainingSeconds === null ? 'info' : 'warning'}
+          showIcon
+          message={
+            lobbyRemainingSeconds === null
+              ? `Đang chờ thành viên thứ hai · Thời gian chờ đã chọn: ${currentRoom.lobby_timeout_seconds / 60} phút`
+              : `Thời gian chờ thành viên còn lại: ${String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:${String(lobbyRemainingSeconds % 60).padStart(2, '0')}`
+          }
+          description={
+            lobbyRemainingSeconds === null
+              ? 'Đồng hồ sẽ tự bắt đầu khi thành viên thứ hai vào phòng.'
+              : 'Nếu hết giờ mà phòng chưa đủ thành viên, buổi chụp sẽ kết thúc và mọi người sẽ được đưa ra khỏi phòng.'
+          }
+        />
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-4">
@@ -283,29 +372,37 @@ export default function GroupLobbyPage() {
           </Card>
 
           {isHost ? (
-            <Card title="Quyền hậu kỳ & đánh giá" size="small">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-semibold text-slate-800">Chỉ trưởng phòng chỉnh sửa</div>
-                  <div className="mt-1 text-xs leading-5 text-slate-500">
-                    {currentRoom.edit_policy === 'host_only'
-                      ? 'Chỉ bạn được hậu kỳ và đăng review.'
-                      : 'Tắt: mỗi thành viên tự hậu kỳ và đăng review.'}
-                  </div>
-                </div>
-                <Switch
-                  checked={currentRoom.edit_policy === 'host_only'}
-                  loading={savingEditPolicy}
-                  onChange={handleEditPolicyChange}
-                  aria-label="Chỉ trưởng phòng được chỉnh sửa ảnh"
-                />
-              </div>
+            <Card title="Cách chỉnh sửa ảnh nhóm" size="small">
+              <Radio.Group
+                className="flex flex-col gap-3"
+                value={currentRoom.edit_policy || 'all_participants'}
+                onChange={(event) => {
+                  const policy = event.target.value;
+                  if (policy === 'host_only' || policy === 'all_participants' || policy === 'collaborative') {
+                    void handleEditPolicyChange(policy);
+                  }
+                }}
+                disabled={savingEditPolicy}
+              >
+                <Radio value="host_only">Chỉ trưởng phòng chỉnh sửa</Radio>
+                <Radio value="all_participants">Mỗi thành viên chỉnh ảnh riêng</Radio>
+                <Radio value="collaborative">Cả nhóm cùng chỉnh một ảnh</Radio>
+              </Radio.Group>
+              <p className="mt-3 mb-0 text-xs leading-5 text-slate-500">
+                {currentRoom.edit_policy === 'host_only'
+                  ? 'Trưởng phòng hậu kỳ và đăng review.'
+                  : currentRoom.edit_policy === 'collaborative'
+                    ? 'Mọi người cùng thêm sticker, chữ và sắp xếp trên một canvas. Trưởng phòng đăng review.'
+                    : 'Mỗi thành viên có một phiên bản riêng và có thể đăng review.'}
+              </p>
             </Card>
           ) : (
             <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
               {currentRoom.edit_policy === 'host_only'
                 ? 'Trưởng phòng sẽ chỉnh sửa và đăng review.'
-                : 'Sau khi chụp, bạn có thể tự chỉnh sửa và đăng review.'}
+                : currentRoom.edit_policy === 'collaborative'
+                  ? 'Cả nhóm sẽ cùng chỉnh sửa một ảnh; trưởng phòng đăng review.'
+                  : 'Sau khi chụp, bạn có thể tự chỉnh sửa và đăng review.'}
             </div>
           )}
         </div>
