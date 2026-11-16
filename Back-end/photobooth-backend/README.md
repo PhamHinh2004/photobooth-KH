@@ -51,6 +51,8 @@ The password reset flow uses these endpoints:
 - `POST /api/v1/auth/reset-password` with `{ "email": "...", "resetToken": "...", "newPassword": "..." }`
 
 When `DB_SYNCHRONIZE=false`, apply required schema changes directly in the Neon SQL Editor before deploying.
+For group photo history, run [`src/database/group-photo-history-migration.sql`](./src/database/group-photo-history-migration.sql) against the existing database before starting the updated backend. The migration safely backfills each group-history image to its room by matching the saved image URL, including shared images whose history belongs to participants other than the result owner, and is safe to rerun.
+For shared group editing, run [`src/database/group-shared-editing-migration.sql`](./src/database/group-shared-editing-migration.sql) against the same database before starting the updated backend. The migration is safe to rerun to add subsequent shared-canvas columns.
 
 ## Compile and run the project
 

@@ -142,4 +142,74 @@ export class RoomsController {
   getResult(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
     return this.roomsService.getResult(roomId, user.id);
   }
+
+  @Post(':id/shared-edit')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 50 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => cb(null, file.mimetype === 'image/png'),
+    }),
+  )
+  startSharedEditing(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+    @UploadedFile() file: Express.Multer.File,
+    @Body('recordingId') recordingId?: string,
+    @Body('gifId') gifId?: string,
+  ) {
+    if (!file) throw new BadRequestException('Ảnh nền PNG không hợp lệ');
+    return this.roomsService.startSharedEditing(roomId, user.id, file.buffer, recordingId, gifId);
+  }
+
+  @Get(':id/shared-edit')
+  getSharedDocument(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+    return this.roomsService.getSharedDocument(roomId, user.id);
+  }
+
+  @Post(':id/shared-edit/assets')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => cb(null, file.mimetype === 'image/png'),
+    }),
+  )
+  uploadSharedEditAsset(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('Icon PNG không hợp lệ');
+    return this.roomsService.uploadSharedEditAsset(roomId, user.id, file.buffer);
+  }
+
+  @Post(':id/shared-edit/finalize')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 50 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => cb(null, file.mimetype === 'image/png'),
+    }),
+  )
+  finalizeSharedEditing(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+    @UploadedFile() file: Express.Multer.File,
+    @Body('seq') seq: string,
+  ) {
+    if (!file) throw new BadRequestException('Ảnh kết quả PNG không hợp lệ');
+    const parsedSeq = Number(seq);
+    if (!Number.isInteger(parsedSeq) || parsedSeq < 0) {
+      throw new BadRequestException('Phiên bản canvas không hợp lệ');
+    }
+    return this.roomsService.finalizeSharedEditing(roomId, user.id, file.buffer, parsedSeq);
+  }
+
+  @Get(':id/results')
+  getResults(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+    return this.roomsService.getResults(roomId, user.id);
+  }
+
+  @Get('code/:code/album')
+  getRoomAlbum(@Param('code') code: string, @CurrentUser() user: { id: string }) {
+    return this.roomsService.getRoomAlbum(code, user.id);
+  }
 }

@@ -32,6 +32,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { AddonsModule } from './modules/addons/addons.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
+import { MailModule } from './modules/mail/mail.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { SubscriptionsModule } from './modules/subscriptions/subscriptions.modul
     AddonsModule,
     ModerationModule,
     SubscriptionsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService],

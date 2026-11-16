@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { message, Modal, Tag } from 'antd'
+import { Button, message, Modal, Spin, Tag } from 'antd'
+import { ClockCircleOutlined, FolderOpenOutlined } from '@ant-design/icons'
 import { authApi } from '@/api/auth.api'
 import { socialApi } from '@/api/social.api'
 import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
-import type { CustomerProfile, PhotoSession } from '@/types/auth.types'
+import type { CustomerProfile, GroupPhotoHistoryResponse, GroupPhotoHistoryVariant, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
 
 type Province = { code: number; name: string }
@@ -23,11 +24,13 @@ type MemoryItem = {
   createdAt: string
   source: 'history' | 'post'
   isPosted: boolean
+  roomId: string | null
 }
 
 const provinceApiUrl = 'https://provinces.open-api.vn/api/?depth=1'
 
 const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : 'Chưa cập nhật'
+const getRemainingStorageTime = (expiresAt: string) => new Date(expiresAt).getTime() - Date.now()
 
 const ProfilePage = () => {
   const navigate = useNavigate()
@@ -48,6 +51,12 @@ const ProfilePage = () => {
   const [subOverview, setSubOverview] = useState<MySubscriptionOverview | null>(null)
   const [subLoading, setSubLoading] = useState(false)
   const [subActionLoading, setSubActionLoading] = useState(false)
+  const [selectedGroupSession, setSelectedGroupSession] = useState<MemoryItem | null>(null)
+  const [groupVariants, setGroupVariants] = useState<GroupPhotoHistoryVariant[]>([])
+  const [groupVariantsLoading, setGroupVariantsLoading] = useState(false)
+  const [groupAlbum, setGroupAlbum] = useState<GroupPhotoHistoryResponse['album'] | null>(null)
+  const [groupAlbumExpired, setGroupAlbumExpired] = useState(true)
+  const [groupAlbumExpiryDelay, setGroupAlbumExpiryDelay] = useState<number | null>(null)
 
   useEffect(() => {
     const load = async () => {
@@ -140,6 +149,7 @@ const ProfilePage = () => {
               createdAt: typeof s.createdAt === 'string' ? s.createdAt : new Date(s.createdAt).toISOString(),
               source: 'history' as const,
               isPosted: false,
+              roomId: s.roomId || null,
             }))
           : []
 
@@ -153,6 +163,7 @@ const ProfilePage = () => {
               createdAt: p.created_at,
               source: 'post' as const,
               isPosted: p.status === 'published',
+              roomId: null,
             })).filter((item: MemoryItem) => filter === 'all' || item.sessionType === filter)
           : []
 
@@ -189,6 +200,13 @@ const ProfilePage = () => {
     if (profile) void loadHistory()
   }, [filter, sort, profile])
 
+  useEffect(() => {
+    if (groupAlbumExpiryDelay === null) return
+
+    const timeout = window.setTimeout(() => setGroupAlbumExpired(true), groupAlbumExpiryDelay)
+    return () => window.clearTimeout(timeout)
+  }, [groupAlbumExpiryDelay])
+
   const totalPhotos = history.length
   const soloPhotos = history.filter((photo) => photo.sessionType === 'solo').length
   const groupPhotos = history.filter((photo) => photo.sessionType === 'group').length
@@ -198,6 +216,33 @@ const ProfilePage = () => {
   const hasMore = visibleCount < history.length
 
   const updateField = (field: keyof typeof form, value: string) => setForm((current) => ({ ...current, [field]: value }))
+
+  const openGroupSession = async (session: MemoryItem) => {
+    if (session.source !== 'history') {
+      window.open(session.imageUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+
+    setSelectedGroupSession(session)
+    setGroupVariants([])
+    setGroupAlbum(null)
+    setGroupAlbumExpiryDelay(null)
+    setGroupVariantsLoading(true)
+    try {
+      const response = await authApi.getGroupPhotoHistoryVariants(session.id)
+      setGroupVariants(response.results)
+      setGroupAlbum(response.album)
+      const expiresAt = new Date(response.album.expiresAt).getTime()
+      const expiryDelay = getRemainingStorageTime(response.album.expiresAt)
+      const hasValidExpiry = Number.isFinite(expiresAt)
+      setGroupAlbumExpired(!hasValidExpiry || expiryDelay <= 0)
+      setGroupAlbumExpiryDelay(hasValidExpiry ? Math.max(0, expiryDelay) : null)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể tải các phiên bản ảnh nhóm.')
+    } finally {
+      setGroupVariantsLoading(false)
+    }
+  }
 
   const handleAvatar = (file: File | undefined) => {
     if (!file) return
@@ -514,9 +559,11 @@ const ProfilePage = () => {
                           <span className="photo-source-badge">{photo.isPosted ? 'Đã đăng' : 'Chỉ lưu'}</span>
                           <button
                             className="photo-view-btn"
-                            onClick={() => window.open(photo.imageUrl, '_blank')}
+                            onClick={() => photo.sessionType === 'group'
+                              ? void openGroupSession(photo)
+                              : window.open(photo.imageUrl, '_blank', 'noopener,noreferrer')}
                           >
-                            🔍 Xem ảnh
+                            {photo.sessionType === 'group' && photo.source === 'history' ? '🔍 Xem các phiên bản' : '🔍 Xem ảnh'}
                           </button>
                         </div>
                       </div>
@@ -563,6 +610,65 @@ const ProfilePage = () => {
           </article>
         </section>
       </main>
+      <Modal
+        title="Các phiên bản ảnh nhóm"
+        open={Boolean(selectedGroupSession)}
+        onCancel={() => {
+          setSelectedGroupSession(null)
+          setGroupAlbum(null)
+          setGroupAlbumExpiryDelay(null)
+        }}
+        footer={null}
+        width={840}
+      >
+        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-sm">
+            <ClockCircleOutlined className={groupAlbumExpired ? 'mt-0.5 text-slate-400' : 'mt-0.5 text-sky-600'} />
+            <div>
+              <p className="font-semibold text-slate-800">
+                {groupAlbumExpired
+                  ? (groupAlbum ? 'Album đã hết thời hạn lưu trữ' : 'Không có thông tin album')
+                  : 'Album kỷ niệm của buổi chụp nhóm'}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                {groupAlbum
+                  ? `Thời hạn lưu đến ${formatDate(groupAlbum.expiresAt)}`
+                  : 'Không thể xác định đường dẫn thư mục lưu trữ.'}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="primary"
+            icon={<FolderOpenOutlined />}
+            disabled={!groupAlbum?.roomCode || groupAlbumExpired}
+            onClick={() => {
+              if (!groupAlbum?.roomCode) return
+              navigate(`/group/${encodeURIComponent(groupAlbum.roomCode)}/album`)
+            }}
+          >
+            {groupAlbumExpired ? 'Folder đã hết hạn' : 'Mở folder album'}
+          </Button>
+        </div>
+        {groupVariantsLoading ? (
+          <div className="flex justify-center py-12"><Spin /></div>
+        ) : groupVariants.length ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {groupVariants.map((variant) => (
+              <a key={variant.id} href={variant.photoUrl} target="_blank" rel="noreferrer" className="text-center">
+                <img
+                  src={variant.photoUrl}
+                  alt={`Ảnh do ${variant.username} chỉnh sửa`}
+                  className="mb-2 aspect-square w-full rounded-lg object-cover"
+                />
+                <strong className="block">{variant.username}</strong>
+                <small>{formatDate(variant.createdAt)}</small>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="py-8 text-center text-slate-500">Chưa có phiên bản ảnh nào được lưu.</p>
+        )}
+      </Modal>
     </div>
   )
 }

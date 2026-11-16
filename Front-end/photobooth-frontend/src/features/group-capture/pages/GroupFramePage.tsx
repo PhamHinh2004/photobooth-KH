@@ -63,7 +63,8 @@ export default function GroupFramePage() {
       const room = await roomsApi.create({
         name: draft.name.trim() || 'Phòng nhóm',
         max_participants: draft.maxParticipants,
-        countdown_seconds: 5 // Default for MVP
+        countdown_seconds: 5, // Default for MVP
+        lobby_timeout_seconds: Math.round(draft.lobbyMinutes * 60),
       });
       
       // 2. Select Frame

@@ -72,10 +72,10 @@ export interface Participant {
 
 export interface Room {
   id: string; room_code: string; host_account_id: string;
-  max_participants: number; countdown_seconds: number;
+  max_participants: number; countdown_seconds: number; lobby_timeout_seconds: number;
+  lobby_expires_at: string | null;
   status: RoomStatus; expires_at: string; // ISO
   participants: Participant[];
-  // Figma có thêm tên phòng + lobby timer → chờ backend bổ sung: name?: string; lobby_minutes?: number;
 }
 
 // Payload realtime (namespace /rooms)
@@ -155,6 +155,7 @@ export function connectRoomSocket(token: string, roomId: string): Socket {
 |---|---|
 | `room:frame_selected` `{roomId, frameId}` | Cập nhật khung đang chọn ở lobby |
 | `room:participant_joined` `participant` | Thêm người vào lưới/lobby, tăng "x/N thành viên" |
+| `room:expired` `{roomId}` | Ngắt LiveKit, thông báo phòng chưa đủ người và đưa tất cả participant về trang tạo phòng |
 | `room:countdown_started` `{countdownSeconds}` | Hiện overlay "3… 2… 1… Cười lên nào!" ở Bước 4 |
 | `room:capture_trigger` `{triggerAt}` | Hẹn giờ chụp (mục 8.1) |
 | `room:participant_captured` `{slotIndex}` | Lấp đầy ô slot tương ứng ở preview khung, "Tiến trình slot x/N" |
@@ -197,7 +198,7 @@ Chưa có `time:sync` ở backend thì giữ `offsetMs = 0`.
 | Tên phòng chụp + gợi ý nhanh (chip) | Input có giá trị mặc định; bấm chip để điền. Giới hạn độ dài (đề xuất 40 ký tự) |
 | Số lượng thành viên 2–8 (mặc định 4, nhãn "Chuẩn nhóm") | Một nhóm nút chọn 1 giá trị; thay đổi → cập nhật preview bên phải |
 | Banner "Gợi ý bố cục khung thông minh" | Nội dung đổi theo số người |
-| Thời gian chờ phòng (Lobby Timer): 2.0 / 2.5 / 3.0 phút | Chọn 1 giá trị, mặc định 2.0. Ghi chú: đồng hồ bắt đầu khi thành viên thứ 2 vào phòng |
+| Thời gian chờ phòng (Lobby Timer): 2.0 / 2.5 / 3.0 phút | Chọn 1 giá trị, mặc định 2.0; gửi backend dưới dạng 120/150/180 giây. Đồng hồ bắt đầu khi thành viên thứ 2 vào nếu phòng vẫn thiếu người |
 | Panel "Mô phỏng phòng chờ" + "Khung ảnh được đề xuất" | Chỉ hiển thị, dựng từ `maxParticipants` |
 | Nút "Tiếp tục: chọn khung & style" | Lưu **draft** `{name, maxParticipants, lobbyMinutes}` vào store → `/group/new/frame`. **Chưa gọi API** |
 | Nút "Quay lại trang chủ" | Hủy draft |
@@ -219,7 +220,7 @@ Chưa có `time:sync` ở backend thì giữ `offsetMs = 0`.
 | Thành phần | Nguồn / Hành vi |
 |---|---|
 | Tiêu đề phòng, nhãn "Public Booth", "Khung chụp: 2×2 … · N slot đồng bộ" | `room` + frame đã chọn |
-| Đồng hồ "Thời gian còn lại" | Đếm ngược tới `expires_at`; về 0 mà chưa đủ người → gọi lại `GET /rooms/code/:code`, nếu `EXPIRED` thì hiện màn hết hạn |
+| Đồng hồ chờ thành viên | Đếm ngược tới `lobby_expires_at`; khi hết giờ mà chưa đủ người, backend đặt `EXPIRED` và phát `room:expired`. Tất cả participant ngắt LiveKit, thấy thông báo "Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc." rồi được chuyển về trang tạo phòng. Nếu phòng đủ người trước hạn, deadline được xóa; thời gian bật camera không thuộc timeout này |
 | Thẻ `ROOM_CODE`: mã (`KH-8899-Y2K`), "Sao chép mã", "Quét mã QR", QR, nút chia sẻ (Zalo / Messenger / AirDrop) | QR mã hóa URL `${APP_URL}/group/join/${room_code}`; chia sẻ dùng Web Share API, fallback sao chép link |
 | "Sức chứa phòng x/N thành viên" | `participants.length` / `max_participants` |
 | Toggle "Đồng bộ tạo Sticker & Filter" (quyền trưởng phòng) | Chỉ host thấy bật/tắt; backend chưa có (mục 11) → ẩn hoặc khóa |
@@ -251,6 +252,9 @@ Luồng của mỗi participant ở lobby:
 | Thành phần | Hành vi |
 |---|---|
 | Preview ảnh ghép + "Đồng bộ N/N thiết bị" | Ảnh `photo.processed_file_url`; lấy lại bằng `GET /rooms/:id/result` khi refresh |
+| Box các phiên bản đã chỉnh sửa | Khi `edit_policy = all_participants`, lấy `GET /rooms/:id/results` và hiển thị ảnh cùng tên thành viên đã tạo phiên bản |
+| Canvas chỉnh sửa chung | Khi `edit_policy = collaborative`, thành viên dùng chung canvas với emoji, icon tìm kiếm/tự tải lên, chữ tùy chỉnh màu/font/độ đậm, kéo/xoay/đổi cỡ; Socket.IO đồng bộ thao tác, recording/GIF do host tạo được giữ trong kết quả, ảnh được host chốt sớm hoặc tự chốt sau 180 giây |
+| Mở lịch sử chụp nhóm trong profile | Ảnh nhóm có `room_id` mở danh sách tất cả phiên bản của buổi chụp; các ảnh solo và chế độ `host_only` giữ hành vi xem ảnh hiện tại |
 | "Đang online trong phòng" | Danh sách avatar từ participants/LiveKit |
 | Hậu kỳ cộng tác theo lượt (bộ lọc màu, AR particle, sticker, "Slot #1 của bạn") | Backend chưa hỗ trợ chỉnh sửa từng slot → MVP chỉ xem (mục 11) |
 | Đánh giá trải nghiệm (5 sao + góp ý) + "Gửi đánh giá & Hoàn tất" | Chưa có endpoint → ẩn hoặc lưu tạm cục bộ (mục 11) |
@@ -446,7 +450,7 @@ Các điểm này nằm ở mục 2 của `group-capture-test-guide.md`. Cột �
 
 | Hạng mục Figma | Backend hiện tại | Đề xuất MVP phía FE |
 |---|---|---|
-| Tên phòng, Lobby Timer 2/2.5/3 phút | `Room` chưa có `name`, `lobby_minutes` | Giữ UI, chỉ gửi khi backend thêm field |
+| Tên phòng, Lobby Timer 2/2.5/3 phút | `Room.name`, `lobby_timeout_seconds`, `lobby_expires_at` | Đã hỗ trợ; khi hết giờ mà thiếu thành viên, cả phòng kết thúc |
 | Khung 4×2 (8 slot, chụp 2 lần) | Giả định 1 ảnh/người, số slot = số người | Khóa thẻ này, ghi "Sắp có" |
 | Hậu kỳ theo lượt (filter, sticker, đồng bộ sticker) | Không có event/endpoint chỉnh sửa từng slot | Bước 5 chỉ xem + tải; ẩn tab filter/sticker và toggle đồng bộ |
 | Video hậu trường nhóm | `Recording` đã có sẵn; frontend ghép các tile LiveKit trên canvas | Ghi WebM từ lúc bắt đầu countdown đến lần chụp cuối; upload `/recordings` kèm `accountId`, gắn `recording_id` vào SessionResult |

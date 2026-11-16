@@ -527,6 +527,7 @@ export default function CapturePage() {
               <FilterScreen
                 photos={capturedPhotos}
                 frame={selectedFrame}
+                enableBackgroundRemoval
                 onBack={() => setStep('review')}
                 onNext={handleFilterComplete}
               />

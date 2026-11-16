@@ -64,8 +64,25 @@ export interface PhotoSession {
   accountId: string
   sessionType: 'solo' | 'group'
   imageUrl: string
+  roomId?: string | null
   title: string | null
   createdAt: string
+}
+
+export interface GroupPhotoHistoryVariant {
+  id: string
+  accountId: string
+  username: string
+  createdAt: string
+  photoUrl: string
+}
+
+export interface GroupPhotoHistoryResponse {
+  album: {
+    roomCode: string
+    expiresAt: string
+  }
+  results: GroupPhotoHistoryVariant[]
 }
 
 export interface AuthResponse {

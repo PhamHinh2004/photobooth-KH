@@ -249,13 +249,30 @@ interface FilterScreenProps {
   photos: string[]
   frame: Frame
   precomposed?: boolean
+  enableBackgroundRemoval?: boolean
   onBack: () => void
   onNext: (processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, filter: FilterPreset) => void
 }
 
-export default function FilterScreen({ photos, frame, precomposed = false, onBack, onNext }: FilterScreenProps) {
+export default function FilterScreen({
+  photos,
+  frame,
+  precomposed = false,
+  enableBackgroundRemoval = false,
+  onBack,
+  onNext,
+}: FilterScreenProps) {
   const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(FILTER_PRESETS[0])
   const [canvases, setCanvases] = useState<{ processed: HTMLCanvasElement | null, original: HTMLCanvasElement | null }>({ processed: null, original: null })
+  const [backgroundRemovedPhotos, setBackgroundRemovedPhotos] = useState<(string | null)[]>(() => photos.map(() => null))
+  const [slotBackgrounds, setSlotBackgrounds] = useState<string[]>(() => photos.map(() => '#ffffff'))
+  const [slotBackgroundImages, setSlotBackgroundImages] = useState<(string | null)[]>(() => photos.map(() => null))
+  const [backgroundColor, setBackgroundColor] = useState('#ffffff')
+  const [processingSlots, setProcessingSlots] = useState<boolean[]>(() => photos.map(() => false))
+  const [backgroundErrors, setBackgroundErrors] = useState<(string | null)[]>(() => photos.map(() => null))
+  const [isRemovingAll, setIsRemovingAll] = useState(false)
+  const temporaryBackgroundUrlsRef = useRef<string[]>([])
+  const backgroundRemovalLockRef = useRef(false)
   const [stickers, setStickers] = useState<PhotoSticker[]>([])
   const [textSticker, setTextSticker] = useState('')
   const [textColor, setTextColor] = useState('#d946ef')
@@ -287,11 +304,87 @@ export default function FilterScreen({ photos, frame, precomposed = false, onBac
   /* ─── Context Menu ─── */
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, stickerId: string } | null>(null)
 
+  useEffect(() => () => {
+    temporaryBackgroundUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+  }, [])
+
   useEffect(() => {
     void loadGoogleFont('Dancing Script').catch((error: unknown) => {
       console.error('Không thể tải font Google Fonts:', error)
     })
   }, [])
+
+  async function processPhotoBackground(index: number) {
+    setProcessingSlots((current) => current.map((_, slotIndex) => slotIndex === index))
+    setBackgroundErrors((current) => current.map((error, slotIndex) => slotIndex === index ? null : error))
+
+    try {
+      const response = await fetch(photos[index])
+      if (!response.ok) {
+        throw new Error(`Không tải được ảnh ${index + 1} để tách nền.`)
+      }
+
+      const sourceBlob = await response.blob()
+      const cutoutBlob = await removeBackground(sourceBlob)
+      const cutoutUrl = URL.createObjectURL(cutoutBlob)
+      temporaryBackgroundUrlsRef.current.push(cutoutUrl)
+      setBackgroundRemovedPhotos((current) => current.map((photo, slotIndex) => slotIndex === index ? cutoutUrl : photo))
+      return true
+    } catch (error) {
+      console.error(`Lỗi tách nền ảnh ${index + 1}:`, error)
+      const message = error instanceof Error ? error.message : 'Không thể tách nền ảnh này. Vui lòng thử lại.'
+      setBackgroundErrors((current) => current.map((item, slotIndex) => slotIndex === index ? message : item))
+      return false
+    } finally {
+      setProcessingSlots((current) => current.map((isProcessing, slotIndex) => slotIndex === index ? false : isProcessing))
+    }
+  }
+
+  function handleBackgroundImageChange(index: number, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setBackgroundErrors((current) => current.map((error, slotIndex) =>
+        slotIndex === index ? 'Vui lòng chọn một tệp ảnh làm nền.' : error
+      ))
+      return
+    }
+
+    const imageUrl = URL.createObjectURL(file)
+    temporaryBackgroundUrlsRef.current.push(imageUrl)
+    setSlotBackgroundImages((current) => current.map((image, slotIndex) =>
+      slotIndex === index ? imageUrl : image
+    ))
+    setBackgroundErrors((current) => current.map((error, slotIndex) => slotIndex === index ? null : error))
+  }
+
+  async function handleRemoveBackground(index: number) {
+    if (backgroundRemovalLockRef.current) return
+    backgroundRemovalLockRef.current = true
+    try {
+      await processPhotoBackground(index)
+    } finally {
+      backgroundRemovalLockRef.current = false
+    }
+  }
+
+  async function handleRemoveAllBackgrounds() {
+    if (backgroundRemovalLockRef.current) return
+    backgroundRemovalLockRef.current = true
+    setIsRemovingAll(true)
+    try {
+      for (let index = 0; index < photos.length; index += 1) {
+        if (!backgroundRemovedPhotos[index]) {
+          await processPhotoBackground(index)
+        }
+      }
+    } finally {
+      setIsRemovingAll(false)
+      backgroundRemovalLockRef.current = false
+    }
+  }
 
   // ────────── Icon Search via Iconify API ──────────
   const searchIcons = useCallback(async (query: string) => {
@@ -566,7 +659,7 @@ export default function FilterScreen({ photos, frame, precomposed = false, onBac
           </span>
         </h1>
         <p className="text-gray-500 text-xs md:text-sm max-w-2xl leading-relaxed">
-          Chọn filter màu, thêm lời nhắn và trang trí ảnh bằng sticker yêu thích.
+          Chọn filter màu, tách nền từng ảnh, thêm lời nhắn và trang trí ảnh bằng sticker yêu thích.
         </p>
       </div>
 
@@ -591,6 +684,9 @@ export default function FilterScreen({ photos, frame, precomposed = false, onBac
               photos={photos}
               frame={frame}
               precomposed={precomposed}
+              backgroundRemovedPhotos={enableBackgroundRemoval ? backgroundRemovedPhotos : undefined}
+              slotBackgrounds={enableBackgroundRemoval ? slotBackgrounds : undefined}
+              slotBackgroundImages={enableBackgroundRemoval ? slotBackgroundImages : undefined}
               filterPreset={selectedFilter}
               stickers={stickers}
               selectedStickerId={selectedStickerId}
@@ -729,6 +825,143 @@ export default function FilterScreen({ photos, frame, precomposed = false, onBac
           </div>
 
           <hr className="border-slate-100" />
+
+          {enableBackgroundRemoval && !precomposed && (
+            <>
+              <section className="overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-cyan-50/70 shadow-sm">
+                <div className="flex items-center justify-between gap-3 border-b border-sky-100/80 px-4 py-3">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm text-white shadow-sm">✂</span>
+                    Tách nền &amp; nền ảnh từng slot
+                  </h3>
+                  <span className="rounded-full border border-sky-100 bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-sky-700">
+                    AI trên thiết bị
+                  </span>
+                </div>
+
+                <div className="space-y-4 p-4">
+                  <p className="text-xs leading-relaxed text-slate-500">
+                    Tách nền riêng cho từng slot, rồi chọn màu hoặc ảnh nền riêng cho slot đó. Ảnh gốc vẫn được giữ nguyên.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-100 bg-white/80 p-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      Màu áp dụng
+                      <input
+                        type="color"
+                        value={backgroundColor}
+                        onChange={(event) => setBackgroundColor(event.target.value)}
+                        aria-label="Màu nền áp dụng cho tất cả slot"
+                        className="h-8 w-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setSlotBackgrounds(photos.map(() => backgroundColor))}
+                      className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
+                    >
+                      Áp dụng màu cho tất cả
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveAllBackgrounds()}
+                      disabled={isRemovingAll || processingSlots.some(Boolean) || backgroundRemovedPhotos.every(Boolean)}
+                      className="ml-auto rounded-lg bg-gradient-to-r from-sky-600 to-cyan-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isRemovingAll ? 'Đang tách nền...' : 'Tách nền tất cả'}
+                    </button>
+                  </div>
+
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {photos.map((_, index) => (
+                      <div key={index} className="min-w-0 rounded-xl border border-slate-200 bg-white/80 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800">Ảnh {index + 1}</p>
+                            <p className="mt-0.5 truncate text-[10px] text-slate-500">
+                              {processingSlots[index]
+                                ? 'AI đang xử lý ảnh...'
+                                : backgroundRemovedPhotos[index] ? 'Đã tách nền' : 'Đang dùng nền gốc'}
+                            </p>
+                          </div>
+                          {slotBackgroundImages[index] && (
+                            <img
+                              src={slotBackgroundImages[index] ?? ''}
+                              alt={`Ảnh nền slot ${index + 1}`}
+                              className="h-10 w-14 shrink-0 rounded-md border border-slate-200 object-cover"
+                            />
+                          )}
+                        </div>
+                        {backgroundErrors[index] && (
+                          <p role="alert" className="mt-1 text-[10px] font-medium text-red-600">{backgroundErrors[index]}</p>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
+                            Màu
+                            <input
+                              type="color"
+                              value={slotBackgrounds[index] ?? '#ffffff'}
+                              onChange={(event) => setSlotBackgrounds((current) =>
+                                current.map((color, slotIndex) => slotIndex === index ? event.target.value : color)
+                              )}
+                              aria-label={`Màu nền ảnh ${index + 1}`}
+                              className="h-8 w-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                            />
+                          </label>
+                          {backgroundRemovedPhotos[index] ? (
+                            <>
+                              <label className="cursor-pointer rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-[10px] font-bold text-sky-700 transition hover:bg-sky-100">
+                                {slotBackgroundImages[index] ? 'Đổi ảnh nền' : 'Thêm ảnh nền'}
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(event) => handleBackgroundImageChange(index, event)}
+                                  className="sr-only"
+                                  aria-label={`Chọn ảnh nền cho slot ${index + 1}`}
+                                />
+                              </label>
+                              {slotBackgroundImages[index] && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSlotBackgroundImages((current) =>
+                                    current.map((image, slotIndex) => slotIndex === index ? null : image)
+                                  )}
+                                  className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50"
+                                >
+                                  Gỡ ảnh nền
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setBackgroundRemovedPhotos((current) =>
+                                  current.map((photo, slotIndex) => slotIndex === index ? null : photo)
+                                )}
+                                disabled={isRemovingAll || processingSlots.some(Boolean)}
+                                className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                              >
+                                Ảnh gốc
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleRemoveBackground(index)}
+                              disabled={isRemovingAll || processingSlots.some(Boolean)}
+                              className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-[10px] font-bold text-sky-700 transition hover:bg-sky-100 disabled:opacity-50"
+                            >
+                              {processingSlots[index] ? 'Đang xử lý...' : 'Tách nền'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </section>
+
+              <hr className="border-slate-100" />
+            </>
+          )}
 
           {/* ── Section 2: Google Fonts text studio ── */}
           <section className="overflow-hidden rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 shadow-sm">

@@ -1,5 +1,5 @@
 import axiosInstance from './axios'
-import type { AuthResponse, CustomerProfile, LoginRequest, PhotoSession, RegisterRequest, User } from '@/types/auth.types'
+import type { AuthResponse, CustomerProfile, GroupPhotoHistoryResponse, LoginRequest, PhotoSession, RegisterRequest, User } from '@/types/auth.types'
 
 export const authApi = {
   /**
@@ -81,6 +81,13 @@ export const authApi = {
 
   getMyPhotoHistory: async (params: { type?: 'solo' | 'group'; order: 'newest' | 'oldest' }): Promise<{ data: PhotoSession[]; total: number }> => {
     const response = await axiosInstance.get<{ data: PhotoSession[]; total: number }>('/customers/me/photo-history', { params })
+    return response.data
+  },
+
+  getGroupPhotoHistoryVariants: async (historyId: string): Promise<GroupPhotoHistoryResponse> => {
+    const response = await axiosInstance.get<GroupPhotoHistoryResponse>(
+      `/customers/me/photo-history/${historyId}/variants`,
+    )
     return response.data
   },
 
