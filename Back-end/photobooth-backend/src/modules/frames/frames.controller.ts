@@ -134,12 +134,8 @@ export class FramesController {
       layout_config: layoutConfig,
       type_style_id: dto.type_style_id ?? null,
       created_by: user.id,
-      is_active: dto.is_active !== undefined ? dto.is_active : true,
+      is_active: false,
     });
-
-    if (created.is_active) {
-      this.eventEmitter.emit('frame.released', { frame: created, actorId: user.id });
-    }
 
     return created;
   }
@@ -264,8 +260,6 @@ export class FramesController {
     if (dto.is_active !== undefined && existing.is_active !== dto.is_active) {
       if (dto.is_active) {
         this.eventEmitter.emit('frame.activated', { frame: updated, actorId: user?.id });
-      } else {
-        this.eventEmitter.emit('frame.deactivated', { frame: updated, actorId: user?.id });
       }
     }
 

@@ -30,6 +30,7 @@ import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
 import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
 import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
 import AdminSubscriptionsPage from '../pages/admin/AdminSubscriptionsPage'
+import AdminPage from '../pages/admin/AdminPage'
 import SubscriptionPlansPage from '../pages/subscription/SubscriptionPlansPage'
 
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
@@ -95,7 +96,7 @@ const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: <Navigate to="/admin/accounts" replace />,
+        element: <AdminPage />,
       },
       {
         path: 'frames',

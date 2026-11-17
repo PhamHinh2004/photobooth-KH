@@ -72,7 +72,7 @@ export class Frame {
   @Column({ type: 'int', default: 0 })
   rating_count: number;
 
-  @Column({ default: true })
+  @Column({ default: false })
   is_active: boolean;
 
   /** Hạng thuê bao tối thiểu cần để sử dụng frame: free | plus | pro */
