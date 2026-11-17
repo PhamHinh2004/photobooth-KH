@@ -30,7 +30,7 @@ export class CreateFrameDto {
     return value;
   })
   @IsBoolean()
-  is_active?: boolean = true;
+  is_active?: boolean = false;
 
   // Gửi dạng JSON string, parse trong Controller
   @IsString()
