@@ -17,6 +17,10 @@ export enum NotificationType {
   CHAT_HANDOFF_REQUESTED = 'chat_handoff_requested',
   CHAT_ADMIN_REPLIED = 'chat_admin_replied',
   CHAT_RESOLVED = 'chat_resolved',
+  ALBUM_READY = 'album_ready',
+  ALBUM_EXPIRING = 'album_expiring',
+  ALBUM_FAILED = 'album_failed',
+  ALBUM_EXPIRED = 'album_expired',
 }
 
 export interface NotificationActor {

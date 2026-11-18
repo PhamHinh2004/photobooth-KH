@@ -13,11 +13,14 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { useAuthStore } from '@/stores/auth.store';
 import { roomsApi, type RoomAlbumResponse } from '../api/rooms.api';
+import DriveExportPanel from '../components/DriveExportPanel';
 
 export default function GroupAlbumPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const { user } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [album, setAlbum] = useState<RoomAlbumResponse | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -198,6 +201,11 @@ export default function GroupAlbumPage() {
             </button>
           </div>
         </header>
+
+        <DriveExportPanel
+          roomId={album.room.id}
+          isHost={Boolean(user?.id && album.room.hostAccountId === String(user.id))}
+        />
 
         <aside className="flex flex-col gap-4 rounded-2xl border border-amber-200/80 bg-amber-50/90 p-5 sm:flex-row sm:items-start sm:justify-between sm:px-6">
           <div className="flex gap-3">

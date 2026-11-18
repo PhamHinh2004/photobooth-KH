@@ -33,6 +33,7 @@ import { AddonsModule } from './modules/addons/addons.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { MailModule } from './modules/mail/mail.module';
+import { DriveExportsModule } from './modules/drive-exports/drive-exports.module';
 
 @Module({
   imports: [
@@ -75,6 +76,7 @@ import { MailModule } from './modules/mail/mail.module';
     ModerationModule,
     SubscriptionsModule,
     MailModule,
+    DriveExportsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

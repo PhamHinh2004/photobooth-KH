@@ -8,6 +8,7 @@ import {
   Command,
   Crown,
   Flame,
+  FolderKanban,
   Headphones,
   LayoutDashboard,
   LogOut,
@@ -31,6 +32,7 @@ import { useAuthStore } from '@/stores/auth.store'
 import { useAdminThemeStore } from '@/stores/admin-theme.store'
 import { bookingApi } from '@/api/booking.api'
 import { reviewsAdminApi } from '@/api/reviews.admin.api'
+import { driveExportsAdminApi } from '@/api/driveExports.admin.api'
 
 interface NavItem {
   key: string
@@ -89,6 +91,13 @@ const AdminLayout = () => {
     staleTime: 60_000,
   })
 
+  const { data: driveOverview } = useQuery({
+    queryKey: ['admin-rail-drive-overview'],
+    queryFn: () => driveExportsAdminApi.getList({ page: 1, limit: 1 }),
+    enabled: Boolean(user && user.role?.toLowerCase() === 'admin'),
+    staleTime: 60_000,
+  })
+
   const menuSections: { code: string; title: string; items: NavItem[] }[] = useMemo(
     () => [
       {
@@ -134,6 +143,15 @@ const AdminLayout = () => {
             label: 'Hỗ trợ trực tuyến',
             path: '/admin/chat',
             keywords: 'chat ho tro live',
+          },
+          {
+            key: 'drive-folders',
+            code: '06',
+            icon: FolderKanban,
+            label: 'Thư mục Google Drive',
+            path: '/admin/drive-folders',
+            badgeCount: driveOverview?.stats?.failed || 0,
+            keywords: 'google drive folder album nhom luu tru xoa 7 ngay',
           },
         ],
       },
@@ -217,7 +235,7 @@ const AdminLayout = () => {
         ],
       },
     ],
-    [bookingStats, moderationQueue, merchantOverview],
+    [bookingStats, moderationQueue, merchantOverview, driveOverview],
   )
 
   const allNavItems = useMemo(() => menuSections.flatMap((s) => s.items), [menuSections])

@@ -1,0 +1,19 @@
+name: drive-cleanup
+
+on:
+  schedule:
+    - cron: '0 20 * * *' # 20:00 UTC = 03:00 sáng giờ Việt Nam
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gọi endpoint dọn dẹp album Google Drive quá hạn 7 ngày
+        run: >
+          curl -fsS -X POST "${API_URL%/}/api/v1/internal/drive-cleanup"
+          -H "x-cron-secret: $CRON_SECRET"
+          --max-time 120 --retry 3 --retry-delay 30
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

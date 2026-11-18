@@ -30,6 +30,7 @@ import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
 import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
 import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
 import AdminSubscriptionsPage from '../pages/admin/AdminSubscriptionsPage'
+import AdminDriveFoldersPage from '../pages/admin/AdminDriveFoldersPage'
 import AdminPage from '../pages/admin/AdminPage'
 import SubscriptionPlansPage from '../pages/subscription/SubscriptionPlansPage'
 
@@ -169,6 +170,10 @@ const routes: RouteObject[] = [
       {
         path: 'subscriptions',
         element: <AdminSubscriptionsPage />,
+      },
+      {
+        path: 'drive-folders',
+        element: <AdminDriveFoldersPage />,
       },
       {
         path: 'type-styles',

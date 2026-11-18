@@ -21,6 +21,7 @@ export interface RoomAlbumResponse {
     id: string;
     roomCode: string;
     name?: string | null;
+    hostAccountId?: string;
     completedAt: string;
     expiresAt: string;
     editPolicy: RoomEditPolicy;
@@ -35,6 +36,28 @@ export interface RoomAlbumResponse {
   }>;
   recording: { id: string; url: string; duration?: number } | null;
   gif: { id: string; url: string } | null;
+}
+
+export type DriveExportStatus = 'PENDING' | 'UPLOADING' | 'DONE' | 'FAILED' | 'EXPIRED';
+export type DriveShareMode = 'MEMBERS' | 'LINK';
+
+export interface DriveExportRecord {
+  id: string;
+  sourceType: 'room' | 'booking';
+  sourceId: string;
+  status: DriveExportStatus;
+  shareMode: DriveShareMode;
+  sharedEmails: string[];
+  unsharedEmails: string[];
+  driveFolderUrl: string | null;
+  totalFiles: number;
+  uploadedFiles: number;
+  error: string | null;
+  attempts: number;
+  expiresAt: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+  finishedAt: string | null;
 }
 
 export interface RoomResultVariant {
@@ -199,4 +222,13 @@ export const roomsApi = {
   },
 
   getAlbum: (code: string) => req<RoomAlbumResponse>(`/rooms/code/${code}/album`),
+
+  getDriveExport: (roomId: string) =>
+    req<DriveExportRecord>(`/drive-exports/by-source/room/${roomId}`),
+
+  requestDriveExport: (roomId: string) =>
+    req<DriveExportRecord>('/drive-exports', json({ sourceType: 'room', sourceId: roomId })),
+
+  retryDriveExport: (exportId: string) =>
+    req<DriveExportRecord>(`/drive-exports/${exportId}/retry`, json({})),
 };

@@ -2,6 +2,7 @@ import { Injectable, Inject, BadRequestException, InternalServerErrorException }
 import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
+import { Readable } from 'stream';
 import { S3_CLIENT } from '../../config/s3.config';
 
 @Injectable()
@@ -59,6 +60,76 @@ export class StorageService {
       } catch {}
       throw new InternalServerErrorException(
         `Failed to fetch file from storage: ${(error as Error).message}`,
+      );
+    }
+  }
+
+  /**
+   * Đọc luồng (Readable stream) trực tiếp từ Cloudflare R2 để đẩy sang Google Drive không tốn RAM
+   */
+  async getObjectStream(fileUrl: string): Promise<{ stream: Readable; key: string; mimeType: string; ext: string }> {
+    if (!fileUrl) {
+      throw new BadRequestException('File URL cannot be empty');
+    }
+
+    const bucket =
+      this.configService.get<string>('r2.bucket') ||
+      this.configService.get<string>('R2_BUCKET');
+    const publicUrl =
+      this.configService.get<string>('r2.publicUrl') ||
+      this.configService.get<string>('R2_PUBLIC_URL');
+
+    const formattedPublicUrl = publicUrl?.endsWith('/')
+      ? publicUrl.slice(0, -1)
+      : publicUrl;
+
+    const key = formattedPublicUrl && fileUrl.startsWith(`${formattedPublicUrl}/`)
+      ? fileUrl.slice(formattedPublicUrl.length + 1)
+      : fileUrl;
+
+    const cleanPath = key.split('?')[0];
+    const dotIdx = cleanPath.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? cleanPath.slice(dotIdx + 1).toLowerCase() : 'png';
+    const mimeType = this.resolveContentType(ext);
+
+    try {
+      const response = await this.s3Client.send(
+        new GetObjectCommand({
+          Bucket: bucket,
+          Key: key,
+        }),
+      );
+
+      if (!response.Body) {
+        throw new Error('No body returned from S3 GetObject');
+      }
+
+      const body = response.Body as unknown;
+      const stream =
+        body instanceof Readable
+          ? body
+          : Readable.fromWeb(body as import('stream/web').ReadableStream);
+
+      return {
+        stream,
+        key,
+        mimeType: response.ContentType || mimeType,
+        ext,
+      };
+    } catch (error) {
+      try {
+        const fetchRes = await fetch(fileUrl);
+        if (fetchRes.ok && fetchRes.body) {
+          return {
+            stream: Readable.fromWeb(fetchRes.body as import('stream/web').ReadableStream),
+            key,
+            mimeType: fetchRes.headers.get('content-type') || mimeType,
+            ext,
+          };
+        }
+      } catch {}
+      throw new InternalServerErrorException(
+        `Failed to open object stream from storage: ${(error as Error).message}`,
       );
     }
   }
