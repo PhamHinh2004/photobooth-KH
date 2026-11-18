@@ -1120,7 +1120,7 @@ export class RoomsService {
     });
 
     await this.roomRepository.update(roomId, {
-      status: RoomStatus.POST_PRODUCTION,
+      status: RoomStatus.COMPLETED,
       completed_at: new Date(),
     });
     if (frameId) {
@@ -1256,6 +1256,7 @@ export class RoomsService {
         id: room.id,
         roomCode: room.room_code,
         name: room.name,
+        hostAccountId: room.host_account_id,
         completedAt,
         expiresAt,
         editPolicy: await this.captureStore.getEditPolicy(room.room_code),

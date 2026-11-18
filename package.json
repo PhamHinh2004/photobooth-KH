@@ -1,4 +1,7 @@
 {
+	"scripts": {
+		"drive:auth": "pnpm --dir Back-end/photobooth-backend run drive:auth"
+	},
 	"dependencies": {
 		"nodemailer": "^10.0.3"
 	},

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { QRCodeSVG } from 'qrcode.react';
 import { socialApi } from '@/api/social.api';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
+import DriveExportPanel from '../components/DriveExportPanel';
 
 const { Title, Text } = Typography;
 
@@ -28,6 +29,7 @@ export default function GroupResultPage() {
   const [hasShared, setHasShared] = useState(false);
   const [rating, setRating] = useState(5);
   const [caption, setCaption] = useState('Vừa có một buổi chụp nhóm thật vui tại KH BOOTH AI!');
+  const [driveFolderUrl, setDriveFolderUrl] = useState<string | null>(null);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
 
@@ -137,6 +139,16 @@ export default function GroupResultPage() {
 
         <div className="space-y-6">
           <Card title="Tải Về & Chia Sẻ" className="shadow-sm rounded-2xl">
+            {currentRoom?.id && (
+              <div className="mb-4">
+                <DriveExportPanel
+                  roomId={currentRoom.id}
+                  isHost={isHost}
+                  onDriveUrlReady={setDriveFolderUrl}
+                />
+              </div>
+            )}
+
             <Button 
               type="primary" 
               size="large" 
@@ -154,15 +166,21 @@ export default function GroupResultPage() {
               className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:opacity-90 h-12 mb-4 font-bold border-none"
               onClick={() => navigate(`/group/${code}/album`)}
             >
-              📁 MỞ THƯ MỤC LƯU TRỮ TOÀN BỘ (7 NGÀY)
+              🌐 XEM BẢN LƯU DỰ PHÒNG TRÊN WEBSITE
             </Button>
             
             <div className="flex justify-center p-4 bg-gray-50 rounded-xl mt-4">
                <div className="text-center">
                  <div className="w-32 h-32 mx-auto mb-2 flex items-center justify-center p-2 rounded-lg bg-white shadow-sm">
-                   {getActiveUrl() ? <QRCodeSVG value={getActiveUrl()!} size={112} /> : <span className="text-gray-400 text-xs">Chưa có kết quả</span>}
+                   {driveFolderUrl || getActiveUrl() ? (
+                     <QRCodeSVG value={(driveFolderUrl || getActiveUrl())!} size={112} />
+                   ) : (
+                     <span className="text-gray-400 text-xs">Chưa có kết quả</span>
+                   )}
                  </div>
-                 <Text type="secondary" className="text-xs">Quét mã tải về điện thoại</Text>
+                 <Text type="secondary" className="text-xs">
+                   {driveFolderUrl ? 'Quét mã mở thư mục Google Drive' : 'Quét mã tải về điện thoại'}
+                 </Text>
                </div>
             </div>
           </Card>
