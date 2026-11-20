@@ -321,7 +321,10 @@ export default function PhotoComposer({
   return (
     <div className="w-full max-w-sm mx-auto [container-type:inline-size]">
       {composing && (
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
+        <div
+          className="flex flex-col items-center justify-center py-16 gap-4"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
           <Spin size="large" />
           <p className="text-pink-300 animate-pulse text-sm">Đang kết xuất ảnh hoàn chỉnh...</p>
           {debugInfo && <p className="text-white/30 text-xs font-mono">{debugInfo}</p>}
@@ -394,7 +397,7 @@ export default function PhotoComposer({
               <div className="w-full h-full flex items-center justify-center pointer-events-none">
                 {sticker.type === 'text' ? (
                   <span
-                    className="block w-full overflow-hidden text-center leading-none"
+                    className="solo-capture-font-preview block w-full overflow-hidden text-center leading-none"
                     style={{
                       fontFamily: `"${sticker.fontFamily ?? 'sans-serif'}", sans-serif`,
                       fontSize: `${Math.max(1.5, Math.min(sticker.size * 28, (sticker.size * 155) / Math.max(1, sticker.label.length)))}cqw`,

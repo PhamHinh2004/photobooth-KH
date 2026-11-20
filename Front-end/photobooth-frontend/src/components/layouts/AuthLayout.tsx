@@ -1,9 +1,10 @@
 import React, { useEffect } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 
 const AuthLayout: React.FC = () => {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const { isAuthenticated, user } = useAuthStore()
 
   useEffect(() => {
@@ -17,7 +18,7 @@ const AuthLayout: React.FC = () => {
   }, [isAuthenticated, user, navigate])
 
   return (
-    <div className="min-h-screen text-on-surface font-body-md overflow-x-hidden flex flex-col justify-center items-center py-10 px-4 relative">
+    <div className={`min-h-screen text-on-surface font-body-md overflow-x-hidden flex flex-col justify-center items-center py-10 px-4 relative${pathname === '/login' ? ' auth-layout--login' : ''}`}>
       {/* Background Sparkles */}
       <div className="absolute top-10 left-10 text-secondary y2k-sparkle z-0 pointer-events-none">
         <span className="material-symbols-outlined" style={{ fontSize: '64px', fontVariationSettings: "'FILL' 1" }}>

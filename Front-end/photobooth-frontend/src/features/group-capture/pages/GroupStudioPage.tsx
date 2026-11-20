@@ -760,7 +760,10 @@ export default function GroupStudioPage() {
             )}
 
             {(phase === 'composing' || phase === 'saving') && (
-              <div className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-40">
+              <div
+                className="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white z-40"
+                style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+              >
                 <Spin size="large" />
                 <div className="mt-4 font-bold text-lg">
                   {phase === 'saving'

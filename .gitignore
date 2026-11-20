@@ -1,3 +1,5 @@
 # AI agent skills directories
 .agent/skills/
 .agents/skills/
+.github/prompts/
+.github/skills/

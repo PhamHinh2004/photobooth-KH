@@ -880,7 +880,14 @@ export default function GroupSharedEditPage() {
   );
 
   if (loading || !document || !room) {
-    return <div className="flex min-h-[65vh] items-center justify-center pt-24"><Spin size="large" /></div>;
+    return (
+      <div
+        className="flex min-h-[65vh] items-center justify-center pt-24"
+        style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+      >
+        <Spin size="large" />
+      </div>
+    );
   }
 
   return (
@@ -914,7 +921,12 @@ export default function GroupSharedEditPage() {
               description={canvasAssetError}
             />
           ) : !baseImage || (document.baseIncludesFrame === false && !frameImage) ? (
-            <div className="flex min-h-80 items-center justify-center"><Spin tip="Đang tải canvas..." /></div>
+            <div
+              className="flex min-h-80 items-center justify-center"
+              style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+            >
+              <Spin tip="Đang tải canvas..." />
+            </div>
           ) : (
             <div ref={stageContainerRef} className="shared-edit-stage w-full">
               <Stage

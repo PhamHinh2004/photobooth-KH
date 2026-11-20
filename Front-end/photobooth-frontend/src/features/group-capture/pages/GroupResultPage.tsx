@@ -105,7 +105,10 @@ export default function GroupResultPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-16 pt-24 md:px-8 md:pt-28">
+    <div
+      className="mx-auto max-w-5xl px-4 pb-16 pt-24 md:px-8 md:pt-28"
+      style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+    >
       <GroupCaptureProgress activeStep={5} />
       <div className="text-center mb-8">
         <Title level={2}>Kết Quả Nhóm</Title>

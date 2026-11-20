@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Spin, Modal, Input, Rate } from 'antd'
+import { ConfigProvider, Spin, Modal, Input, Rate } from 'antd'
+import './CapturePage.css'
 import { useAuthStore } from '@/stores/auth.store'
 import {
   getCustomerByAccountId,
@@ -146,6 +147,10 @@ export default function CapturePage() {
   // Push a new history entry whenever the step advances forward
   useEffect(() => {
     window.history.pushState({ captureStep: step }, '')
+  }, [step])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
   }, [step])
 
   useEffect(() => {
@@ -391,9 +396,9 @@ export default function CapturePage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col pt-24 md:pt-28 pb-12"
+      className="solo-capture-font min-h-screen flex flex-col pt-24 md:pt-28 pb-12"
       style={{
-        fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+        fontFamily: 'Arial, Helvetica, sans-serif',
         backgroundColor: '#f8f9fa',
         backgroundImage: `
           radial-gradient(1200px circle at 0% 0%, rgba(255, 0, 255, 0.05) 0%, transparent 60%),
@@ -514,9 +519,10 @@ export default function CapturePage() {
               />
             )}
 
-            {step === 'review' && (
+            {step === 'review' && selectedFrame && (
               <ReviewScreen
                 photos={capturedPhotos}
+                frame={selectedFrame}
                 onPhotosChange={setCapturedPhotos}
                 onRetake={() => setStep('capturing')}
                 onNext={handleReviewComplete}
@@ -614,70 +620,72 @@ export default function CapturePage() {
         )}
       </main>
 
-      <Modal
-        title="Chia Sẻ Lên Feed"
-        open={isShareModalOpen}
-        onCancel={() => setIsShareModalOpen(false)}
-        onOk={handleShareToFeed}
-        confirmLoading={isSharing}
-        okText="Gửi"
-        cancelText="Hủy"
-        okButtonProps={{ className: "bg-[#FF00FF] hover:bg-[#D500D5] border-none" }}
-      >
-        <div className="flex flex-col gap-4 mt-4">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-gray-700">Đánh giá Frame:</span>
-            <Rate value={frameRating} onChange={setFrameRating} className="text-[#FF00FF]" />
+      <ConfigProvider theme={{ token: { fontFamily: 'Arial, Helvetica, sans-serif' } }}>
+        <Modal
+          title="Chia Sẻ Lên Feed"
+          open={isShareModalOpen}
+          onCancel={() => setIsShareModalOpen(false)}
+          onOk={handleShareToFeed}
+          confirmLoading={isSharing}
+          okText="Gửi"
+          cancelText="Hủy"
+          okButtonProps={{ className: "bg-[#FF00FF] hover:bg-[#D500D5] border-none" }}
+        >
+          <div className="flex flex-col gap-4 mt-4">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-gray-700">Đánh giá Frame:</span>
+              <Rate value={frameRating} onChange={setFrameRating} className="text-[#FF00FF]" />
+            </div>
+            <Input.TextArea
+              value={captionText}
+              onChange={(e) => setCaptionText(e.target.value)}
+              placeholder="Viết cảm nghĩ của bạn về bức ảnh này..."
+              autoSize={{ minRows: 3, maxRows: 6 }}
+            />
           </div>
-          <Input.TextArea
-            value={captionText}
-            onChange={(e) => setCaptionText(e.target.value)}
-            placeholder="Viết cảm nghĩ của bạn về bức ảnh này..."
-            autoSize={{ minRows: 3, maxRows: 6 }}
-          />
-        </div>
-        {shareError && <p className="text-red-500 mt-2 text-sm">{shareError}</p>}
-      </Modal>
+          {shareError && <p className="text-red-500 mt-2 text-sm">{shareError}</p>}
+        </Modal>
 
-      {/* Cancel Confirmation Modal */}
-      <Modal
-        title={null}
-        open={isCancelModalOpen}
-        onCancel={() => {
-          setIsCancelModalOpen(false)
-          setPendingBackStep(null)
-        }}
-        footer={null}
-        centered
-        width={420}
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
-            <span className="text-3xl">⚠️</span>
+        {/* Cancel Confirmation Modal */}
+        <Modal
+          title={null}
+          open={isCancelModalOpen}
+          onCancel={() => {
+            setIsCancelModalOpen(false)
+            setPendingBackStep(null)
+          }}
+          footer={null}
+          centered
+          width={420}
+        >
+          <div className="flex flex-col items-center text-center py-4">
+            <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
+              <span className="text-3xl">⚠️</span>
+            </div>
+            <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
+            <p className="text-gray-500 text-sm mb-6 max-w-xs">
+              Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?
+            </p>
+            <div className="flex gap-3 w-full">
+              <button
+                onClick={() => {
+                  setIsCancelModalOpen(false)
+                  setPendingBackStep(null)
+                }}
+                className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
+              >
+                Tiếp Tục Chụp
+              </button>
+              <button
+                onClick={confirmCancelAndGoBack}
+                className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
+              >
+                Hủy &amp; Quay Lại
+              </button>
+            </div>
           </div>
-          <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
-          <p className="text-gray-500 text-sm mb-6 max-w-xs">
-            Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?
-          </p>
-          <div className="flex gap-3 w-full">
-            <button
-              onClick={() => {
-                setIsCancelModalOpen(false)
-                setPendingBackStep(null)
-              }}
-              className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
-            >
-              Tiếp Tục Chụp
-            </button>
-            <button
-              onClick={confirmCancelAndGoBack}
-              className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
-            >
-              Hủy &amp; Quay Lại
-            </button>
-          </div>
-        </div>
-      </Modal>
+        </Modal>
+      </ConfigProvider>
     </div>
   )
 }
