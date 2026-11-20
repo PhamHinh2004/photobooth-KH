@@ -42,6 +42,10 @@ export enum NotificationType {
   SUBSCRIPTION_CANCELLED = 'subscription_cancelled',
   SUBSCRIPTION_EXPIRING_SOON = 'subscription_expiring_soon',
   SUBSCRIPTION_EXPIRED = 'subscription_expired',
+  ALBUM_READY = 'album_ready',
+  ALBUM_EXPIRING = 'album_expiring',
+  ALBUM_FAILED = 'album_failed',
+  ALBUM_EXPIRED = 'album_expired',
 }
 
 @Entity('notification')

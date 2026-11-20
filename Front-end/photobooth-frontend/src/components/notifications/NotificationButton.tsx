@@ -86,9 +86,23 @@ const getActionBadgeIcon = (type: NotificationType) => {
         </div>
       );
     case NotificationType.ROOM_MEDIA_READY:
+    case NotificationType.ALBUM_READY:
       return (
         <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
           <Sparkles className="w-3 h-3" />
+        </div>
+      );
+    case NotificationType.ALBUM_EXPIRING:
+      return (
+        <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <Clock className="w-3 h-3" />
+        </div>
+      );
+    case NotificationType.ALBUM_FAILED:
+    case NotificationType.ALBUM_EXPIRED:
+      return (
+        <div className="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center ring-2 ring-white dark:ring-neutral-800 shadow-sm">
+          <EyeOff className="w-3 h-3 text-white" />
         </div>
       );
     case NotificationType.GIFT_READY:

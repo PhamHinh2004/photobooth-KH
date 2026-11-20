@@ -155,7 +155,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
           ))}
           {!errors.length && !warnings.length && (
             <div className="flex gap-2 text-teal-600">
-              <CheckCircleFilled className="mt-0.5" /> Frame hợp lệ, sẵn sàng xuất bản.
+              <CheckCircleFilled className="mt-0.5" /> Frame hợp lệ, sẵn sàng lưu (mặc định tạm ẩn cho tới khi bạn bật kích hoạt).
             </div>
           )}
         </div>

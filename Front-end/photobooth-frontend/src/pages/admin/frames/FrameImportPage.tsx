@@ -85,7 +85,7 @@ export const FrameImportPage: React.FC = () => {
   const [sessionType, setSessionType] = useState<'single' | 'group' | 'both'>('both');
   const [aspectRatio, setAspectRatio] = useState<string>('1x4');
   const [sortOrder, setSortOrder] = useState<number>(0);
-  const [isActive, setIsActive] = useState<boolean>(true);
+  const [isActive, setIsActive] = useState<boolean>(false);
 
   // Slots & Canvas state
   const [slots, setSlots] = useState<SlotConfig[]>([]);
@@ -523,7 +523,7 @@ export const FrameImportPage: React.FC = () => {
         formData.append('aspect_ratio', aspectRatio);
         formData.append('session_type_supported', sessionType);
         formData.append('sort_order', String(sortOrder));
-        formData.append('is_active', String(isActive));
+        formData.append('is_active', 'false');
         formData.append('layout_config', JSON.stringify(layoutConfig));
 
         if (typeStyleId) {
@@ -531,7 +531,7 @@ export const FrameImportPage: React.FC = () => {
         }
 
         await framesAdminApi.createFrame(formData);
-        message.success('Tạo và lưu frame thành công!');
+        message.success('Đã lưu frame mới ở trạng thái tạm ẩn (Inactive). Bật kích hoạt trong danh sách để hiển thị và thông báo cho người dùng!');
         navigate('/admin/frames');
       }
     } catch (err: any) {
@@ -1125,10 +1125,16 @@ export const FrameImportPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                  <span className="text-xs font-bold text-gray-700">Kích hoạt hiển thị</span>
-                  <Switch checked={isActive} onChange={setIsActive} />
-                </div>
+                {editFrameId ? (
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                    <span className="text-xs font-bold text-gray-700">Kích hoạt hiển thị</span>
+                    <Switch checked={isActive} onChange={setIsActive} />
+                  </div>
+                ) : (
+                  <div className="pt-2 border-t border-gray-100 text-[11px] text-amber-700 bg-amber-50 rounded-lg px-2.5 py-2 font-medium">
+                    Frame tạo mới sẽ ở trạng thái <b>Tạm ẩn (Inactive)</b>. Vào trang Quản lý Frame để bật kích hoạt & gửi thông báo cho người dùng.
+                  </div>
+                )}
               </div>
             </div>
 

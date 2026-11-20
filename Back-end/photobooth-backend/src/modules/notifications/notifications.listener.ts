@@ -598,6 +598,15 @@ export class NotificationListener {
     expiresAt: Date;
   }) {
     try {
+      const hasDriveConfigured = Boolean(
+        this.configService.get<string>('GOOGLE_DRIVE_REFRESH_TOKEN') ||
+          this.configService.get<string>('GOOGLE_REFRESH_TOKEN'),
+      );
+      if (hasDriveConfigured) {
+        // Khi bật Google Drive export, DriveExportsService sẽ gửi thông báo ALBUM_READY & email kèm link Google Drive
+        return;
+      }
+
       const { roomId, roomCode, photoCount, hasVideo, hasGif, expiresAt } = payload;
       if (!roomId) return;
 
