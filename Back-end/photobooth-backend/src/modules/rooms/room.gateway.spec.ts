@@ -12,13 +12,17 @@ jest.mock('./rooms.service', () => ({
 import { RoomGateway } from './room.gateway';
 
 describe('RoomGateway editing preparation barrier', () => {
-  const createGateway = (allReady: boolean) => {
+  const createGateway = (
+    allReady: boolean,
+    media: { recordingId?: string; gifId?: string } = {},
+  ) => {
     const roomsService = {
       markParticipantPreparedForEditing: jest.fn().mockResolvedValue({
         roomId: 'room-1',
         readyCount: allReady ? 2 : 1,
         totalCount: 2,
         allReady,
+        ...media,
       }),
     };
     const gateway = new RoomGateway(
@@ -61,6 +65,8 @@ describe('RoomGateway editing preparation barrier', () => {
     expect(roomsService.markParticipantPreparedForEditing).toHaveBeenCalledWith(
       'room-1',
       'account-1',
+      undefined,
+      undefined,
     );
     expect(emit).toHaveBeenCalledWith('room:editing_progress', {
       roomId: 'room-1',
@@ -70,6 +76,24 @@ describe('RoomGateway editing preparation barrier', () => {
     });
     expect(emit).toHaveBeenCalledWith('room:editing_ready', {
       roomId: 'room-1',
+      recordingId: undefined,
+      gifId: undefined,
+    });
+  });
+
+  it('shares host media ids with participants when editing becomes ready', async () => {
+    const media = { recordingId: 'recording-1', gifId: 'gif-1' };
+    const { gateway, emit, client } = createGateway(true, media);
+
+    await gateway.handleEditingPrepared({ roomId: 'room-1', ...media }, client);
+
+    expect(emit).toHaveBeenCalledWith(
+      'room:editing_progress',
+      expect.objectContaining(media),
+    );
+    expect(emit).toHaveBeenCalledWith('room:editing_ready', {
+      roomId: 'room-1',
+      ...media,
     });
   });
 });

@@ -8,6 +8,7 @@ import { useAccountCacheStore } from '@/stores/account-cache.store'
 import AiFrameAssistant from '@/components/assistant/AiFrameAssistant'
 import { useSocialStore } from '@/stores/social.store'
 import NotificationButton from '@/components/notifications/NotificationButton'
+import WaitingRoomReturnWidget from '@/features/group-capture/components/WaitingRoomReturnWidget'
 import './PublicLayout.css'
 
 interface PublicLayoutProps {
@@ -202,7 +203,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
   ]
 
   return (
-    <div className={`min-h-screen flex flex-col font-body-md text-body-md text-on-background relative overflow-x-hidden${isHome ? ' home-font-arial' : ''}`}>
+    <div className={`min-h-screen flex flex-col font-body-md text-body-md text-on-background relative overflow-x-clip${isHome ? ' home-font-arial' : ''}`}>
       <nav aria-label="Điều hướng chính" className="public-nav fixed top-0 left-0 right-0 z-50 flex items-center justify-between gap-2 px-4 md:px-6 py-2 bg-surface/80 backdrop-blur-xl rounded-full mt-3 mx-auto max-w-[96%] border border-outline-variant bg-gradient-to-b from-white/40 to-transparent shadow-[0_6px_24px_rgba(0,0,0,0.08)]">
         <div className="flex items-center gap-2 shrink-0">
           <button onClick={() => navigateFromNavigation('/')} className="text-xl md:text-2xl lg:text-3xl font-semibold text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] cursor-pointer select-none bg-transparent border-0 whitespace-nowrap shrink-0 leading-none">KH Booth</button>
@@ -395,6 +396,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
           <div className="text-outline text-sm">© 2026 Photobooth AI Y2K.</div>
         </div>
       </footer>
+      <WaitingRoomReturnWidget />
       <AiFrameAssistant />
     </div>
   )

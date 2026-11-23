@@ -3,13 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { roomsApi } from '../api/rooms.api';
 import { Button, Typography, message, Spin, Empty } from 'antd';
-import { ArrowLeftOutlined, CrownOutlined, LockOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, CheckOutlined, CrownOutlined, LockOutlined, StarFilled } from '@ant-design/icons';
 import { getFramesByAspectRatio } from '@/api/capture.api';
 import type { Frame } from '@/types/capture.types';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import { getGroupFrameLayouts } from '../groupFrameLayouts';
 
 const { Title, Text } = Typography;
+
+function getFrameBadge(frame: Frame) {
+  const name = frame.name.toLowerCase();
+  if (name.includes('marvel') || name.includes('comic')) return { label: 'MARVEL', className: 'bg-red-100 text-red-700' };
+  if (name.includes('minimal')) return { label: 'MINIMALIST CLEAN', className: 'bg-gray-100 text-gray-700' };
+  if (name.includes('retro') || name.includes('vintage') || name.includes('orange')) return { label: 'RETRO', className: 'bg-amber-100 text-amber-700' };
+  if (name.includes('anime') || name.includes('sakura') || name.includes('kawaii')) return { label: 'KAWAII ANIME', className: 'bg-pink-100 text-pink-700' };
+  if (name.includes('y2k') || name.includes('ballon') || name.includes('cyber')) return { label: 'Y2K', className: 'bg-rose-100 text-rose-700' };
+  if (name.includes('pastel')) return { label: 'PASTEL CUTE', className: 'bg-purple-100 text-purple-700' };
+  return { label: frame.category?.toUpperCase() || 'POPULAR', className: 'bg-sky-100 text-sky-700' };
+}
+
+function getFrameBackground(frame: Frame, isSelected: boolean) {
+  const name = frame.name.toLowerCase();
+  if (isSelected) return 'bg-[#2d3139]';
+  if (name.includes('retro')) return 'bg-[#18393e]';
+  if (name.includes('anime') || name.includes('pastel') || name.includes('y2k') || name.includes('ballon')) {
+    return 'bg-gradient-to-b from-pink-50/70 to-sky-100/70';
+  }
+  if (name.includes('minimal')) return 'bg-[#e5ded6]';
+  return 'bg-[#2d3139]';
+}
 
 export default function GroupFramePage() {
   const navigate = useNavigate();
@@ -81,7 +103,7 @@ export default function GroupFramePage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1220px] px-4 pb-32 pt-24 md:px-8 md:pt-28">
+    <main className="mx-auto w-full max-w-[1220px] px-4 pb-64 pt-24 md:px-8 md:pb-32 md:pt-28">
       <GroupCaptureProgress
         activeStep={2}
         onStepClick={(idx) => {
@@ -114,88 +136,164 @@ export default function GroupFramePage() {
             </div>
             <span className="rounded-full bg-fuchsia-50 px-3 py-1 text-xs font-semibold text-fuchsia-700">{selectedLayout?.slotsCount} ảnh / frame</span>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {availableFrames.map((frame) => {
+          <div className="mb-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6">
+            {availableFrames.map((frame, index) => {
               const isSelected = selectedFrameId === frame.id;
               const requiredTier = frame.required_tier || 'free';
               const isLocked = Boolean(frame.is_locked);
+              const badge = getFrameBadge(frame);
+              const backgroundClass = getFrameBackground(frame, isSelected);
               return (
-                <button
+                <article
                   key={frame.id}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    if (isLocked) {
-                      message.warning(`Frame "${frame.name}" yêu cầu gói ${requiredTier.toUpperCase()}. Chủ phòng chỉ cần nâng cấp gói là cả nhóm đều dùng được!`);
-                      return;
-                    }
-                    setSelectedFrameId(frame.id);
-                  }}
-                  className={`rounded-2xl border-2 p-3 text-left transition ${isSelected ? 'border-fuchsia-500 bg-fuchsia-50 shadow-md' : 'border-slate-200 bg-white hover:border-sky-300'}`}
+                  className={`flex h-full min-w-0 flex-col rounded-[28px] border-2 p-3 transition sm:p-4 ${isSelected ? 'border-fuchsia-500 bg-white shadow-[0_10px_30px_rgba(217,70,239,0.15)] ring-4 ring-fuchsia-100' : 'border-slate-200 bg-white shadow-sm hover:border-slate-300 hover:shadow-md'}`}
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-bold text-slate-900">{frame.name || `Style ${frame.id.slice(0, 8)}`}</span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {requiredTier !== 'free' && (
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${requiredTier === 'pro' ? 'bg-amber-400 text-slate-950' : 'bg-fuchsia-600 text-white'}`}>
-                          <CrownOutlined /> {requiredTier}
-                        </span>
-                      )}
-                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${isSelected ? 'bg-fuchsia-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                        {isSelected ? 'ĐANG CHỌN' : `${frame.layout_config?.slots?.length ?? selectedLayout?.slotsCount ?? 0} ô`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-slate-100 p-3">
-                    <img
-                      src={frame.image_url || frame.thumbnail_url}
-                      alt={frame.name}
-                      className={`max-h-full max-w-full rounded object-contain ${isLocked ? 'opacity-70' : ''}`}
-                    />
-                    {isLocked && (
-                      <div className="absolute inset-0 bg-slate-950/40 flex flex-col items-center justify-center gap-1.5 text-white">
-                        <LockOutlined className="text-lg text-amber-400" />
-                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900/90">
-                          Cần gói {requiredTier.toUpperCase()}
-                        </span>
-                        <span
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate('/pricing');
-                          }}
-                          className="text-[10px] font-extrabold text-amber-300 underline"
-                        >
-                          Nâng cấp ngay →
-                        </span>
+                  <button
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      if (isLocked) {
+                        message.warning(`Frame "${frame.name}" yêu cầu gói ${requiredTier.toUpperCase()}. Chủ phòng chỉ cần nâng cấp gói là cả nhóm đều dùng được!`);
+                        return;
+                      }
+                      setSelectedFrameId(frame.id);
+                    }}
+                    className="w-full min-w-0 text-left"
+                  >
+                    <div className="mb-3 flex min-w-0 items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        {isSelected ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-600 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-sm">
+                            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                            ĐANG CHỌN
+                          </span>
+                        ) : (
+                          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badge.className}`}>
+                            {badge.label}
+                          </span>
+                        )}
+                        {requiredTier !== 'free' && (
+                          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider ${requiredTier === 'pro' ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950' : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'}`}>
+                            <CrownOutlined /> {requiredTier}
+                          </span>
+                        )}
+                        {frame.rating_count && frame.rating_count > 0 ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                            <StarFilled />
+                            {frame.rating?.toFixed(1) ?? '—'}
+                            <span className="font-normal text-gray-400">({frame.rating_count})</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-gray-400">Chưa có ĐG</span>
+                        )}
                       </div>
+                      <span className="shrink-0 font-mono text-[10px] font-medium text-gray-400">#KH-{String(index + 1).padStart(3, '0')}</span>
+                    </div>
+
+                    <div className={`relative mb-4 flex h-[150px] w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl p-2 sm:h-[180px] sm:p-4 lg:h-[220px] ${backgroundClass}`}>
+                      <img
+                        src={frame.image_url || frame.thumbnail_url}
+                        alt={frame.name}
+                        className={`max-h-full max-w-full rounded-sm object-contain drop-shadow-md ${isLocked ? 'opacity-80' : ''}`}
+                      />
+                      {isLocked && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-slate-950/35 p-3 text-center text-white backdrop-blur-[1px]">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/70 bg-slate-900/90 text-amber-400">
+                            <LockOutlined />
+                          </span>
+                          <span className="rounded-full bg-slate-900/85 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider">
+                            Cần gói {requiredTier.toUpperCase()}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mb-4">
+                      <div className="mb-1 flex min-w-0 items-center justify-between gap-2">
+                        <h3 className="min-w-0 flex-1 truncate text-base font-extrabold tracking-tight text-gray-900 md:text-lg">
+                          {frame.name || `Style ${frame.id.slice(0, 8)}`}
+                        </h3>
+                        {isSelected && (
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-fuchsia-500 text-xs font-bold text-fuchsia-600">
+                            <CheckOutlined />
+                          </span>
+                        )}
+                      </div>
+                      <p className="line-clamp-2 text-xs leading-relaxed text-gray-500">
+                        Bố cục {selectedLayout?.title ?? selectedLayoutId}, gồm {frame.layout_config.slots.length} ô ảnh cho nhóm {draft.maxParticipants} người.
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isLocked) {
+                        navigate('/pricing');
+                      } else if (!isSelected) {
+                        setSelectedFrameId(frame.id);
+                      }
+                    }}
+                    disabled={isSelected}
+                    className={`mt-auto flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                      isLocked
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm hover:opacity-95'
+                        : isSelected
+                          ? 'cursor-default bg-fuchsia-600 text-white shadow-sm'
+                          : 'bg-[#ececec] text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {isLocked ? (
+                      <>
+                        <CrownOutlined />
+                        Mở khóa với gói {requiredTier.toUpperCase()}
+                      </>
+                    ) : isSelected ? (
+                      <>
+                        <CheckOutlined />
+                        Đã áp dụng
+                      </>
+                    ) : (
+                      <>
+                        Áp dụng style <span aria-hidden="true">→</span>
+                      </>
                     )}
-                  </div>
-                </button>
+                  </button>
+                </article>
               );
             })}
           </div>
         </section>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-4px_18px_rgba(0,0,0,0.08)] backdrop-blur md:p-4">
-        <div className="mx-auto flex max-w-[1220px] flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <Text type="secondary" className="block text-[10px] uppercase tracking-wide">Đang thiết lập</Text>
-            <Text strong className="block truncate">Nhóm {draft.maxParticipants} người · {selectedLayout?.title ?? selectedLayoutId}</Text>
+      <div className="fixed inset-x-0 bottom-24 z-40 mx-auto w-full max-w-5xl px-3 md:bottom-6 md:px-4">
+        <div className="grid grid-cols-2 items-center gap-2 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] backdrop-blur-md md:flex md:justify-between md:gap-3 md:rounded-full md:px-5 md:py-3">
+          <div className="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-fuchsia-600" />
+            <div className="min-w-0">
+              <Text type="secondary" className="block text-[10px] uppercase tracking-wide">Đang thiết lập</Text>
+              <Text strong className="block truncate">Nhóm {draft.maxParticipants} người · {selectedLayout?.title ?? selectedLayoutId}</Text>
+            </div>
           </div>
-          <div className="flex w-full flex-row-reverse gap-2 sm:w-auto sm:flex-row sm:gap-3">
-            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/group/new/size')}>Đổi kích thước</Button>
-            <Button
-              type="primary"
-              size="large"
-              className="!bg-teal-700 hover:!bg-teal-800"
-              onClick={handleCreateRoom}
-              disabled={!selectedFrameId || isLoading || availableFrames.length === 0 || isCreating}
-            >
-              {isCreating ? <Spin size="small" className="mr-2" /> : null}
-              XÁC NHẬN STYLE & TẠO PHÒNG
-            </Button>
-          </div>
+          <Button
+            icon={<ArrowLeftOutlined />}
+            onClick={() => navigate('/group/new/size')}
+            className="w-full !px-2 !text-xs md:w-auto md:!px-4 md:!text-sm"
+          >
+            <span className="md:hidden">Đổi size</span>
+            <span className="hidden md:inline">Đổi kích thước</span>
+          </Button>
+          <Button
+            type="primary"
+            size="large"
+            className="w-full !bg-teal-700 !px-2 !text-xs hover:!bg-teal-800 md:w-auto md:!px-4 md:!text-sm"
+            onClick={handleCreateRoom}
+            disabled={!selectedFrameId || isLoading || availableFrames.length === 0 || isCreating}
+          >
+            {isCreating ? <Spin size="small" className="mr-2" /> : null}
+            <span className="md:hidden">Tạo phòng</span>
+            <span className="hidden md:inline">XÁC NHẬN STYLE &amp; TẠO PHÒNG</span>
+          </Button>
         </div>
       </div>
     </main>

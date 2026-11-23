@@ -112,6 +112,9 @@
 }
 
 .ai-assistant-icon-button:hover { color: #fff; background: rgba(255,255,255,.16); }
+.ai-assistant-expand-desktop-icon { display: grid; }
+.ai-assistant-expand-mobile-icon,
+.ai-assistant-expand-label { display: none; }
 
 .ai-assistant-context {
   display: flex;
@@ -533,7 +536,12 @@
   .ai-assistant-launcher-icon { width: 39px; height: 39px; }
   .ai-assistant-panel, .ai-assistant-panel--expanded { position: fixed; inset: auto 0 0; width: 100vw; height: min(720px, calc(100dvh - 12px)); border-radius: 18px 18px 0 0; }
   .ai-assistant-header { min-height: 64px; padding-bottom: 8px; }
-  .ai-assistant-expand { display: none; }
+  .ai-assistant-expand { display: flex; width: auto; gap: 4px; padding: 0 6px; white-space: nowrap; }
+  .ai-assistant-expand-desktop-icon { display: none; }
+  .ai-assistant-expand-mobile-icon { display: grid; }
+  .ai-assistant-expand-label { display: inline; font-size: 10px; }
+  .ai-assistant-panel--expanded .ai-assistant-sidebar { width: 100%; min-width: 0; border-right: 0; }
+  .ai-assistant-panel--expanded .ai-assistant-main { display: none; }
   .ai-assistant-messages { padding-bottom: 8px; }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
@@ -65,11 +65,8 @@ export default function GroupLobbyPage() {
   const [livekitRoom, setLivekitRoom] = useState<LiveKitRoomClient | null>(null);
   const [savingEditPolicy, setSavingEditPolicy] = useState(false);
   const [openingStudio, setOpeningStudio] = useState(false);
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [pendingBackPath, setPendingBackPath] = useState<string | null>(null);
   const [lobbyRemainingSeconds, setLobbyRemainingSeconds] = useState<number | null>(null);
   const [isLobbyExpired, setIsLobbyExpired] = useState(false);
-  const historyPushedRef = useRef(false);
   const expirationRedirectRef = useRef<number | null>(null);
   const livekitRoomRef = useRef<LiveKitRoomClient | null>(null);
 
@@ -77,6 +74,20 @@ export default function GroupLobbyPage() {
   const isAllReady = currentRoom?.participants?.length === currentRoom?.max_participants &&
     currentRoom?.participants?.every(p => p.status === 'ready');
   const waitingForMembers = (currentRoom?.participants?.length ?? 0) < (currentRoom?.max_participants ?? 0);
+  const shouldWarnBeforeLeaving = Boolean(
+    currentRoom &&
+    currentRoom.room_code === code &&
+    (currentRoom.status === 'setup' || currentRoom.status === 'waiting') &&
+    !isLobbyExpired,
+  );
+  const blocker = useBlocker(({ nextLocation }) => {
+    const isProgressingToCapture = [
+      `/group/${code}/studio`,
+      `/group/${code}/shared-edit`,
+      `/group/${code}/result`,
+    ].includes(nextLocation.pathname);
+    return shouldWarnBeforeLeaving && !isProgressingToCapture;
+  });
 
   const handleLobbyExpired = useCallback(() => {
     setIsLobbyExpired(true);
@@ -107,34 +118,19 @@ export default function GroupLobbyPage() {
   }, [currentRoom?.lobby_expires_at, isLobbyExpired, waitingForMembers]);
 
   const handleRequestBack = useCallback((targetPath?: string) => {
-    setPendingBackPath(targetPath || (isHost ? '/group/new/frame' : '/'));
-    setIsCancelModalOpen(true);
-  }, [isHost]);
+    navigate(targetPath || (isHost ? '/group/new/frame' : '/'));
+  }, [isHost, navigate]);
 
-  const confirmCancelAndGoBack = useCallback(() => {
-    setIsCancelModalOpen(false);
-    const destination = pendingBackPath || (isHost ? '/group/new/frame' : '/');
-    setPendingBackPath(null);
-    navigate(destination);
-  }, [navigate, pendingBackPath, isHost]);
-
-  // Handle browser back button: push history entry and show confirmation
   useEffect(() => {
-    if (!historyPushedRef.current) {
-      window.history.pushState({ groupStep: 'lobby' }, '');
-      historyPushedRef.current = true;
-    }
+    if (!shouldWarnBeforeLeaving) return;
 
-    const handlePopState = () => {
-      // Prevent browser from navigating away immediately
-      window.history.pushState({ groupStep: 'lobby' }, '');
-      setPendingBackPath(isHost ? '/group/new/frame' : '/');
-      setIsCancelModalOpen(true);
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
     };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [isHost]);
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [shouldWarnBeforeLeaving]);
 
   useEffect(() => {
     let sk: Socket | null = null;
@@ -304,7 +300,7 @@ export default function GroupLobbyPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-24 md:px-8 md:pt-28">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-56 pt-24 md:px-8 md:pb-32 md:pt-28">
       <GroupCaptureProgress
         activeStep={3}
         onStepClick={(idx) => {
@@ -424,8 +420,8 @@ export default function GroupLobbyPage() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 z-50">
-        <div className="max-w-5xl mx-auto flex justify-between items-center">
+      <div className="fixed inset-x-0 bottom-24 z-50 bg-white p-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] md:bottom-6 md:p-4">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Button
               icon={<ArrowLeftOutlined />}
@@ -443,10 +439,23 @@ export default function GroupLobbyPage() {
               onClick={handleStart}
               disabled={!isAllReady || openingStudio}
             >
-              {openingStudio ? 'ĐANG MỞ BUỒNG CHỤP...' : 'VÀO BUỒNG CHỤP'}
+              {openingStudio ? (
+                <>
+                  <span className="md:hidden">Đang mở...</span>
+                  <span className="hidden md:inline">ĐANG MỞ BUỒNG CHỤP...</span>
+                </>
+              ) : (
+                <>
+                  <span className="md:hidden">Vào chụp</span>
+                  <span className="hidden md:inline">VÀO BUỒNG CHỤP</span>
+                </>
+              )}
             </Button>
           ) : (
-            <Button size="large" disabled>Chờ Host Bắt Đầu</Button>
+            <Button size="large" disabled>
+              <span className="md:hidden">Chờ Host</span>
+              <span className="hidden md:inline">Chờ Host Bắt Đầu</span>
+            </Button>
           )}
         </div>
       </div>
@@ -454,11 +463,8 @@ export default function GroupLobbyPage() {
       {/* Cancel Confirmation Modal */}
       <Modal
         title={null}
-        open={isCancelModalOpen}
-        onCancel={() => {
-          setIsCancelModalOpen(false);
-          setPendingBackPath(null);
-        }}
+        open={blocker.state === 'blocked'}
+        onCancel={() => blocker.reset?.()}
         footer={null}
         centered
         width={420}
@@ -467,25 +473,32 @@ export default function GroupLobbyPage() {
           <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
             <span className="text-3xl">⚠️</span>
           </div>
-          <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
+          <h3 className="text-xl font-black text-gray-900 mb-2">Rời khỏi phòng chờ?</h3>
           <p className="text-gray-500 text-sm mb-6 max-w-xs">
-            Nếu quay lại, phòng chụp hiện tại sẽ bị hủy và bạn sẽ rời khỏi phòng chờ. Bạn có chắc chắn muốn hủy không?
+            {waitingForMembers
+              ? 'Các thành viên còn lại sẽ tiếp tục chờ trong phòng. Bạn có thể quay lại bằng mã phòng bên dưới trước khi phòng hết thời gian chờ.'
+              : 'Các thành viên khác vẫn ở trong phòng chờ. Bạn có thể quay lại phòng bằng mã bên dưới.'}
           </p>
-          <div className="flex gap-3 w-full">
+          <p className="-mt-3 mb-6 rounded-lg bg-slate-50 px-4 py-2 text-sm font-bold tracking-widest text-slate-700">
+            Mã phòng: {currentRoom.room_code}
+          </p>
+          {waitingForMembers && lobbyRemainingSeconds !== null && (
+            <p className="-mt-4 mb-5 text-xs text-amber-700">
+              Phòng sẽ tự kết thúc nếu chưa đủ người sau {String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:{String(lobbyRemainingSeconds % 60).padStart(2, '0')}.
+            </p>
+          )}
+          <div className="flex w-full gap-3">
             <button
-              onClick={() => {
-                setIsCancelModalOpen(false);
-                setPendingBackPath(null);
-              }}
+              onClick={() => blocker.reset?.()}
               className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
             >
-              Ở Lại Phòng Chờ
+              Ở lại phòng
             </button>
             <button
-              onClick={confirmCancelAndGoBack}
+              onClick={() => blocker.proceed?.()}
               className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
             >
-              Hủy &amp; Quay Lại
+              Rời phòng
             </button>
           </div>
         </div>

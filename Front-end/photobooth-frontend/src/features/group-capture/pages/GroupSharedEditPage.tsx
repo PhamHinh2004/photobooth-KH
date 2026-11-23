@@ -626,17 +626,29 @@ export default function GroupSharedEditPage() {
   const addIconify = async (iconName: string) => {
     setCustomIconLoading(true);
     try {
-      const response = await fetch(`https://api.iconify.design/${iconName.replace(':', '/')}.svg`);
+      const response = await fetch(`https://api.iconify.design/${iconName.replace(':', '/')}.svg`, {
+        headers: { Accept: 'image/svg+xml' },
+      });
       if (!response.ok) throw new Error(`Không tải được icon (${response.status})`);
-      const svg = await response.blob();
-      const bitmap = await createImageBitmap(svg);
+      const svgText = await response.text();
+      if (!/<svg[\s>]/i.test(svgText)) {
+        throw new Error('Icon nhận về không phải dữ liệu SVG hợp lệ');
+      }
+      const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+      const svgUrl = URL.createObjectURL(svgBlob);
+      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const element = new Image();
+        element.onload = () => resolve(element);
+        element.onerror = () => reject(new Error('Ảnh icon không thể giải mã'));
+        element.src = svgUrl;
+      }).finally(() => URL.revokeObjectURL(svgUrl));
       const canvas = window.document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 256;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Không thể tạo ảnh icon');
-      context.drawImage(bitmap, 16, 16, 224, 224);
-      bitmap.close();
+      context.clearRect(0, 0, 256, 256);
+      context.drawImage(image, 16, 16, 224, 224);
       const png = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không thể chuyển icon thành PNG')), 'image/png');
       });
@@ -663,12 +675,17 @@ export default function GroupSharedEditPage() {
     try {
       const processedFile = await removeBackground(file);
       const processedUrl = URL.createObjectURL(processedFile);
-      const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const element = new Image();
-        element.onload = () => resolve(element);
-        element.onerror = () => reject(new Error('Không thể mở ảnh icon đã xóa nền'));
-        element.src = processedUrl;
-      });
+      let image: HTMLImageElement;
+      try {
+        image = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('Không thể mở ảnh icon đã xóa nền'));
+          element.src = processedUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(processedUrl);
+      }
       const canvas = window.document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 256;
@@ -1055,7 +1072,30 @@ export default function GroupSharedEditPage() {
         <Card title="Công cụ chung" className="h-fit group-shared-tools">
           <Text type="secondary">Mọi người trong phòng đều thấy thay đổi ngay khi được xác nhận.</Text>
           {selectedObjectControls}
-          <div className="group-shared-toolbar mt-4 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-3">
+          <div className="mt-4 space-y-3">
+            <details className="group-shared-accordion overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-br from-white via-pink-50/40 to-fuchsia-50/60 shadow-sm">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-sm">1</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">Kho Icon &amp; Sticker</span>
+                    <span className="block truncate text-xs text-slate-500">Chọn sticker có sẵn hoặc tạo icon riêng</span>
+                  </span>
+                </span>
+                <span className="flex flex-none items-center gap-3">
+                  <span className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700">
+                    {document.objects.filter((item) => item.type !== 'text').length} mục
+                  </span>
+                  <span className="group-shared-accordion-chevron text-slate-500" aria-hidden="true" />
+                </span>
+              </summary>
+              <div
+                className="group-shared-accordion-content border-t border-pink-100/80 p-3"
+                role="region"
+                aria-label="Kho Icon và Sticker"
+                tabIndex={0}
+              >
+                <div className="group-shared-toolbar grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-3">
             {ICON_STYLES.map((style) => (
               <button
                 key={style.id}
@@ -1087,7 +1127,9 @@ export default function GroupSharedEditPage() {
             </button>
           </div>
           {activeIconStyle !== 'custom' && (
-            <div className="group-shared-icon-grid mt-3 grid grid-cols-4 gap-2">
+            <div
+              className="group-shared-icon-grid mt-3 grid grid-cols-4 gap-2 rounded-xl border border-slate-200/80 bg-slate-50/50 p-2 pr-3"
+            >
               {(iconQuery.trim()
                 ? iconResults
                 : ICON_STYLES.find((style) => style.id === activeIconStyle)?.icons ?? []
@@ -1177,11 +1219,31 @@ export default function GroupSharedEditPage() {
             )}
           </div>
           )}
-          <section className="group-shared-section mt-4 rounded-xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 p-3">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <Text strong>Tạo chữ kỷ niệm</Text>
-              <span className="rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-fuchsia-700">Google Fonts</span>
-            </div>
+              </div>
+            </details>
+            <details className="group-shared-accordion overflow-hidden rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 shadow-sm">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">2</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">Tạo chữ kỷ niệm</span>
+                    <span className="block truncate text-xs text-slate-500">Thêm lời nhắn, ngày đáng nhớ và chọn kiểu chữ</span>
+                  </span>
+                </span>
+                <span className="flex flex-none items-center gap-3">
+                  <span className="hidden rounded-full border border-fuchsia-100 bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700 sm:inline">
+                    Google Fonts
+                  </span>
+                  <span className="group-shared-accordion-chevron text-slate-500" aria-hidden="true" />
+                </span>
+              </summary>
+              <div
+                className="group-shared-accordion-content border-t border-fuchsia-100/80 p-3"
+                role="region"
+                aria-label="Công cụ tạo chữ"
+                tabIndex={0}
+              >
+          <section className="group-shared-section rounded-xl border border-fuchsia-100 bg-white/60 p-3">
             <Input.TextArea
               value={textValue}
               disabled={!isEditable}
@@ -1233,7 +1295,7 @@ export default function GroupSharedEditPage() {
               placeholder="Tìm font, ví dụ: Pacifico..."
               aria-label="Tìm font Google Fonts"
             />
-            <div className="mt-2 grid max-h-36 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">
+            <div className="mt-2 grid grid-cols-2 gap-2 pr-1 sm:grid-cols-3">
               {visibleFonts.map((font) => (
                 <button
                   key={font.name}
@@ -1286,6 +1348,9 @@ export default function GroupSharedEditPage() {
             </div>
             {fontError && <p role="alert" className="mt-2 text-xs text-red-600">{fontError}</p>}
           </section>
+              </div>
+            </details>
+          </div>
           <div className="mt-5 border-t pt-4">
             <Text strong>Đang chỉnh sửa</Text>
             <div className="mt-2 flex flex-wrap gap-2">

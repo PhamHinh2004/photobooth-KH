@@ -4,7 +4,6 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
-  OneToOne,
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
@@ -41,21 +40,21 @@ export class SessionResult {
   @Column({ type: 'uuid' })
   account_id: string;
 
-  @OneToOne(() => Photo)
+  @ManyToOne(() => Photo)
   @JoinColumn({ name: 'photo_id' })
   photo: Photo;
 
   @Column({ type: 'uuid', nullable: true })
   photo_id: string;
 
-  @OneToOne(() => Recording)
+  @ManyToOne(() => Recording)
   @JoinColumn({ name: 'recording_id' })
   recording: Recording;
 
   @Column({ type: 'uuid', nullable: true })
   recording_id: string;
 
-  @OneToOne(() => Gif)
+  @ManyToOne(() => Gif)
   @JoinColumn({ name: 'gif_id' })
   gif: Gif;
 

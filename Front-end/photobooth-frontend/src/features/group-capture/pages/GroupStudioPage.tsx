@@ -150,7 +150,7 @@ export default function GroupStudioPage() {
   const [isLocallyPreparedForEditing, setIsLocallyPreparedForEditing] = useState(false);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
-  const canCreateGroupMedia = isHost || currentRoom?.edit_policy === 'all_participants';
+  const canCreateGroupMedia = isHost;
   const isWaitingForHost = currentRoom?.edit_policy === 'host_only' && !isHost;
   const currentRoomRef = useRef(currentRoom);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -434,17 +434,36 @@ export default function GroupStudioPage() {
         }
       });
 
-      sk.on('room:editing_progress', (progress: { readyCount: number; totalCount: number }) => {
+      sk.on('room:editing_progress', (progress: {
+        readyCount: number;
+        totalCount: number;
+        recordingId?: string;
+        gifId?: string;
+      }) => {
         if (!isCancelled) {
           setEditingPreparationProgress({
             readyCount: progress.readyCount,
             totalCount: progress.totalCount,
           });
+          if (progress.recordingId || progress.gifId) {
+            setPostProduction((current) => current ? {
+              ...current,
+              recordingId: progress.recordingId ?? current.recordingId,
+              gifId: progress.gifId ?? current.gifId,
+            } : current);
+          }
         }
       });
 
-      sk.on('room:editing_ready', () => {
+      sk.on('room:editing_ready', (media: { recordingId?: string; gifId?: string }) => {
         if (!isCancelled && captureRoom.edit_policy === 'all_participants') {
+          if (media?.recordingId || media?.gifId) {
+            setPostProduction((current) => current ? {
+              ...current,
+              recordingId: media.recordingId ?? current.recordingId,
+              gifId: media.gifId ?? current.gifId,
+            } : current);
+          }
           setPhase('editing');
         }
       });
@@ -476,6 +495,23 @@ export default function GroupStudioPage() {
             layout: frame.layout_config,
             frameImageUrl: frame.image_url || frame.thumbnail_url || 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
           });
+
+          if (isCancelled) return;
+          setPostProduction({
+            slotPhotoUrls: captureBlobs.map((blob) => URL.createObjectURL(blob)),
+            frame,
+          });
+          if (captureRoom.edit_policy === 'all_participants') {
+            setIsLocallyPreparedForEditing(true);
+            sk?.emit(
+              'room:editing_prepared',
+              { roomId },
+              (progress: { readyCount?: number; totalCount?: number; message?: string } | undefined) => {
+                if (!progress?.message) return;
+                message.error(progress.message);
+              },
+            );
+          }
 
           // Upload Video and GIF
           let videoId: string | undefined, gifId: string | undefined;
@@ -564,27 +600,28 @@ export default function GroupStudioPage() {
           }
 
           if (isCancelled) return;
+          if (captureRoom.edit_policy === 'all_participants' && isHost && (videoId || gifId)) {
+            sk?.emit(
+              'room:editing_prepared',
+              {
+                roomId,
+                ...(videoId ? { recordingId: videoId } : {}),
+                ...(gifId ? { gifId } : {}),
+              },
+            );
+          }
+          if (videoId || gifId) {
+            setPostProduction((current) => current ? {
+              ...current,
+              recordingId: videoId,
+              gifId,
+            } : current);
+          }
           if (captureRoom.edit_policy === 'collaborative') {
             await roomsApi.startSharedEditing(roomId, originalBlob, videoId, gifId);
             return;
           }
-          setPostProduction({
-            slotPhotoUrls: captureBlobs.map((blob) => URL.createObjectURL(blob)),
-            frame,
-            recordingId: videoId,
-            gifId,
-          });
-          if (captureRoom.edit_policy === 'all_participants') {
-            setIsLocallyPreparedForEditing(true);
-            sk?.emit(
-              'room:editing_prepared',
-              { roomId },
-              (progress: { readyCount?: number; totalCount?: number; message?: string } | undefined) => {
-                if (!progress?.message) return;
-                message.error(progress.message);
-              },
-            );
-          } else {
+          if (captureRoom.edit_policy !== 'all_participants') {
             setPhase('editing');
           }
         } catch (e: any) {
@@ -721,20 +758,6 @@ export default function GroupStudioPage() {
                  <div className="mt-4">Đang kết nối Camera...</div>
                </div>
              )}
-
-            {/* Split screen grid */}
-            {livekitRoomObj ? (
-              <div className="absolute inset-0 w-full h-full bg-black">
-                <LiveKitRoom room={livekitRoomObj} serverUrl={undefined} token={undefined}>
-                  <StudioStage onCameraCountChange={setConnectedCameraCount} />
-                </LiveKitRoom>
-              </div>
-            ) : (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-                <Spin size="large" />
-                <div className="mt-4">Đang kết nối Camera...</div>
-              </div>
-            )}
 
             {flash && <div className="absolute inset-0 z-50 bg-white pointer-events-none" />}
 

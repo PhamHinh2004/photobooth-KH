@@ -850,7 +850,7 @@ export default function FilterScreen({
       <div className="flex flex-col lg:flex-row w-full gap-6 lg:items-start justify-center">
         
         {/* ── Left Column: Preview Canvas in Glass Card ── */}
-        <div className="w-full lg:w-5/12 bg-white/80 backdrop-blur-md rounded-[32px] p-5 sm:p-6 border border-white/80 shadow-sm relative flex flex-col items-center justify-between lg:sticky lg:top-4 min-h-[520px]">
+        <div className="w-full lg:w-5/12 bg-white/80 backdrop-blur-md rounded-[32px] p-5 sm:p-6 border border-white/80 shadow-sm relative flex flex-col items-center justify-between lg:sticky lg:top-24 min-h-[520px]">
           {/* Card Header badge */}
           <div className="w-full flex items-center justify-between mb-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200/60 text-[#c026d3] text-xs font-bold uppercase tracking-wider">
