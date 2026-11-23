@@ -73,6 +73,7 @@ interface CaptureSequence {
 export class RoomsService {
   private readonly captureSequences = new Map<string, CaptureSequence>();
   private readonly editPreparationByRoom = new Map<string, Set<string>>();
+  private readonly editMediaByRoom = new Map<string, { recordingId?: string; gifId?: string }>();
 
   constructor(
     @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
@@ -230,10 +231,18 @@ export class RoomsService {
     return { room, policy };
   }
 
-  async markParticipantPreparedForEditing(roomId: string, accountId: string) {
-    const { policy } = await this.assertCanEditRoom(roomId, accountId);
+  async markParticipantPreparedForEditing(
+    roomId: string,
+    accountId: string,
+    recordingId?: string,
+    gifId?: string,
+  ) {
+    const { room, policy } = await this.assertCanEditRoom(roomId, accountId);
     if (policy !== 'all_participants') {
       throw new ForbiddenException('Chỉ dùng đồng bộ chuẩn bị cho chế độ mỗi thành viên chỉnh ảnh riêng');
+    }
+    if ((recordingId !== undefined || gifId !== undefined) && room.host_account_id !== accountId) {
+      throw new ForbiddenException('Chỉ trưởng phòng được chia sẻ media của buổi chụp');
     }
 
     const sequence = this.captureSequences.get(roomId);
@@ -244,6 +253,13 @@ export class RoomsService {
     });
     if (!participants.some((participant) => participant.account_id === accountId)) {
       throw new ForbiddenException('Bạn không ở trong phòng này');
+    }
+
+    if (room.host_account_id === accountId && (recordingId !== undefined || gifId !== undefined)) {
+      this.editMediaByRoom.set(roomId, {
+        ...(recordingId ? { recordingId } : {}),
+        ...(gifId ? { gifId } : {}),
+      });
     }
 
     let preparedAccounts = this.editPreparationByRoom.get(roomId);
@@ -262,6 +278,7 @@ export class RoomsService {
       readyCount,
       totalCount,
       allReady: totalCount > 0 && readyCount === totalCount,
+      ...this.editMediaByRoom.get(roomId),
     };
   }
 
@@ -1031,6 +1048,7 @@ export class RoomsService {
       await this.captureStore.deleteMany(captureKeys);
       this.captureSequences.delete(roomId);
       this.editPreparationByRoom.delete(roomId);
+      this.editMediaByRoom.delete(roomId);
 
       const allResults = await this.sessionResultRepository.find({
         where: { room_id: roomId, session_type: SessionType.GROUP },
@@ -1133,6 +1151,7 @@ export class RoomsService {
     if (sequence?.timer) clearTimeout(sequence.timer);
     this.captureSequences.delete(roomId);
     this.editPreparationByRoom.delete(roomId);
+    this.editMediaByRoom.delete(roomId);
 
     const selectedFrame = await this.frameRepository.findOne({ where: { id: frameId } });
     const captureKeys = (selectedFrame?.layout_config.slots ?? []).map((_, slotIndex) => {
@@ -1170,10 +1189,20 @@ export class RoomsService {
       relations: { photo: true, recording: true, gif: true }
     });
     if (!sessionResult) throw new NotFoundException('Chưa có kết quả');
+    let recording: Recording | null | undefined = sessionResult.recording;
+    let gif: Gif | null | undefined = sessionResult.gif;
+    if (policy === 'all_participants' && resultOwnerId !== room.host_account_id) {
+      const hostResult = await this.sessionResultRepository.findOne({
+        where: { room_id: roomId, account_id: room.host_account_id, session_type: SessionType.GROUP },
+        relations: { recording: true, gif: true },
+      });
+      recording ??= hostResult?.recording ?? null;
+      gif ??= hostResult?.gif ?? null;
+    }
     return {
       photo: sessionResult.photo,
-      recording: sessionResult.recording,
-      gif: sessionResult.gif,
+      recording,
+      gif,
       sessionResult
     };
   }

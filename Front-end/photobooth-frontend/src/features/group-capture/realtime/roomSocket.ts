@@ -13,19 +13,36 @@ export function connectRoomSocket(token: string, roomId: string): Socket {
 
 export function syncServerClock(socket: Socket): Promise<number> {
   return new Promise((resolve) => {
-    const startedAt = Date.now();
-    const timeout = window.setTimeout(() => resolve(0), 3000);
+    let settled = false;
+    let timeout: number | undefined;
+    let requestSync = () => {};
+    const finish = (offset = 0) => {
+      if (settled) return;
+      settled = true;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      socket.off('connect', requestSync);
+      resolve(offset);
+    };
+    requestSync = () => {
+      const startedAt = Date.now();
+      const startedMonotonic = performance.now();
+      socket.emit('room:time_sync', (response: { serverTime?: number }) => {
+        const elapsed = performance.now() - startedMonotonic;
+        if (typeof response?.serverTime !== 'number') {
+          finish();
+          return;
+        }
 
-    socket.emit('room:time_sync', (response: { serverTime?: number }) => {
-      window.clearTimeout(timeout);
-      const receivedAt = Date.now();
-      if (typeof response?.serverTime !== 'number') {
-        resolve(0);
-        return;
-      }
+        const estimatedClientTimeAtResponse = startedAt + elapsed / 2;
+        finish(response.serverTime - estimatedClientTimeAtResponse);
+      });
+    };
+    timeout = window.setTimeout(() => finish(), 3000);
 
-      const estimatedClientTimeAtResponse = startedAt + (receivedAt - startedAt) / 2;
-      resolve(response.serverTime - estimatedClientTimeAtResponse);
-    });
+    if (socket.connected) {
+      requestSync();
+    } else {
+      socket.once('connect', requestSync);
+    }
   });
 }

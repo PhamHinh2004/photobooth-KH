@@ -30,7 +30,7 @@ export default function PackageSelector({
   initialSelectedId,
   heading,
   description,
-  eyebrow = 'SOLO PHOTOBOOTH EXPERIENCE',
+  eyebrow = '',
   backLabel = 'Quay lại Trang Chủ',
   continueLabel = 'Tiếp Tục: Chọn Style (Bước 2)',
   onBack,
@@ -72,14 +72,19 @@ export default function PackageSelector({
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-24">
+    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-56 md:pb-24">
       {/* ── Title Header matching Figma Hình 1 ── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200/60 text-[#c026d3] text-xs font-bold uppercase tracking-wider mb-2">
-            <span className="text-[#FF00FF]">✦</span> {eyebrow}
-          </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-2">
+          {eyebrow && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200/60 text-[#c026d3] text-xs font-bold uppercase tracking-wider mb-2">
+              <span className="text-[#FF00FF]">✦</span> {eyebrow}
+            </div>
+          )}
+          <h1
+            className="solo-capture-step-title mb-2 text-2xl font-bold leading-tight tracking-normal md:text-3xl"
+            style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+          >
             <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
               {heading || 'Bước 1: Chọn Kích Thước Frame'}
             </span>
@@ -149,7 +154,7 @@ export default function PackageSelector({
                 {/* Popular Badge & Checkmark */}
                 <div className="flex items-center justify-between mb-3">
                   <span
-                    className={`text-[10px] font-extrabold uppercase tracking-wider ${isSelected ? 'text-[#9333ea]' : 'text-gray-400'
+                    className={`text-[11px] font-normal uppercase tracking-normal ${isSelected ? 'text-[#7e22ce]' : 'text-gray-700'
                       }`}
                   >
                     {orientationText}
@@ -157,7 +162,7 @@ export default function PackageSelector({
 
                   <div className="flex items-center gap-1.5">
                     {isPopular && (
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#FF00FF] to-[#c026d3] text-white uppercase tracking-wider shadow-sm">
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-normal bg-gradient-to-r from-[#FF00FF] to-[#c026d3] text-white uppercase tracking-normal shadow-sm">
                         PHỔ BIẾN
                       </span>
                     )}
@@ -359,46 +364,44 @@ export default function PackageSelector({
       </div>
 
       {/* ── FLOATING BOTTOM SUMMARY BAR (Hình 2 trong Figma) ── */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-5xl px-4 z-40">
-        <div className="bg-white/95 backdrop-blur-md rounded-full px-5 py-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] border border-[#E5E4E2] flex items-center justify-between gap-3 md:gap-6">
-          {/* Left: Back to Home button */}
-          <button
-            onClick={onBack || (() => navigate('/'))}
-            className="px-4 md:px-5 py-2.5 rounded-full bg-[#f4f4f5] hover:bg-[#e4e4e7] text-gray-700 text-xs md:text-sm font-semibold flex items-center gap-2 transition-all flex-shrink-0 cursor-pointer"
-          >
-            <span>←</span>
-            <span>{backLabel}</span>
-          </button>
-
-          {/* Center: Selected package info */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 md:w-10 md:h-10 rounded-full bg-fuchsia-100 border border-fuchsia-200 text-[#c026d3] flex items-center justify-center font-bold flex-shrink-0">
-              <svg className="w-5 h-5 text-[#c026d3]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <div className="fixed inset-x-0 bottom-24 z-40 mx-auto w-full max-w-5xl px-3 md:bottom-6 md:px-4">
+        <div className="grid grid-cols-2 items-center gap-2 rounded-2xl border border-[#E5E4E2] bg-white/95 p-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] backdrop-blur-md md:flex md:justify-between md:gap-3 md:rounded-full md:px-5 md:py-3 lg:gap-6">
+          <div className="order-1 col-span-2 flex min-w-0 items-center gap-2 md:order-2 md:col-span-1 md:gap-3">
+            <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-fuchsia-200 bg-fuchsia-100 font-bold text-[#c026d3] md:h-10 md:w-10">
+              <svg className="h-5 w-5 text-[#c026d3]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <line x1="3" y1="9" x2="21" y2="9" />
                 <line x1="3" y1="15" x2="21" y2="15" />
               </svg>
             </div>
-            <div className="text-left min-w-0">
-              <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+            <div className="min-w-0 text-left">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
                 LỰA CHỌN CỦA BẠN
               </div>
-              <div className="text-xs md:text-sm font-bold text-gray-900 truncate">
+              <div className="truncate text-xs font-bold text-gray-900 md:text-sm">
                 <span>{selectedoption.title}</span>
                 <span className="mx-1 text-gray-300">•</span>
-                <span className="text-[#d946ef] font-bold">{selectedoption.shotsCount || selectedoption.slotsCount} ảnh</span>
-                <span className="text-gray-500 font-normal hidden sm:inline ml-1">({selectedoption.subtitle})</span>
+                <span className="font-bold text-[#d946ef]">{selectedoption.shotsCount || selectedoption.slotsCount} ảnh</span>
+                <span className="ml-1 hidden font-normal text-gray-500 sm:inline">({selectedoption.subtitle})</span>
               </div>
             </div>
           </div>
 
-          {/* Right: Continue button */}
+          <button
+            onClick={onBack || (() => navigate('/'))}
+            className="order-2 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-3 py-2 text-[11px] font-semibold text-gray-700 transition-all hover:bg-[#e4e4e7] md:order-1 md:min-h-0 md:flex-shrink-0 md:px-5 md:text-sm"
+          >
+            <span aria-hidden="true">←</span>
+            <span className="truncate">{backLabel}</span>
+          </button>
+
           <button
             onClick={() => onSelectPackage(selectedoption)}
-            className="px-6 md:px-8 py-3 rounded-full bg-gradient-to-r from-[#d946ef] via-[#a855f7] to-[#4f86a8] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(217,70,239,0.35)] hover:shadow-[0_6px_25px_rgba(217,70,239,0.5)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer"
+            className="order-3 flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#d946ef] via-[#a855f7] to-[#4f86a8] px-3 py-2 text-xs font-bold text-white shadow-[0_4px_20px_rgba(217,70,239,0.35)] transition-all hover:opacity-95 hover:shadow-[0_6px_25px_rgba(217,70,239,0.5)] active:scale-[0.98] md:min-h-0 md:flex-shrink-0 md:px-6 md:text-sm lg:px-8"
           >
-            <span>{continueLabel}</span>
-            <span className="text-base">→</span>
+            <span className="truncate md:hidden">Tiếp tục</span>
+            <span className="hidden truncate md:inline">{continueLabel}</span>
+            <span aria-hidden="true" className="flex-shrink-0 text-base">→</span>
           </button>
         </div>
       </div>

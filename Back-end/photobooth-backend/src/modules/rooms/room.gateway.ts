@@ -68,18 +68,26 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage('room:editing_prepared')
   async handleEditingPrepared(
-    @MessageBody() body: { roomId: string },
+    @MessageBody() body: { roomId: string; recordingId?: string; gifId?: string },
     @ConnectedSocket() client: Socket,
   ) {
     const accountId = this.requireAccountId(client);
     if (!body || typeof body.roomId !== 'string' || !body.roomId) {
       throw new BadRequestException('Mã phòng không hợp lệ');
     }
+    if (
+      (body.recordingId !== undefined && typeof body.recordingId !== 'string') ||
+      (body.gifId !== undefined && typeof body.gifId !== 'string')
+    ) {
+      throw new BadRequestException('Media của buổi chụp không hợp lệ');
+    }
 
     try {
       const progress = await this.roomsService.markParticipantPreparedForEditing(
         body.roomId,
         accountId,
+        body.recordingId,
+        body.gifId,
       );
       this.server
         .to(`room:${body.roomId}`)
@@ -87,7 +95,11 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (progress.allReady) {
         this.server
           .to(`room:${body.roomId}`)
-          .emit('room:editing_ready', { roomId: body.roomId });
+          .emit('room:editing_ready', {
+            roomId: body.roomId,
+            recordingId: progress.recordingId,
+            gifId: progress.gifId,
+          });
       }
       return progress;
     } catch (error) {

@@ -432,6 +432,12 @@ export default function AiFrameAssistant() {
     ])
   }
 
+  function closeHistoryOnMobile() {
+    if (window.matchMedia('(max-width: 560px)').matches) {
+      setIsExpanded(false)
+    }
+  }
+
   async function handleDeleteSingleSession(e: React.MouseEvent, sessionId: string) {
     e.stopPropagation()
     try {
@@ -693,7 +699,10 @@ export default function AiFrameAssistant() {
               </button>
               <button
                 type="button"
-                onClick={() => void handleCreateNewSession()}
+                onClick={() => {
+                  void handleCreateNewSession()
+                  closeHistoryOnMobile()
+                }}
                 title="Tạo hội thoại mới"
                 aria-label="Tạo hội thoại mới"
                 className="ai-assistant-icon-button"
@@ -703,11 +712,18 @@ export default function AiFrameAssistant() {
               <button
                 type="button"
                 onClick={() => setIsExpanded((value) => !value)}
-                title={isExpanded ? 'Thu gọn (Ẩn danh sách)' : 'Mở rộng (Xem các đoạn hội thoại)'}
-                aria-label={isExpanded ? 'Thu gọn' : 'Mở rộng'}
+                title={isExpanded ? 'Quay lại cuộc trò chuyện' : 'Mở lịch sử hội thoại'}
+                aria-label={isExpanded ? 'Quay lại cuộc trò chuyện' : 'Mở lịch sử hội thoại'}
+                aria-expanded={isExpanded}
                 className="ai-assistant-icon-button ai-assistant-expand"
               >
-                {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                <span className="ai-assistant-expand-desktop-icon">
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </span>
+                <span className="ai-assistant-expand-mobile-icon">
+                  {isExpanded ? <ChevronRight size={16} /> : <MessageSquare size={16} />}
+                </span>
+                <span className="ai-assistant-expand-label">{isExpanded ? 'Chat' : 'Lịch sử'}</span>
               </button>
               <button type="button" onClick={() => setIsOpen(false)} title="Đóng chat" aria-label="Đóng chat" className="ai-assistant-icon-button"><X size={19} /></button>
             </div>
@@ -721,7 +737,10 @@ export default function AiFrameAssistant() {
                   <button
                     type="button"
                     className="ai-assistant-new-chat-btn"
-                    onClick={() => void handleCreateNewSession()}
+                    onClick={() => {
+                      void handleCreateNewSession()
+                      closeHistoryOnMobile()
+                    }}
                   >
                     <Plus size={14} /> Đoạn chat mới
                   </button>
@@ -734,7 +753,10 @@ export default function AiFrameAssistant() {
                         <div
                           key={s.id}
                           className={`ai-assistant-session-item${s.id === currentSessionId ? ' ai-assistant-session-item--active' : ''}`}
-                          onClick={() => void selectSession(s.id)}
+                          onClick={() => {
+                            void selectSession(s.id)
+                            closeHistoryOnMobile()
+                          }}
                         >
                           <div className="ai-assistant-session-info">
                             <MessageSquare size={13} className="shrink-0 text-slate-400 mt-0.5" />

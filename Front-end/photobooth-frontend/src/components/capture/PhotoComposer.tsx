@@ -58,6 +58,115 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
 }
 
+function applyFilterToCanvas(
+  canvas: HTMLCanvasElement,
+  filterId: string | undefined,
+) {
+  if (!filterId || filterId === 'normal') return
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const pixels = imageData.data
+  const preset = filterId
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    let r = pixels[i]
+    let g = pixels[i + 1]
+    let b = pixels[i + 2]
+
+    if (preset === 'bw') {
+      const gray = r * 0.299 + g * 0.587 + b * 0.114
+      r = g = b = gray
+    } else if (preset === 'sepia' || preset === 'vintage' || preset === 'warm' ||
+      preset === 'rose' || preset === 'peach' || preset === 'film-fade') {
+      const sepiaStrength = preset === 'warm' ? 0.3 : preset === 'sepia' ? 0.8 :
+        preset === 'rose' || preset === 'peach' ? 0.22 : preset === 'film-fade' ? 0.18 : 0.3
+      const tr = r * (1 - sepiaStrength) + (r * 0.393 + g * 0.769 + b * 0.189) * sepiaStrength
+      const tg = g * (1 - sepiaStrength) + (r * 0.349 + g * 0.686 + b * 0.168) * sepiaStrength
+      const tb = b * (1 - sepiaStrength) + (r * 0.272 + g * 0.534 + b * 0.131) * sepiaStrength
+      r = tr
+      g = tg
+      b = tb
+    }
+
+    if (['bright', 'pastel', 'peach', 'mint', 'candy', 'rose', 'vivid', 'lavender', 'warm', 'cool', 'cinematic', 'blue-hour'].includes(preset)) {
+      const brightness = preset === 'bright' ? 1.1 :
+        preset === 'pastel' || preset === 'mint' || preset === 'peach' ? 1.05 :
+        preset === 'candy' || preset === 'rose' ? 1.08 :
+        preset === 'cinematic' ? 0.9 :
+        preset === 'film-fade' ? 1.08 : 1
+      r *= brightness
+      g *= brightness
+      b *= brightness
+    }
+
+    if (['bright', 'warm', 'cool', 'vintage', 'pastel', 'vivid', 'rose', 'lavender', 'peach', 'mint', 'film-fade', 'candy', 'cinematic', 'blue-hour'].includes(preset)) {
+      const saturation = preset === 'bright' ? 1.2 :
+        preset === 'warm' || preset === 'cool' ? 1.2 :
+        preset === 'vintage' || preset === 'candy' ? 1.2 :
+        preset === 'pastel' || preset === 'lavender' || preset === 'mint' || preset === 'film-fade' ? 0.82 :
+        preset === 'vivid' ? 1.5 :
+        preset === 'cinematic' ? 0.9 :
+        preset === 'rose' ? 1.35 :
+        preset === 'peach' ? 1.3 :
+        preset === 'blue-hour' ? 1.18 : 1
+      const gray = r * 0.299 + g * 0.587 + b * 0.114
+      r = gray + (r - gray) * saturation
+      g = gray + (g - gray) * saturation
+      b = gray + (b - gray) * saturation
+    }
+
+    if (['bw', 'vintage', 'cinematic', 'pastel', 'film-fade', 'blue-hour', 'candy'].includes(preset)) {
+      const contrast = preset === 'cinematic' ? 1.3 :
+        preset === 'bw' || preset === 'vintage' ? 1.1 :
+        preset === 'pastel' || preset === 'film-fade' ? 0.9 :
+        preset === 'blue-hour' ? 1.08 :
+        preset === 'candy' ? 1.04 : 1.2
+      r = (r - 127.5) * contrast + 127.5
+      g = (g - 127.5) * contrast + 127.5
+      b = (b - 127.5) * contrast + 127.5
+    }
+
+    pixels[i] = Math.max(0, Math.min(255, r))
+    pixels[i + 1] = Math.max(0, Math.min(255, g))
+    pixels[i + 2] = Math.max(0, Math.min(255, b))
+  }
+
+  ctx.putImageData(imageData, 0, 0)
+}
+
+function drawFilteredImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  slot: LayoutSlot,
+  filterId: string | undefined,
+) {
+  if (!filterId || filterId === 'normal') {
+    drawImageCover(ctx, img, slot)
+    return
+  }
+
+  const filteredCanvas = document.createElement('canvas')
+  filteredCanvas.width = Math.max(1, Math.round(slot.width))
+  filteredCanvas.height = Math.max(1, Math.round(slot.height))
+  const filteredCtx = filteredCanvas.getContext('2d')
+  if (!filteredCtx) {
+    drawImageCover(ctx, img, slot)
+    return
+  }
+
+  drawImageCover(filteredCtx, img, {
+    x: 0,
+    y: 0,
+    width: filteredCanvas.width,
+    height: filteredCanvas.height,
+  })
+  applyFilterToCanvas(filteredCanvas, filterId)
+  ctx.drawImage(filteredCanvas, slot.x, slot.y, slot.width, slot.height)
+}
+
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     // Proxy R2 public URL để bypass CORS khi vẽ lên canvas
@@ -150,20 +259,23 @@ export default function PhotoComposer({
         originalCanvas.height = canvas_height
         const originalCtx = originalCanvas.getContext("2d")!
 
-        // Apply filter preset if present
-        if (filterPreset && filterPreset.cssFilter !== 'none') {
-          originalCtx.filter = filterPreset.cssFilter
-        }
-
         slots.forEach((slot: LayoutSlot, i: number) => {
           const img = originalPhotos[precomposed ? 0 : i]
           if (!img || (precomposed && i > 0)) return
-          if (precomposed) originalCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
-          else drawImageCover(originalCtx, img, slot)
+          if (precomposed) {
+            const precomposedCanvas = document.createElement("canvas")
+            precomposedCanvas.width = canvas_width
+            precomposedCanvas.height = canvas_height
+            const precomposedCtx = precomposedCanvas.getContext("2d")
+            if (precomposedCtx) {
+              precomposedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
+              applyFilterToCanvas(precomposedCanvas, filterPreset?.id)
+              originalCtx.drawImage(precomposedCanvas, 0, 0)
+            }
+          } else {
+            drawFilteredImage(originalCtx, img, slot, filterPreset?.id)
+          }
         })
-
-        // Reset filter for frame draw
-        originalCtx.filter = 'none'
 
         // processedCanvas: FRAME + PHOTOS
         const processedCanvas = document.createElement("canvas")
@@ -191,12 +303,19 @@ export default function PhotoComposer({
             }
           }
 
-          if (filterPreset && filterPreset.cssFilter !== 'none') {
-            processedCtx.filter = filterPreset.cssFilter
+          if (precomposed) {
+            const precomposedCanvas = document.createElement("canvas")
+            precomposedCanvas.width = canvas_width
+            precomposedCanvas.height = canvas_height
+            const precomposedCtx = precomposedCanvas.getContext("2d")
+            if (precomposedCtx) {
+              precomposedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
+              applyFilterToCanvas(precomposedCanvas, filterPreset?.id)
+              processedCtx.drawImage(precomposedCanvas, 0, 0)
+            }
+          } else {
+            drawFilteredImage(processedCtx, img, slot, filterPreset?.id)
           }
-
-          if (precomposed) processedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
-          else drawImageCover(processedCtx, img, slot)
           processedCtx.restore()
         })
 
@@ -321,7 +440,10 @@ export default function PhotoComposer({
   return (
     <div className="w-full max-w-sm mx-auto [container-type:inline-size]">
       {composing && (
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
+        <div
+          className="flex flex-col items-center justify-center py-16 gap-4"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
           <Spin size="large" />
           <p className="text-pink-300 animate-pulse text-sm">Đang kết xuất ảnh hoàn chỉnh...</p>
           {debugInfo && <p className="text-white/30 text-xs font-mono">{debugInfo}</p>}
@@ -394,7 +516,7 @@ export default function PhotoComposer({
               <div className="w-full h-full flex items-center justify-center pointer-events-none">
                 {sticker.type === 'text' ? (
                   <span
-                    className="block w-full overflow-hidden text-center leading-none"
+                    className="solo-capture-font-preview block w-full overflow-hidden text-center leading-none"
                     style={{
                       fontFamily: `"${sticker.fontFamily ?? 'sans-serif'}", sans-serif`,
                       fontSize: `${Math.max(1.5, Math.min(sticker.size * 28, (sticker.size * 155) / Math.max(1, sticker.label.length)))}cqw`,

@@ -65,6 +65,28 @@
   box-shadow: 0 10px 25px rgba(168, 85, 247, 0.06);
 }
 
+.group-shared-accordion-content {
+  max-height: min(28rem, 55vh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+}
+
+.group-shared-accordion-chevron {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 160ms ease;
+}
+
+.group-shared-accordion[open] .group-shared-accordion-chevron {
+  transform: rotate(225deg) translateY(-2px);
+}
+
 .group-shared-section .ant-input,
 .group-shared-section .ant-select,
 .group-shared-section textarea,

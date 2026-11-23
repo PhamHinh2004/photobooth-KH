@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ChangeEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import type { Frame, FilterPreset, PhotoSticker } from '@/types/capture.types'
 import { removeBackground } from '@imgly/background-removal'
 import PhotoComposer from '../PhotoComposer'
@@ -65,8 +65,24 @@ function loadGoogleFont(fontFamily: string): Promise<void> {
   return load
 }
 
-function getIconUrl(icon: string) {
-  return `https://api.iconify.design/${icon.replace(':', '/')}.svg`
+interface IconifyIconData {
+  body: string
+  width?: number
+  height?: number
+}
+
+interface IconifyCollectionData {
+  width?: number
+  height?: number
+  icons?: Record<string, IconifyIconData>
+}
+
+const iconImageCache = new Map<string, string>()
+const missingIconCache = new Set<string>()
+
+function createIconDataUrl(icon: IconifyIconData, width = 32, height = 32) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${icon.width ?? width}" height="${icon.height ?? height}" viewBox="0 0 ${icon.width ?? width} ${icon.height ?? height}">${icon.body}</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
 /* ─── 4 Curated Icon Styles requested by User + Custom Creator ─── */
@@ -100,7 +116,7 @@ const ICON_STYLES: StyleDefinition[] = [
       'fluent-emoji:victory-hand',
       'fluent-emoji:love-you-gesture',
       'fluent-emoji:roller-skate',
-      'fluent-emoji:cassette-tape',
+      'fluent-emoji:musical-note',
       'fluent-emoji:radio',
       'fluent-emoji:headphone',
       'fluent-emoji:cherries',
@@ -177,12 +193,12 @@ const ICON_STYLES: StyleDefinition[] = [
       'streamline-freehand-color:design-process-draw-pen',
       'streamline-freehand-color:color-spray',
       'streamline-freehand-color:design-tool-brush-ruler',
-      'streamline-stickies-color:pin-paper',
-      'streamline-stickies-color:heart-note',
-      'streamline-stickies-color:star-note',
-      'streamline-stickies-color:smile-note',
-      'streamline-stickies-color:tag-note',
-      'streamline-stickies-color:bubble-note',
+      'openmoji:pushpin',
+      'openmoji:heart-decoration',
+      'openmoji:bookmark',
+      'openmoji:spiral-notepad',
+      'openmoji:label',
+      'openmoji:speech-balloon',
       'openmoji:sparkles',
       'openmoji:smiling-face-with-smiling-eyes',
       'openmoji:cat-face',
@@ -288,6 +304,9 @@ export default function FilterScreen({
   const [iconQuery, setIconQuery] = useState('')
   const [iconResults, setIconResults] = useState<string[]>([])
   const [iconLoading, setIconLoading] = useState(false)
+  const [iconImageUrls, setIconImageUrls] = useState<Record<string, string>>({})
+  const [iconAssetFailure, setIconAssetFailure] = useState<{ key: string, message: string } | null>(null)
+  const [iconRetryCount, setIconRetryCount] = useState(0)
 
   /* ─── Selected Sticker State ─── */
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
@@ -303,10 +322,41 @@ export default function FilterScreen({
 
   /* ─── Context Menu ─── */
   const [contextMenu, setContextMenu] = useState<{ x: number, y: number, stickerId: string } | null>(null)
+  const previewStageRef = useRef<HTMLDivElement>(null)
+  const previewViewportRef = useRef<HTMLDivElement>(null)
+  const previewResizeRef = useRef<{ pointerId: number, centerX: number, centerY: number, startDistance: number, startZoom: number } | null>(null)
+  const [previewFitScale, setPreviewFitScale] = useState(1)
+  const [previewZoom, setPreviewZoom] = useState(1)
+  const [previewViewportSize, setPreviewViewportSize] = useState({ width: 0, height: 0 })
+  const previewAspectRatio = frame.layout_config.canvas_width > 0 && frame.layout_config.canvas_height > 0
+    ? frame.layout_config.canvas_width / frame.layout_config.canvas_height
+    : 418 / 537
 
   useEffect(() => () => {
     temporaryBackgroundUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
   }, [])
+
+  useEffect(() => {
+    const viewport = previewViewportRef.current
+    if (!viewport) return
+
+    const updatePreviewDimensions = () => {
+      const width = viewport.clientWidth
+      const height = viewport.clientHeight
+      const baseWidth = Math.min(Math.max(0, width - 44), 384)
+      const baseHeight = baseWidth / previewAspectRatio
+      if (baseWidth <= 0 || baseHeight <= 0 || height <= 0) return
+      setPreviewViewportSize({ width, height })
+      setPreviewFitScale(Math.min(1, height / baseHeight))
+    }
+
+    updatePreviewDimensions()
+    const observer = new ResizeObserver(updatePreviewDimensions)
+    observer.observe(viewport)
+    setPreviewZoom(1)
+
+    return () => observer.disconnect()
+  }, [frame.id, previewAspectRatio])
 
   useEffect(() => {
     void loadGoogleFont('Dancing Script').catch((error: unknown) => {
@@ -626,14 +676,147 @@ export default function FilterScreen({
 
   // Active style info
   const activeStyle = ICON_STYLES.find((s) => s.id === activeTab)
-  const displayedIcons = iconQuery.trim()
-    ? iconResults
-    : (activeStyle?.defaultIcons ?? [])
+  const displayedIcons = useMemo(
+    () => iconQuery.trim() ? iconResults : (activeStyle?.defaultIcons ?? []),
+    [activeStyle, iconQuery, iconResults],
+  )
+  const iconRequestKey = displayedIcons.join('|')
+  const iconsToLoad = displayedIcons.filter((icon) => !iconImageCache.has(icon) && !missingIconCache.has(icon))
+  const iconAssetError = iconAssetFailure?.key === iconRequestKey ? iconAssetFailure.message : null
+  const iconAssetsLoading = iconsToLoad.length > 0 && !iconAssetError
+  const availableIcons = displayedIcons.filter((icon) => Boolean(iconImageUrls[icon] ?? iconImageCache.get(icon)))
 
   const selectedSticker = stickers.find((s) => s.id === selectedStickerId)
+  const previewBaseWidth = Math.min(Math.max(0, previewViewportSize.width - 44), 384)
+  const previewFrameHeightAtFit = previewBaseWidth / previewAspectRatio * previewFitScale
+  const previewFitTop = Math.max(0, (previewViewportSize.height - previewFrameHeightAtFit) / 2)
+  const previewMaxZoom = previewBaseWidth > 0 && previewFitScale > 0
+    ? Math.max(1, Math.min(3, (previewViewportSize.width - 44) / (previewBaseWidth * previewFitScale)))
+    : 3
+  const previewStageHeight = Math.max(
+    previewViewportSize.height,
+    previewFitTop + previewFrameHeightAtFit * previewZoom + 12,
+  )
+  const previewRenderedWidth = previewBaseWidth * previewFitScale * previewZoom
+  const previewRenderedHeight = previewFrameHeightAtFit * previewZoom
+  const previewFrameLeft = (previewViewportSize.width - previewRenderedWidth) / 2
+
+  useEffect(() => {
+    const iconsToLoad = displayedIcons.filter((icon) => !iconImageCache.has(icon) && !missingIconCache.has(icon))
+    if (iconsToLoad.length === 0) return
+
+    let active = true
+    const groups = new Map<string, string[]>()
+    for (const icon of iconsToLoad) {
+      const [prefix, name] = icon.split(':')
+      if (!prefix || !name) {
+        missingIconCache.add(icon)
+        continue
+      }
+      groups.set(prefix, [...(groups.get(prefix) ?? []), name])
+    }
+
+    const loadCollections = async () => {
+      try {
+        const loadedIcons: Record<string, string> = {}
+        await Promise.all([...groups.entries()].map(async ([prefix, names]) => {
+          const response = await fetch(
+            `https://api.iconify.design/${encodeURIComponent(prefix)}.json?icons=${encodeURIComponent(names.join(','))}`,
+          )
+          if (!response.ok) throw new Error(`Icon collection ${prefix} failed: ${response.status}`)
+          const collection = await response.json() as IconifyCollectionData
+
+          for (const name of names) {
+            const fullName = `${prefix}:${name}`
+            const icon = collection.icons?.[name]
+            if (!icon) {
+              missingIconCache.add(fullName)
+              continue
+            }
+            const dataUrl = createIconDataUrl(icon, collection.width, collection.height)
+            iconImageCache.set(fullName, dataUrl)
+            loadedIcons[fullName] = dataUrl
+          }
+        }))
+
+        for (const icon of iconsToLoad) {
+          const cachedUrl = iconImageCache.get(icon)
+          if (cachedUrl) loadedIcons[icon] = cachedUrl
+        }
+        if (active) setIconImageUrls((current) => ({ ...current, ...loadedIcons }))
+      } catch (error) {
+        console.error('Không thể tải kho icon:', error)
+        if (active) {
+          setIconAssetFailure({
+            key: iconRequestKey,
+            message: 'Không tải được một số icon. Vui lòng thử lại.',
+          })
+        }
+      }
+    }
+
+    void loadCollections()
+    return () => {
+      active = false
+    }
+  }, [displayedIcons, iconRequestKey, iconRetryCount])
+
+  function handlePreviewPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const resize = previewResizeRef.current
+    if (resize?.pointerId === event.pointerId) {
+      const distance = Math.hypot(event.clientX - resize.centerX, event.clientY - resize.centerY)
+      updatePreviewZoom(resize.startZoom * distance / resize.startDistance)
+    }
+  }
+
+  function handlePreviewPointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
+    if (previewResizeRef.current?.pointerId !== event.pointerId) return
+    previewResizeRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  function handlePreviewResizePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return
+    const stage = previewStageRef.current
+    if (!stage) return
+
+    const rect = stage.getBoundingClientRect()
+    const centerX = rect.left + rect.width / 2
+    const centerY = rect.top + previewFitTop
+    previewResizeRef.current = {
+      pointerId: event.pointerId,
+      centerX,
+      centerY,
+      startDistance: Math.max(1, Math.hypot(event.clientX - centerX, event.clientY - centerY)),
+      startZoom: previewZoom,
+    }
+    event.currentTarget.focus()
+    stage.setPointerCapture(event.pointerId)
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  function handlePreviewResizeKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    let nextZoom = previewZoom
+    if (event.key === 'ArrowUp' || event.key === 'ArrowRight') nextZoom += 0.1
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') nextZoom -= 0.1
+    else if (event.key === 'Home') nextZoom = 1
+    else if (event.key === 'End') nextZoom = 3
+    else return
+
+    event.preventDefault()
+    updatePreviewZoom(nextZoom)
+  }
+
+  function updatePreviewZoom(nextZoom: number) {
+    const zoom = Math.max(0.5, Math.min(previewMaxZoom, nextZoom))
+    setPreviewZoom(zoom)
+  }
 
   return (
-    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-24 text-slate-900">
+    <div className="solo-capture-font w-full max-w-6xl mx-auto animate-fadeIn pb-24 text-slate-900">
       {/* ── 1. Hero Card matching Step 1, 2, 4 ── */}
       <div className="bg-white/80 backdrop-blur-md rounded-[32px] p-6 sm:p-8 border border-white/80 shadow-sm relative overflow-hidden mb-8">
         {/* Soft baby blue aura on the right */}
@@ -645,16 +828,16 @@ export default function FilterScreen({
             <span className="w-2.5 h-2.5 rounded-full bg-[#89CFF0]" />
             <span className="w-2.5 h-2.5 rounded-full bg-[#C0C0C0]" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-white/90 text-gray-600 text-xs font-semibold border border-gray-200/80 shadow-2xs">
-              ✨ Y2K Sticker &amp; Filter Studio
-            </span>
-          </div>
         </div>
 
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 mb-2">
-          <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
+        <h1
+          className="solo-capture-step-title mt-2 mb-2 text-3xl font-extrabold tracking-tight md:text-4xl"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
+          <span
+            className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent"
+            style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+          >
             Bước 5: Hậu Kỳ Ảnh &amp; Sticker
           </span>
         </h1>
@@ -667,11 +850,11 @@ export default function FilterScreen({
       <div className="flex flex-col lg:flex-row w-full gap-6 lg:items-start justify-center">
         
         {/* ── Left Column: Preview Canvas in Glass Card ── */}
-        <div className="w-full lg:w-5/12 bg-white/80 backdrop-blur-md rounded-[32px] p-5 sm:p-6 border border-white/80 shadow-sm relative flex flex-col items-center justify-between lg:sticky lg:top-4 min-h-[520px]">
+        <div className="w-full lg:w-5/12 bg-white/80 backdrop-blur-md rounded-[32px] p-5 sm:p-6 border border-white/80 shadow-sm relative flex flex-col items-center justify-between lg:sticky lg:top-24 min-h-[520px]">
           {/* Card Header badge */}
           <div className="w-full flex items-center justify-between mb-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200/60 text-[#c026d3] text-xs font-bold uppercase tracking-wider">
-              <span>📷</span> BẢN IN XEM TRƯỚC
+             BẢN IN XEM TRƯỚC
             </span>
             <span className="text-[11px] text-gray-400 font-medium">
               Frame: {frame.name}
@@ -679,26 +862,77 @@ export default function FilterScreen({
           </div>
 
           {/* Photo frame container */}
-          <div className="w-full flex-1 flex items-center justify-center py-2 relative">
-            <PhotoComposer
-              photos={photos}
-              frame={frame}
-              precomposed={precomposed}
-              backgroundRemovedPhotos={enableBackgroundRemoval ? backgroundRemovedPhotos : undefined}
-              slotBackgrounds={enableBackgroundRemoval ? slotBackgrounds : undefined}
-              slotBackgroundImages={enableBackgroundRemoval ? slotBackgroundImages : undefined}
-              filterPreset={selectedFilter}
-              stickers={stickers}
-              selectedStickerId={selectedStickerId}
-              onSelectSticker={setSelectedStickerId}
-              onStickerMove={moveSticker}
-              onStickerResize={resizeSticker}
-              onStickerRotate={rotateSticker}
-              onStickerDuplicate={duplicateSticker}
-              onStickerDelete={removeSticker}
-              onStickerContextMenu={handleContextMenu}
-              onComplete={(processed, original) => setCanvases({ processed, original })}
-            />
+          <div className="w-full flex-1 flex flex-col items-center py-2 relative">
+            <div
+              ref={previewStageRef}
+              className="relative h-[min(55dvh,520px)] min-h-[240px] w-full flex-none overflow-x-clip rounded-2xl bg-slate-50/60"
+              style={{ height: previewViewportSize.height ? `${previewStageHeight}px` : undefined }}
+              onPointerMove={handlePreviewPointerMove}
+              onPointerUp={handlePreviewPointerEnd}
+              onPointerCancel={handlePreviewPointerEnd}
+              role="group"
+              aria-label="Bản xem trước khung ảnh"
+            >
+              <div
+                ref={previewViewportRef}
+                className="pointer-events-none absolute inset-x-0 top-0 h-[min(55dvh,520px)] min-h-[240px]"
+              />
+              <div
+                className="absolute left-1/2 max-w-sm"
+                style={{
+                  width: previewBaseWidth ? `${previewBaseWidth}px` : undefined,
+                  top: `${previewFitTop}px`,
+                  transform: `translateX(-50%) scale(${previewFitScale * previewZoom})`,
+                  transformOrigin: 'top center',
+                }}
+              >
+                <PhotoComposer
+                  photos={photos}
+                  frame={frame}
+                  precomposed={precomposed}
+                  backgroundRemovedPhotos={enableBackgroundRemoval ? backgroundRemovedPhotos : undefined}
+                  slotBackgrounds={enableBackgroundRemoval ? slotBackgrounds : undefined}
+                  slotBackgroundImages={enableBackgroundRemoval ? slotBackgroundImages : undefined}
+                  filterPreset={selectedFilter}
+                  stickers={stickers}
+                  selectedStickerId={selectedStickerId}
+                  onSelectSticker={setSelectedStickerId}
+                  onStickerMove={moveSticker}
+                  onStickerResize={resizeSticker}
+                  onStickerRotate={rotateSticker}
+                  onStickerDuplicate={duplicateSticker}
+                  onStickerDelete={removeSticker}
+                  onStickerContextMenu={handleContextMenu}
+                  onComplete={(processed, original) => setCanvases({ processed, original })}
+                />
+              </div>
+              {canvases.processed && (
+                <>
+                  {[
+                    { label: 'góc trên trái', x: previewFrameLeft, y: previewFitTop, cursor: 'cursor-nwse-resize' },
+                    { label: 'góc trên phải', x: previewFrameLeft + previewRenderedWidth, y: previewFitTop, cursor: 'cursor-nesw-resize' },
+                    { label: 'góc dưới trái', x: previewFrameLeft, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nesw-resize' },
+                    { label: 'góc dưới phải', x: previewFrameLeft + previewRenderedWidth, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nwse-resize' },
+                  ].map((handle) => (
+                    <div
+                      key={handle.label}
+                      role="slider"
+                      tabIndex={0}
+                      aria-label={`Kéo ${handle.label} để đổi kích thước khung`}
+                      aria-valuemin={50}
+                      aria-valuemax={Math.round(previewMaxZoom * 100)}
+                      aria-valuenow={Math.round(previewZoom * 100)}
+                      className={`absolute z-30 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full bg-transparent ${handle.cursor}`}
+                      style={{ left: `${handle.x}px`, top: `${handle.y}px` }}
+                      onPointerDown={handlePreviewResizePointerDown}
+                      onKeyDown={handlePreviewResizeKeyDown}
+                    >
+                      <span className="h-2.5 w-2.5 rounded-[3px] border border-white bg-fuchsia-600 shadow-sm ring-1 ring-fuchsia-600/30" />
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
 
             {/* Context Menu (Right Click) */}
             {contextMenu && (
@@ -773,73 +1007,106 @@ export default function FilterScreen({
                 </div>
               </>
             )}
+
+            <div className="mt-3 flex w-full items-center justify-between gap-3">
+              <span className="text-[11px] text-gray-500">
+                Kéo một trong bốn góc để đổi kích thước; mép trên luôn cố định
+              </span>
+              <button
+                type="button"
+                className="h-10 flex-none rounded-lg px-2 text-xs font-semibold text-fuchsia-700 transition-colors hover:bg-fuchsia-50"
+                onClick={() => updatePreviewZoom(1)}
+              >
+                Vừa khung
+              </button>
+            </div>
           </div>
 
           {/* Helper caption */}
           <p className="text-[11px] text-gray-400 text-center mt-3 select-none">
-            💡 Chọn sticker hoặc chữ để xoay, kéo di chuyển và resize • Chuột phải để mở menu
+            Chọn sticker hoặc chữ để xoay, kéo di chuyển và đổi kích thước.
           </p>
         </div>
 
         {/* ── Right Column: Studio Controls in Glass Card ── */}
         <div className="w-full lg:w-7/12 bg-white/80 backdrop-blur-md rounded-[32px] p-6 sm:p-7 border border-white/80 shadow-sm flex flex-col gap-6">
 
-          {/* ── Section 1: Filters ── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-slate-900 font-bold text-sm flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-gradient-to-r from-[#d946ef] to-[#9333ea] text-white text-xs font-bold flex items-center justify-center shadow-xs">
-                  1
+          {/* ── Feature 1: Filters ── */}
+          <details className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white/70">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#d946ef] to-[#9333ea] text-sm font-bold text-white shadow-xs">1</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">Chọn Filter Màu Ảnh</span>
+                  <span className="block truncate text-xs text-slate-500">Tùy chỉnh tông màu cho ảnh</span>
                 </span>
-                Chọn Filter Màu Ảnh
-              </h3>
-              <span className="text-xs font-semibold text-fuchsia-600 bg-fuchsia-50 px-2.5 py-0.5 rounded-full border border-fuchsia-200/60">
-                {selectedFilter.name}
               </span>
+              <span className="flex flex-none items-center gap-2">
+                <span className="hidden rounded-full border border-fuchsia-200/60 bg-fuchsia-50 px-2.5 py-1 text-xs font-semibold text-fuchsia-700 sm:inline">
+                  {selectedFilter.name}
+                </span>
+                <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </summary>
+            <div className="border-t border-slate-100 px-4 py-4">
+              <div className="mb-3 inline-flex rounded-full border border-fuchsia-200/60 bg-fuchsia-50 px-2.5 py-1 text-xs font-semibold text-fuchsia-700 sm:hidden">
+                Đang chọn: {selectedFilter.name}
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200">
+                {FILTER_PRESETS.map((filter) => {
+                  const isSelected = selectedFilter.id === filter.id
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => setSelectedFilter(filter)}
+                      aria-pressed={isSelected}
+                      className="group flex min-w-[76px] cursor-pointer flex-col items-center gap-2 transition-all"
+                    >
+                      <div
+                        className={`h-14 w-14 rounded-2xl bg-[url('https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=100&auto=format&fit=crop')] bg-cover bg-center transition-all ${
+                          isSelected
+                            ? 'ring-3 ring-fuchsia-500 scale-105 shadow-md shadow-fuchsia-500/20'
+                            : 'border-2 border-slate-200 group-hover:border-slate-400 group-hover:scale-102'
+                        }`}
+                        style={{ filter: filter.cssFilter }}
+                      />
+                      <span className={`whitespace-nowrap text-[11px] font-bold transition-colors ${isSelected ? 'text-fuchsia-700' : 'text-slate-500 group-hover:text-slate-800'}`}>
+                        {filter.name}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
+          </details>
 
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200">
-              {FILTER_PRESETS.map((filter) => {
-                const isSelected = selectedFilter.id === filter.id
-                return (
-                  <button
-                    key={filter.id}
-                    onClick={() => setSelectedFilter(filter)}
-                    className="flex flex-col items-center gap-2 min-w-[76px] group transition-all cursor-pointer"
-                  >
-                    <div
-                      className={`w-14 h-14 rounded-2xl bg-[url('https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=100&auto=format&fit=crop')] bg-cover bg-center transition-all ${
-                        isSelected
-                          ? 'ring-3 ring-fuchsia-500 scale-105 shadow-md shadow-fuchsia-500/20'
-                          : 'border-2 border-slate-200 group-hover:border-slate-400 group-hover:scale-102'
-                      }`}
-                      style={{ filter: filter.cssFilter }}
-                    />
-                    <span className={`text-[11px] font-bold whitespace-nowrap transition-colors ${isSelected ? 'text-fuchsia-700' : 'text-slate-500 group-hover:text-slate-800'}`}>
-                      {filter.name}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <hr className="border-slate-100" />
-
-          {enableBackgroundRemoval && !precomposed && (
-            <>
-              <section className="overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-cyan-50/70 shadow-sm">
-                <div className="flex items-center justify-between gap-3 border-b border-sky-100/80 px-4 py-3">
-                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm text-white shadow-sm">✂</span>
-                    Tách nền &amp; nền ảnh từng slot
-                  </h3>
-                  <span className="rounded-full border border-sky-100 bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-sky-700">
-                    AI trên thiết bị
-                  </span>
-                </div>
-
-                <div className="space-y-4 p-4">
+          <details className="group overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-cyan-50/70 shadow-sm">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm font-bold text-white shadow-sm">2</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">Tách nền &amp; nền ảnh từng slot</span>
+                  <span className="block truncate text-xs text-slate-500">Chỉnh riêng chủ thể và nền từng ảnh</span>
+                </span>
+              </span>
+              <span className="flex flex-none items-center gap-2">
+                <span className={`hidden rounded-full border px-2.5 py-1 text-[10px] font-semibold sm:inline ${
+                  enableBackgroundRemoval && !precomposed
+                    ? 'border-sky-100 bg-white/80 text-sky-700'
+                    : 'border-slate-200 bg-white/80 text-slate-500'
+                }`}>
+                  {enableBackgroundRemoval && !precomposed ? 'AI trên thiết bị' : 'Không khả dụng'}
+                </span>
+                <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </summary>
+            {enableBackgroundRemoval && !precomposed ? (
+              <div className="space-y-4 border-t border-sky-100/80 p-4">
                   <p className="text-xs leading-relaxed text-slate-500">
                     Tách nền riêng cho từng slot, rồi chọn màu hoặc ảnh nền riêng cho slot đó. Ảnh gốc vẫn được giữ nguyên.
                   </p>
@@ -956,197 +1223,36 @@ export default function FilterScreen({
                       </div>
                     ))}
                   </div>
-                </div>
-              </section>
+              </div>
+            ) : (
+              <p className="border-t border-sky-100/80 px-4 py-3 text-xs leading-relaxed text-slate-500">
+                Tính năng này không áp dụng cho kiểu phiên chụp hoặc khung ảnh hiện tại.
+              </p>
+            )}
+          </details>
 
-              <hr className="border-slate-100" />
-            </>
-          )}
-
-          {/* ── Section 2: Google Fonts text studio ── */}
-          <section className="overflow-hidden rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 shadow-sm">
-            <div className="flex items-center justify-between gap-3 border-b border-fuchsia-100/80 px-4 py-3">
-              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-xs font-bold text-white shadow-sm">Aa</span>
-                Tạo chữ kỷ niệm
-              </h3>
-              <span className="rounded-full border border-fuchsia-100 bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700">
-                Google Fonts
+          {/* ── Feature 3: Sticker & Icon Studio ── */}
+          <details className="group overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-br from-white via-pink-50/40 to-fuchsia-50/60 shadow-sm">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-xs">3</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">Kho Icon &amp; Sticker</span>
+                  <span className="block truncate text-xs text-slate-500">Chọn sticker có sẵn hoặc tạo icon riêng</span>
+                </span>
               </span>
-            </div>
-
-            <div className="space-y-3 p-4">
-              <div className="flex flex-col gap-2">
-                <label htmlFor="capture-text" className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  Nội dung
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="capture-text"
-                    value={textSticker}
-                    onChange={(event) => setTextSticker(event.target.value)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') void addTextSticker() }}
-                    maxLength={40}
-                    placeholder="Ví dụ: Kỷ niệm 2 đứa..."
-                    aria-label="Nội dung chữ trên ảnh"
-                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
-                  />
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-fuchsia-200" title="Chọn màu chữ">
-                    <span className="hidden sm:inline">Màu chữ</span>
-                    <input
-                      type="color"
-                      value={textColor}
-                      onChange={(event) => setTextColor(event.target.value)}
-                      aria-label="Màu chữ"
-                      className="h-7 w-7 cursor-pointer rounded-lg border-0 bg-transparent p-0"
-                    />
-                  </label>
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
-                  <span>Thêm chữ ký, lời nhắn hoặc ngày đáng nhớ</span>
-                  <span>{textSticker.length}/40</span>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Chọn kiểu chữ</p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">Nhấn vào font để tải và xem trước</p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {FONT_CATEGORIES.map((category) => (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() => setFontCategory(category)}
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
-                        fontCategory === category
-                          ? 'bg-slate-900 text-white shadow-sm'
-                          : 'border border-slate-200 bg-white/80 text-slate-500 hover:border-fuchsia-200 hover:text-fuchsia-700'
-                      }`}
-                    >
-                      {category}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
-                <input
-                  value={fontQuery}
-                  onChange={(event) => setFontQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && fontQuery.trim()) void selectFont(fontQuery.trim())
-                  }}
-                  placeholder="Tìm font, ví dụ: Pacifico, Be Vietnam Pro..."
-                  aria-label="Tìm font Google Fonts"
-                  className="w-full rounded-xl border border-slate-200 bg-white/90 py-2 pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
-                />
-              </div>
-
-              <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                {visibleFonts.map((font) => {
-                  const isSelected = selectedFont === font.name
-                  return (
-                    <button
-                      key={font.name}
-                      type="button"
-                      onClick={() => void selectFont(font.name)}
-                      disabled={fontLoading}
-                      aria-pressed={isSelected}
-                      className={`group min-w-0 rounded-xl border px-3 py-2 text-left transition ${
-                        isSelected
-                          ? 'border-fuchsia-300 bg-white shadow-sm ring-2 ring-fuchsia-100'
-                          : 'border-slate-200/80 bg-white/70 hover:border-fuchsia-200 hover:bg-white hover:shadow-xs'
-                      }`}
-                    >
-                      <span
-                        className="block truncate text-base leading-tight text-slate-800"
-                        style={{ fontFamily: `"${font.name}", sans-serif` }}
-                      >
-                        {FONT_SAMPLE}
-                      </span>
-                      <span className="mt-1 flex items-center justify-between gap-1">
-                        <span className={`truncate text-[9px] ${isSelected ? 'font-bold text-fuchsia-700' : 'text-slate-400'}`}>{font.name}</span>
-                        {isSelected && <span className="text-[10px] font-bold text-fuchsia-600">✓</span>}
-                      </span>
-                    </button>
-                  )
-                })}
-                {visibleFonts.length === 0 && (
-                  <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-3 text-center">
-                    <p className="text-xs text-slate-500">Không có font trong danh sách này.</p>
-                    <button
-                      type="button"
-                      onClick={() => void selectFont(fontQuery.trim())}
-                      disabled={fontLoading || !fontQuery.trim() || !/^[A-Za-z0-9][A-Za-z0-9 .-]{0,79}$/.test(fontQuery.trim())}
-                      className="mt-1 text-[11px] font-bold text-fuchsia-700 hover:text-fuchsia-900 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Thử tải “{fontQuery || 'tên font'}” từ Google Fonts
-                    </button>
-                  </div>
+              <span className="flex flex-none items-center gap-2">
+                {stickers.length > 0 && (
+                  <span className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700">
+                    {stickers.length} mục
+                  </span>
                 )}
-              </div>
-
-              <div className="flex flex-col gap-2 border-t border-fuchsia-100/80 pt-3 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-white/80 px-3 py-2 shadow-xs">
-                  <div className="min-w-0">
-                    <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Đang chọn</span>
-                    <span className="block truncate text-sm text-slate-800" style={{ fontFamily: `"${selectedFont}", sans-serif`, fontWeight }}>
-                      {textSticker.trim() || FONT_SAMPLE}
-                    </span>
-                  </div>
-                  <select
-                    value={fontWeight}
-                    onChange={(event) => setFontWeight(Number(event.target.value))}
-                    aria-label="Độ đậm chữ"
-                    className="ml-2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"
-                  >
-                    <option value={400}>Mảnh</option>
-                    <option value={500}>Vừa</option>
-                    <option value={600}>Đậm vừa</option>
-                    <option value={700}>Đậm</option>
-                    <option value={800}>Rất đậm</option>
-                  </select>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void addTextSticker()}
-                  disabled={!textSticker.trim() || fontLoading}
-                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 px-5 text-xs font-bold text-white shadow-md shadow-fuchsia-200 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
-                >
-                  {fontLoading ? (
-                    <>
-                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      Đang tải font...
-                    </>
-                  ) : (
-                    <>＋ Thêm chữ vào ảnh</>
-                  )}
-                </button>
-              </div>
-              {fontError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-medium text-red-600">{fontError}</p>}
-            </div>
-          </section>
-
-          <hr className="border-slate-100" />
-
-          {/* ── Section 3: Sticker & Icon Studio (4 Requested Styles) ── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-slate-900 font-bold text-sm flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-white text-xs font-bold flex items-center justify-center shadow-xs">
-                  3
-                </span>
-                Kho Icon &amp; Sticker
-              </h3>
-              {stickers.length > 0 && (
-                <span className="text-xs font-bold text-fuchsia-600 bg-fuchsia-50 px-2.5 py-0.5 rounded-full border border-fuchsia-200">
-                  {stickers.length} mục trang trí
-                </span>
-              )}
-            </div>
+                <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </summary>
+            <div className="space-y-4 border-t border-pink-100/80 p-4">
 
             {/* ── 4 Style Tabs + Custom Tab ── */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-3 bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/80">
@@ -1236,36 +1342,66 @@ export default function FilterScreen({
 
             {/* ── Icon Grid (30+ Icons per style) ── */}
             {activeTab !== 'custom' && (
-              <div className="grid grid-cols-6 sm:grid-cols-6 gap-2.5 max-h-56 overflow-y-auto p-1 scrollbar-thin scrollbar-thumb-slate-200">
-                {iconLoading && (
-                  <div className="col-span-6 flex flex-col items-center justify-center py-8 gap-2">
-                    <div className="w-6 h-6 border-2 border-fuchsia-500 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs text-slate-400">Đang tìm kiếm sticker...</span>
-                  </div>
-                )}
+              <div
+                className="min-h-0 w-full overflow-y-scroll overscroll-y-contain rounded-xl border border-slate-200/80 bg-slate-50/50 p-2 pr-3"
+                style={{
+                  height: 'min(18rem, 55vh)',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehaviorY: 'contain',
+                }}
+                role="region"
+                aria-label="Danh sách icon có thể cuộn"
+                tabIndex={0}
+              >
+                <div className="grid grid-cols-4 content-start gap-2.5 sm:grid-cols-6">
+                  {(iconLoading || iconAssetsLoading) && (
+                    <div className="col-span-full flex flex-col items-center justify-center gap-2 py-8">
+                      <div className="h-6 w-6 animate-spin rounded-full border-2 border-fuchsia-500 border-t-transparent" />
+                      <span className="text-xs text-slate-400">
+                        {iconLoading ? 'Đang tìm kiếm sticker...' : 'Đang tải bộ icon...'}
+                      </span>
+                    </div>
+                  )}
 
-                {!iconLoading && displayedIcons.map((icon) => (
-                  <button
-                    key={icon}
-                    type="button"
-                    onClick={() => addSticker(getIconUrl(icon), icon)}
-                    className="rounded-2xl border border-slate-200/90 bg-white p-2 hover:border-fuchsia-400 hover:shadow-md hover:scale-105 active:scale-95 transition-all group cursor-pointer flex flex-col items-center justify-center aspect-square"
-                    title={icon}
-                  >
-                    <img
-                      src={getIconUrl(icon)}
-                      alt={icon}
-                      className="h-8 w-8 object-contain group-hover:scale-110 transition-transform"
-                      loading="lazy"
-                    />
-                  </button>
-                ))}
+                  {!iconLoading && availableIcons.map((icon) => (
+                    <button
+                      key={icon}
+                      type="button"
+                      onClick={() => addSticker(iconImageUrls[icon] ?? iconImageCache.get(icon) ?? '', icon)}
+                      className="group flex aspect-square cursor-pointer flex-col items-center justify-center rounded-2xl border border-slate-200/90 bg-white p-2 transition-all hover:scale-105 hover:border-fuchsia-400 hover:shadow-md active:scale-95"
+                      title={icon}
+                    >
+                      <img
+                        src={iconImageUrls[icon] ?? iconImageCache.get(icon)}
+                        alt=""
+                        className="h-8 w-8 object-contain transition-transform group-hover:scale-110"
+                        loading="lazy"
+                      />
+                    </button>
+                  ))}
 
-                {!iconLoading && displayedIcons.length === 0 && (
-                  <div className="col-span-6 text-center py-6 text-xs text-slate-400">
-                    Không tìm thấy icon phù hợp. Thử từ khóa khác như "flower", "heart", "star"...
-                  </div>
-                )}
+                  {iconAssetError && (
+                    <div className="col-span-full flex items-center justify-center gap-2 py-4 text-center text-xs text-red-600">
+                      <span role="alert">{iconAssetError}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIconAssetFailure(null)
+                          setIconRetryCount((count) => count + 1)
+                        }}
+                        className="font-bold text-fuchsia-700 underline underline-offset-2"
+                      >
+                        Thử lại
+                      </button>
+                    </div>
+                  )}
+
+                  {!iconLoading && !iconAssetsLoading && availableIcons.length === 0 && !iconAssetError && (
+                    <div className="col-span-full py-6 text-center text-xs text-slate-400">
+                      Không tìm thấy icon phù hợp. Thử từ khóa khác như "flower", "heart", "star"...
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -1532,6 +1668,185 @@ export default function FilterScreen({
               </div>
             )}
           </div>
+          </details>
+
+          {/* ── Feature 4: Text studio ── */}
+          <details className="group overflow-hidden rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 shadow-sm">
+            <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">4</span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-slate-900">Tạo chữ kỷ niệm</span>
+                  <span className="block truncate text-xs text-slate-500">
+                    {textSticker.trim() ? `Đang soạn: ${textSticker.trim()}` : 'Thêm lời nhắn, ngày đáng nhớ và chọn kiểu chữ'}
+                  </span>
+                </span>
+              </span>
+              <span className="flex flex-none items-center gap-2">
+                <span className="hidden rounded-full border border-fuchsia-100 bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700 sm:inline">
+                  Google Fonts
+                </span>
+                <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </summary>
+
+            <div className="space-y-3 border-t border-fuchsia-100/80 p-4">
+              <div className="flex flex-col gap-2">
+                <label htmlFor="capture-text" className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  Nội dung
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="capture-text"
+                    value={textSticker}
+                    onChange={(event) => setTextSticker(event.target.value)}
+                    onKeyDown={(event) => { if (event.key === 'Enter') void addTextSticker() }}
+                    maxLength={40}
+                    placeholder="Ví dụ: Kỷ niệm 2 đứa..."
+                    aria-label="Nội dung chữ trên ảnh"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
+                  />
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-fuchsia-200" title="Chọn màu chữ">
+                    <span className="hidden sm:inline">Màu chữ</span>
+                    <input
+                      type="color"
+                      value={textColor}
+                      onChange={(event) => setTextColor(event.target.value)}
+                      aria-label="Màu chữ"
+                      className="h-7 w-7 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-slate-400">
+                  <span>Thêm chữ ký, lời nhắn hoặc ngày đáng nhớ</span>
+                  <span>{textSticker.length}/40</span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Chọn kiểu chữ</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">Nhấn vào font để tải và xem trước</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {FONT_CATEGORIES.map((category) => (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => setFontCategory(category)}
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                        fontCategory === category
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'border border-slate-200 bg-white/80 text-slate-500 hover:border-fuchsia-200 hover:text-fuchsia-700'
+                      }`}
+                    >
+                      {category}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">⌕</span>
+                <input
+                  value={fontQuery}
+                  onChange={(event) => setFontQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && fontQuery.trim()) void selectFont(fontQuery.trim())
+                  }}
+                  placeholder="Tìm font, ví dụ: Pacifico, Be Vietnam Pro..."
+                  aria-label="Tìm font Google Fonts"
+                  className="w-full rounded-xl border border-slate-200 bg-white/90 py-2 pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
+                />
+              </div>
+
+              <div className="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                {visibleFonts.map((font) => {
+                  const isSelected = selectedFont === font.name
+                  return (
+                    <button
+                      key={font.name}
+                      type="button"
+                      onClick={() => void selectFont(font.name)}
+                      disabled={fontLoading}
+                      aria-pressed={isSelected}
+                      className={`group min-w-0 rounded-xl border px-3 py-2 text-left transition ${
+                        isSelected
+                          ? 'border-fuchsia-300 bg-white shadow-sm ring-2 ring-fuchsia-100'
+                          : 'border-slate-200/80 bg-white/70 hover:border-fuchsia-200 hover:bg-white hover:shadow-xs'
+                      }`}
+                    >
+                      <span
+                        className="solo-capture-font-preview block truncate text-base leading-tight text-slate-800"
+                        style={{ fontFamily: `"${font.name}", sans-serif` }}
+                      >
+                        {FONT_SAMPLE}
+                      </span>
+                      <span className="mt-1 flex items-center justify-between gap-1">
+                        <span className={`truncate text-[9px] ${isSelected ? 'font-bold text-fuchsia-700' : 'text-slate-400'}`}>{font.name}</span>
+                        {isSelected && <span className="text-[10px] font-bold text-fuchsia-600">✓</span>}
+                      </span>
+                    </button>
+                  )
+                })}
+                {visibleFonts.length === 0 && (
+                  <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-3 text-center">
+                    <p className="text-xs text-slate-500">Không có font trong danh sách này.</p>
+                    <button
+                      type="button"
+                      onClick={() => void selectFont(fontQuery.trim())}
+                      disabled={fontLoading || !fontQuery.trim() || !/^[A-Za-z0-9][A-Za-z0-9 .-]{0,79}$/.test(fontQuery.trim())}
+                      className="mt-1 text-[11px] font-bold text-fuchsia-700 hover:text-fuchsia-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Thử tải “{fontQuery || 'tên font'}” từ Google Fonts
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 border-t border-fuchsia-100/80 pt-3 sm:flex-row sm:items-center">
+                <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-white/80 px-3 py-2 shadow-xs">
+                  <div className="min-w-0">
+                    <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Đang chọn</span>
+                    <span className="solo-capture-font-preview block truncate text-sm text-slate-800" style={{ fontFamily: `"${selectedFont}", sans-serif`, fontWeight }}>
+                      {textSticker.trim() || FONT_SAMPLE}
+                    </span>
+                  </div>
+                  <select
+                    value={fontWeight}
+                    onChange={(event) => setFontWeight(Number(event.target.value))}
+                    aria-label="Độ đậm chữ"
+                    className="ml-2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"
+                  >
+                    <option value={400}>Mảnh</option>
+                    <option value={500}>Vừa</option>
+                    <option value={600}>Đậm vừa</option>
+                    <option value={700}>Đậm</option>
+                    <option value={800}>Rất đậm</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void addTextSticker()}
+                  disabled={!textSticker.trim() || fontLoading}
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 px-5 text-xs font-bold text-white shadow-md shadow-fuchsia-200 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
+                >
+                  {fontLoading ? (
+                    <>
+                      <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                      Đang tải font...
+                    </>
+                  ) : (
+                    <>＋ Thêm chữ vào ảnh</>
+                  )}
+                </button>
+              </div>
+              {fontError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-medium text-red-600">{fontError}</p>}
+            </div>
+          </details>
+
 
         </div>
       </div>

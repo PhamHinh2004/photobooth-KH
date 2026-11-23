@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { Spin } from 'antd'
+import { BulbOutlined, VideoCameraOutlined } from '@ant-design/icons'
 import gifshot from 'gifshot'
 import type { PackageOption, Frame } from '@/types/capture.types'
 import baseFramesData from '@/data/base_frames.json'
@@ -61,7 +62,7 @@ export default function CameraCapture({
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   const [stream, setStream] = useState<MediaStream | null>(null)
-  const [cameraDeviceName, setCameraDeviceName] = useState<string>('FaceTime HD Camera (Hoạt động tốt)')
+  const [cameraDeviceName, setCameraDeviceName] = useState<string>('Webcam')
   const [error, setError] = useState<string | null>(null)
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true)
 
@@ -90,6 +91,20 @@ export default function CameraCapture({
 
   const firstSlot = layoutToUse?.slots?.[0]
   const slotRatio = firstSlot ? firstSlot.width / firstSlot.height : 3 / 4
+  const slotRows: Array<{ y: number; count: number }> = []
+  layoutToUse?.slots?.forEach((slot) => {
+    const row = slotRows.find((candidate) => Math.abs(candidate.y - slot.y) <= 1)
+    if (row) {
+      row.count += 1
+    } else {
+      slotRows.push({ y: slot.y, count: 1 })
+    }
+  })
+  const previewGridColumns = slotRows.length
+    ? Math.max(...slotRows.map((row) => row.count))
+    : Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[0]) || 1)
+  const previewGridRows =
+    slotRows.length || Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[1]) || 1)
 
   // Initialize Camera
   useEffect(() => {
@@ -110,7 +125,7 @@ export default function CameraCapture({
 
         const track = mediaStream.getVideoTracks()[0]
         if (track && track.label) {
-          setCameraDeviceName(`${track.label} (Hoạt động tốt)`)
+          setCameraDeviceName(track.label)
         }
 
         if (videoRef.current) {
@@ -313,7 +328,7 @@ export default function CameraCapture({
     return (
       <div
         key={slotIdx}
-        className="w-full aspect-square rounded-lg bg-[#8c8c94] text-white/90 text-xs font-bold flex items-center justify-center tracking-wider shadow-inner"
+        className="w-full aspect-square rounded-lg bg-[#8c8c94] px-1 text-center text-[10px] font-semibold leading-tight text-white/90 flex items-center justify-center shadow-inner"
       >
         SLOT #{String(slotIdx + 1).padStart(2, '0')}
       </div>
@@ -321,7 +336,7 @@ export default function CameraCapture({
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-16">
+    <div className="solo-capture-font w-full max-w-6xl mx-auto animate-fadeIn pb-16">
       {/* Hidden processing canvas */}
       <canvas ref={canvasRef} className="hidden" />
 
@@ -341,7 +356,7 @@ export default function CameraCapture({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* ── Left Column: Live Webcam Preview ── */}
             <div className="lg:col-span-8 flex flex-col">
-              <div className="relative rounded-[28px] overflow-hidden bg-black shadow-xl aspect-[4/3] flex items-center justify-center border-2 border-white/60">
+              <div className="relative mx-auto w-full max-w-[640px] rounded-[28px] overflow-hidden bg-black shadow-xl aspect-[4/3] flex items-center justify-center border-2 border-white/60">
                 {/* Live Webcam Video (Mirrored) */}
                 <video
                   ref={videoRef}
@@ -351,19 +366,13 @@ export default function CameraCapture({
                   className="w-full h-full object-cover transform -scale-x-100"
                 />
 
-                {/* Top-Left Badge: REC BTS */}
-                <div className="absolute top-4 left-4 z-20">
-                  <div className="bg-white/90 backdrop-blur-md px-3.5 py-1.5 rounded-full text-[11px] font-bold text-emerald-600 flex items-center gap-2 shadow-sm border border-white/80">
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                    <span>REC BTS (HẬU TRƯỜNG ĐANG QUAY)</span>
+                <div className="absolute inset-x-3 top-3 z-20 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="inline-flex max-w-full items-center gap-2 self-start rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[10px] font-semibold text-emerald-600 shadow-sm backdrop-blur-md sm:text-[11px]">
+                    <span aria-hidden="true" className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500 animate-ping" />
+                    <span className="whitespace-nowrap">REC BTS (HẬU TRƯỜNG ĐANG QUAY)</span>
                   </div>
-                </div>
-
-                {/* Top-Right Badge: Active Shot Indicator */}
-                <div className="absolute top-4 right-4 z-20">
-                  <div className="bg-gradient-to-r from-[#FF00FF] to-[#9333ea] text-white px-3.5 py-1.5 rounded-full text-[11px] font-extrabold shadow-md flex items-center gap-1.5">
-                    <span>🖼️</span>
-                    <span>
+                  <div className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-[#FF00FF] to-[#9333ea] px-3 py-1.5 text-[10px] font-semibold text-white shadow-md sm:self-auto sm:text-[11px]">
+                    <span className="whitespace-nowrap">
                       Ô ĐANG CHỤP: {Math.min(currentShotIndex + 1, shotsRequired)} / {shotsRequired}
                     </span>
                   </div>
@@ -419,21 +428,38 @@ export default function CameraCapture({
                 )}
               </div>
 
-              {/* Tips Bar below Webcam */}
-              <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-3 px-4 flex flex-col sm:flex-row items-center justify-between border border-[#E5E4E2] shadow-2xs mt-3 gap-2">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-base flex-shrink-0">
-                    💡
-                  </div>
-                  <div className="text-xs text-gray-700">
-                    <span className="font-bold text-gray-900">Mẹo nhỏ từ KH BOOTH: </span>
-                    <span className="text-gray-500">
-                      Giữ mắt nhìn thẳng ống kính camera thay vì màn hình để ánh nhìn cuốn hút nhất.
-                    </span>
-                  </div>
+              {!isProcessing && (
+                <div className="mt-3 lg:hidden">
+                  {isCapturing ? (
+                    <div className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-4 text-sm font-semibold text-slate-700">
+                      Đang chụp tự động...
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startSequence}
+                      disabled={!stream}
+                      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] px-4 text-sm font-semibold text-white shadow-md transition-opacity active:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <VideoCameraOutlined aria-hidden="true" />
+                      {stream ? 'Bắt đầu chụp' : 'Đang kết nối camera...'}
+                    </button>
+                  )}
                 </div>
-                <div className="px-3 py-1 rounded-lg bg-gray-100 text-gray-600 text-[11px] font-semibold flex-shrink-0 border border-gray-200">
-                  ⛶ GÓC 4:3 CHUẨN KOREA
+              )}
+
+              {/* Tips Bar below Webcam */}
+              <div className="mt-3 flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50/70 p-3 sm:p-4">
+                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white text-sky-600 shadow-sm">
+                  <BulbOutlined aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold uppercase tracking-wide text-sky-700">
+                    Mẹo chụp ảnh
+                  </div>
+                  <div className="mt-1 text-xs leading-relaxed text-gray-600">
+                    Giữ mắt nhìn thẳng ống kính thay vì màn hình để có ánh nhìn tự nhiên, cuốn hút.
+                  </div>
                 </div>
               </div>
             </div>
@@ -444,7 +470,7 @@ export default function CameraCapture({
                 {/* Header */}
                 <div className="flex items-center gap-2 mb-2 pb-3 border-b border-gray-100">
                   <span className="text-[#c026d3] text-lg font-bold">⊟</span>
-                  <h3 className="font-black text-sm text-gray-800 tracking-wider uppercase">
+                  <h3 className="font-semibold text-sm text-gray-800 tracking-normal uppercase">
                     TIẾN TRÌNH DẢI ẢNH
                   </h3>
                 </div>
@@ -453,15 +479,18 @@ export default function CameraCapture({
                 <div className="bg-[#f4f4f6] rounded-2xl p-4 my-3 flex flex-col items-center border border-gray-200/60 shadow-inner">
                   {/* Slots Grid */}
                   <div
-                    className={`w-full max-w-[240px] gap-2 ${
-                      shotsRequired === 4
-                        ? 'grid grid-cols-2'
-                        : shotsRequired === 6
-                        ? 'grid grid-cols-3'
-                        : shotsRequired === 8
-                        ? 'grid grid-cols-4'
-                        : 'flex flex-col'
+                    className={`mx-auto grid w-full gap-2 ${
+                      previewGridColumns === 1
+                        ? 'max-w-[64px]'
+                        : previewGridRows >= 4
+                          ? 'max-w-[144px]'
+                          : previewGridRows === 3
+                            ? 'max-w-[176px]'
+                            : 'max-w-[240px]'
                     }`}
+                    style={{
+                      gridTemplateColumns: `repeat(${previewGridColumns}, minmax(0, 1fr))`,
+                    }}
                   >
                     {Array.from({ length: shotsRequired }).map((_, i) => renderMockupSlot(i))}
                   </div>
@@ -475,22 +504,24 @@ export default function CameraCapture({
 
               {/* Action Button & Note */}
               <div className="mt-4">
-                {!isCapturing && !isProcessing ? (
-                  <button
-                    onClick={startSequence}
-                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] hover:opacity-95 text-white font-extrabold text-sm md:text-base shadow-[0_6px_25px_rgba(179,20,185,0.4)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>BẮT ĐẦU CHỤP TỰ ĐỘNG</span>
-                    <span className="text-lg">📷</span>
-                  </button>
-                ) : (
-                  <button
-                    disabled
-                    className="w-full py-3.5 rounded-2xl bg-gray-200 text-gray-500 font-bold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
-                  >
-                    <span>ĐANG CHỤP TỰ ĐỘNG...</span>
-                  </button>
-                )}
+                <div className="hidden lg:block">
+                  {!isCapturing && !isProcessing ? (
+                    <button
+                      onClick={startSequence}
+                      disabled={!stream}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] hover:opacity-95 text-white font-semibold text-sm md:text-base shadow-[0_6px_25px_rgba(179,20,185,0.4)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span>{stream ? 'BẮT ĐẦU CHỤP TỰ ĐỘNG' : 'ĐANG KẾT NỐI CAMERA...'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      disabled
+                      className="w-full py-3.5 rounded-2xl bg-gray-200 text-gray-500 font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
+                    >
+                      <span>ĐANG CHỤP TỰ ĐỘNG...</span>
+                    </button>
+                  )}
+                </div>
 
                 {/* Info Note */}
                 <div className="bg-fuchsia-50/70 border border-fuchsia-100 rounded-2xl p-3 text-xs text-gray-600 mt-3 flex items-start gap-2.5">
@@ -523,13 +554,28 @@ export default function CameraCapture({
           </div>
 
           {/* Device Webcam Status Bar */}
-          <div className="mt-4 bg-white/80 backdrop-blur-sm rounded-full px-5 py-3 border border-[#E5E4E2] shadow-2xs flex items-center gap-3">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-sm">📹</span>
-            <span className="text-xs text-gray-600 font-medium">Thiết bị Webcam sẵn sàng:</span>
-            <span className="px-3 py-1 rounded-full bg-sky-100 text-sky-700 font-bold text-xs">
-              {cameraDeviceName}
-            </span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E4E2] bg-white/90 p-3 shadow-sm sm:p-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700">
+                <VideoCameraOutlined aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  Webcam đang kết nối
+                </div>
+                <div className="truncate text-sm font-medium text-gray-900" title={cameraDeviceName}>
+                  {cameraDeviceName}
+                </div>
+              </div>
+            </div>
+            <div className={`inline-flex flex-shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${
+              stream ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+            }`}>
+              <span className={`h-2 w-2 rounded-full ${
+                stream ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+              }`} />
+              {stream ? 'Sẵn sàng' : 'Đang kết nối'}
+            </div>
           </div>
         </>
       )}

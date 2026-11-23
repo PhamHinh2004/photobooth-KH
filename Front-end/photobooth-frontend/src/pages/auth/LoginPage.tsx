@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { message } from 'antd'
 import { authApi } from '@/api/auth.api'
 import { useAuthStore } from '@/stores/auth.store'
+import './LoginPage.css'
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate()
@@ -59,26 +60,15 @@ const LoginPage: React.FC = () => {
 
   return (
     <div className="bg-surface/60 backdrop-blur-2xl rounded-xl p-6 md:p-8 chrome-border relative overflow-hidden shadow-2xl">
-      {/* Window Title Bar */}
-      <div className="absolute top-0 left-0 right-0 h-7 bg-gradient-to-r from-surface-variant to-white/50 border-b border-white/80 flex items-center px-4 justify-between">
-        <span className="font-label-mono text-[10px] text-tertiary">Login.exe</span>
-        <div className="flex gap-1.5">
-          <div className="w-3 h-3 rounded-full bg-outline-variant shadow-inner"></div>
-          <div className="w-3 h-3 rounded-full bg-outline-variant shadow-inner"></div>
-          <div className="w-3 h-3 rounded-full bg-error shadow-inner"></div>
-        </div>
-      </div>
-
-      <form className="mt-6 flex flex-col gap-5" onSubmit={handleSubmit}>
+      <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
         <div className="text-center mb-1">
           <h2 className="font-headline-lg text-2xl text-secondary">Chào mừng trở lại!</h2>
           <p className="text-sm text-on-surface-variant">Đăng nhập tài khoản Photobooth AI của bạn</p>
         </div>
 
         {errorMsg && (
-          <div className="p-3 rounded-lg bg-error-container/30 border border-error text-error text-xs font-label-mono flex items-center gap-2">
-            <span className="material-symbols-outlined text-sm">warning</span>
-            <span>{errorMsg}</span>
+          <div role="alert" className="min-w-0 break-words p-3 rounded-lg bg-error-container/30 border border-error text-error text-xs font-label-mono">
+            {errorMsg}
           </div>
         )}
 
@@ -98,11 +88,11 @@ const LoginPage: React.FC = () => {
                 setInvalidCredentials(false)
               }}
               placeholder="user@example.com"
+              autoComplete="username"
               aria-invalid={invalidCredentials}
-              className={`w-full rounded-lg border p-3 font-body-md text-body-md text-on-surface input-inset focus:outline-none focus:ring-2 transition-all pr-10 ${invalidCredentials ? 'border-error focus:border-error focus:ring-error/30' : 'border-outline-variant focus:ring-secondary focus:border-transparent'}`}
+              className={`w-full rounded-lg border p-3 font-body-md text-body-md text-on-surface input-inset focus:outline-none focus:ring-2 transition-all ${invalidCredentials ? 'border-error focus:border-error focus:ring-error/30' : 'border-outline-variant focus:ring-secondary focus:border-transparent'}`}
               required
             />
-            <span className="material-symbols-outlined absolute right-3 top-3.5 text-outline text-lg">person</span>
           </div>
         </div>
 
@@ -122,14 +112,17 @@ const LoginPage: React.FC = () => {
                 setInvalidCredentials(false)
               }}
               placeholder="••••••••"
+              autoComplete="current-password"
               aria-invalid={invalidCredentials}
-              className={`w-full rounded-lg border p-3 font-body-md text-body-md text-on-surface input-inset focus:outline-none focus:ring-2 transition-all pr-10 ${invalidCredentials ? 'border-error focus:border-error focus:ring-error/30' : 'border-outline-variant focus:ring-secondary focus:border-transparent'}`}
+              className={`w-full rounded-lg border p-3 pr-12 font-body-md text-body-md text-on-surface input-inset focus:outline-none focus:ring-2 transition-all ${invalidCredentials ? 'border-error focus:border-error focus:ring-error/30' : 'border-outline-variant focus:ring-secondary focus:border-transparent'}`}
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-3.5 text-on-surface-variant hover:text-secondary transition-colors"
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-pressed={showPassword}
+              className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-on-surface-variant hover:text-secondary transition-colors"
             >
               <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
             </button>
@@ -156,10 +149,9 @@ const LoginPage: React.FC = () => {
         <button
           type="submit"
           disabled={loading}
-          className="mt-1 w-full glossy-btn rounded-full py-3.5 px-6 font-headline-lg-mobile text-headline-lg-mobile text-white hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 flex justify-center items-center gap-2 border border-white/50 shadow-lg cursor-pointer disabled:opacity-50"
+          className="mt-1 w-full glossy-btn rounded-full py-3.5 px-6 font-headline-lg-mobile text-headline-lg-mobile text-white hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 flex justify-center items-center border border-white/50 shadow-lg cursor-pointer disabled:opacity-50"
         >
           <span>{loading ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP'}</span>
-          <span className="material-symbols-outlined">login</span>
         </button>
 
         {/* Social Login Divider */}
@@ -170,7 +162,7 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Social Login Buttons (Google & Facebook) */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="login-social-options grid grid-cols-2 gap-3">
           {/* Google (Gmail) Button */}
           <a
             href={`${import.meta.env.VITE_API_BASE_URL}/auth/google`}
