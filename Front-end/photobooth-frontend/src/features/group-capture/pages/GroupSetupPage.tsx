@@ -27,14 +27,24 @@ export default function GroupSetupPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-[1220px] px-4 pb-12 pt-24 md:px-8 md:pt-28">
+    <main
+      className="mx-auto w-full max-w-[1220px] px-4 pb-12 pt-24 md:px-8 md:pt-28"
+      style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+    >
       <GroupCaptureProgress activeStep={0} />
 
       <header className="mx-auto mb-8 max-w-2xl text-center">
         <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-fuchsia-700">
           <CameraOutlined /> Group setup
         </span>
-        <h1 className="font-display-bubble text-3xl text-slate-900 md:text-4xl">Bước 1: Thiết lập phòng chụp nhóm</h1>
+        <h1
+          className="solo-capture-step-title mb-2 text-2xl font-bold leading-tight tracking-normal md:text-3xl"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
+          <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
+            Bước 1: Thiết lập phòng chụp nhóm
+          </span>
+        </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
           Tạo không gian chụp chung, chọn số người và thời gian chờ trước khi chọn khung hình.
         </p>
@@ -48,7 +58,6 @@ export default function GroupSetupPage() {
               <span className="h-2.5 w-2.5 rounded-full bg-sky-400" />
               <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
             </div>
-            <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-slate-500">Group setup wizard</span>
             <span className="text-xs text-slate-400">01 / 06</span>
           </div>
 

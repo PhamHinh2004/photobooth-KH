@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class CreateRoomDto {
   @ApiProperty({ example: 'Hội Bạn Thân', required: false })
@@ -20,4 +20,10 @@ export class CreateRoomDto {
   @Max(15)
   @IsOptional()
   countdown_seconds?: number;
+
+  @ApiProperty({ example: 120, enum: [120, 150, 180], required: false })
+  @IsInt()
+  @IsIn([120, 150, 180])
+  @IsOptional()
+  lobby_timeout_seconds?: number;
 }

@@ -6,9 +6,21 @@ export enum NotificationType {
   POST_REPOSTED = 'post_reposted',
   ROOM_PARTICIPANT_JOINED = 'room_participant_joined',
   ROOM_COUNTDOWN_STARTED = 'room_countdown_started',
+  ROOM_MEDIA_READY = 'room_media_ready',
   GIFT_READY = 'gift_ready',
   SYSTEM_ANNOUNCEMENT = 'system_announcement',
   ADMIN_FEEDBACK_REPLIED = 'admin_feedback_replied',
+  POST_TRENDING = 'post_trending',
+  FRAME_RELEASED = 'frame_released',
+  FRAME_ACTIVATED = 'frame_activated',
+  FRAME_DEACTIVATED = 'frame_deactivated',
+  CHAT_HANDOFF_REQUESTED = 'chat_handoff_requested',
+  CHAT_ADMIN_REPLIED = 'chat_admin_replied',
+  CHAT_RESOLVED = 'chat_resolved',
+  ALBUM_READY = 'album_ready',
+  ALBUM_EXPIRING = 'album_expiring',
+  ALBUM_FAILED = 'album_failed',
+  ALBUM_EXPIRED = 'album_expired',
 }
 
 export interface NotificationActor {

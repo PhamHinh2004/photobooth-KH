@@ -19,6 +19,8 @@ import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
 import { StorageService } from '../storage/storage.service';
+import { FramesService } from '../frames/frames.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { PhotosService } from './photos.service';
 import { CreatePhotoDto } from './dto/create-photo.dto';
 import { PhotoStatus } from './entities/photo.entity';
@@ -29,6 +31,8 @@ export class PhotosController {
   constructor(
     private readonly storageService: StorageService,
     private readonly photosService: PhotosService,
+    private readonly framesService: FramesService,
+    private readonly subscriptionsService: SubscriptionsService,
   ) {}
 
   @Post()
@@ -65,6 +69,15 @@ export class PhotosController {
       throw new BadRequestException('Cần upload đủ cả originalFile và processedFile');
     }
 
+    // Kiểm tra quyền hạng thuê bao (Free / Plus / Pro) ở tầng Server trước khi lưu lên R2
+    if (dto.frameId) {
+      await this.subscriptionsService.assertCanUseFrame(
+        dto.accountId,
+        dto.frameId,
+        'lưu ảnh với mẫu frame này',
+      );
+    }
+
     // 1. Upload cả 2 file lên R2, đặt theo thư mục riêng của account
     const originalUrl = await this.storageService.uploadFile(
       `photos/${dto.accountId}`,
@@ -78,7 +91,7 @@ export class PhotosController {
     );
 
     // 2. Tạo record Photo
-    return this.photosService.create({
+    const photo = await this.photosService.create({
       account_id: dto.accountId,
       frame_id: dto.frameId ?? undefined,
       media_type: dto.mediaType,
@@ -89,6 +102,13 @@ export class PhotosController {
       file_size_bytes: processedFile.size,
       share_token: crypto.randomUUID(),
     });
+
+    // 3. Tự động tăng số lượt chụp của frame lên 1
+    if (dto.frameId) {
+      await this.framesService.incrementUsageCount(dto.frameId);
+    }
+
+    return photo;
   }
 
   @Post('frame-asset')

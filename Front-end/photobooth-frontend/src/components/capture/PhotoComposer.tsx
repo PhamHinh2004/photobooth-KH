@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
 import { Spin } from "antd"
-import type { Frame, LayoutSlot, FilterPreset, PhotoSticker, PhotoEffect } from "@/types/capture.types"
+import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
+
+const EMPTY_BACKGROUND_REMOVALS: (string | null)[] = []
+const EMPTY_SLOT_BACKGROUNDS: string[] = []
+const EMPTY_BACKGROUND_IMAGES: (string | null)[] = []
 
 interface PhotoComposerProps {
   photos: string[]
   frame: Frame
   precomposed?: boolean
+  backgroundRemovedPhotos?: (string | null)[]
+  slotBackgrounds?: string[]
+  slotBackgroundImages?: (string | null)[]
   filterPreset?: FilterPreset | null
-  effect?: PhotoEffect | null
-  effectOpacity?: number
   bgColor?: string
   stickers?: PhotoSticker[]
   selectedStickerId?: string | null
@@ -53,6 +58,115 @@ function drawImageCover(
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h)
 }
 
+function applyFilterToCanvas(
+  canvas: HTMLCanvasElement,
+  filterId: string | undefined,
+) {
+  if (!filterId || filterId === 'normal') return
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const pixels = imageData.data
+  const preset = filterId
+
+  for (let i = 0; i < pixels.length; i += 4) {
+    let r = pixels[i]
+    let g = pixels[i + 1]
+    let b = pixels[i + 2]
+
+    if (preset === 'bw') {
+      const gray = r * 0.299 + g * 0.587 + b * 0.114
+      r = g = b = gray
+    } else if (preset === 'sepia' || preset === 'vintage' || preset === 'warm' ||
+      preset === 'rose' || preset === 'peach' || preset === 'film-fade') {
+      const sepiaStrength = preset === 'warm' ? 0.3 : preset === 'sepia' ? 0.8 :
+        preset === 'rose' || preset === 'peach' ? 0.22 : preset === 'film-fade' ? 0.18 : 0.3
+      const tr = r * (1 - sepiaStrength) + (r * 0.393 + g * 0.769 + b * 0.189) * sepiaStrength
+      const tg = g * (1 - sepiaStrength) + (r * 0.349 + g * 0.686 + b * 0.168) * sepiaStrength
+      const tb = b * (1 - sepiaStrength) + (r * 0.272 + g * 0.534 + b * 0.131) * sepiaStrength
+      r = tr
+      g = tg
+      b = tb
+    }
+
+    if (['bright', 'pastel', 'peach', 'mint', 'candy', 'rose', 'vivid', 'lavender', 'warm', 'cool', 'cinematic', 'blue-hour'].includes(preset)) {
+      const brightness = preset === 'bright' ? 1.1 :
+        preset === 'pastel' || preset === 'mint' || preset === 'peach' ? 1.05 :
+        preset === 'candy' || preset === 'rose' ? 1.08 :
+        preset === 'cinematic' ? 0.9 :
+        preset === 'film-fade' ? 1.08 : 1
+      r *= brightness
+      g *= brightness
+      b *= brightness
+    }
+
+    if (['bright', 'warm', 'cool', 'vintage', 'pastel', 'vivid', 'rose', 'lavender', 'peach', 'mint', 'film-fade', 'candy', 'cinematic', 'blue-hour'].includes(preset)) {
+      const saturation = preset === 'bright' ? 1.2 :
+        preset === 'warm' || preset === 'cool' ? 1.2 :
+        preset === 'vintage' || preset === 'candy' ? 1.2 :
+        preset === 'pastel' || preset === 'lavender' || preset === 'mint' || preset === 'film-fade' ? 0.82 :
+        preset === 'vivid' ? 1.5 :
+        preset === 'cinematic' ? 0.9 :
+        preset === 'rose' ? 1.35 :
+        preset === 'peach' ? 1.3 :
+        preset === 'blue-hour' ? 1.18 : 1
+      const gray = r * 0.299 + g * 0.587 + b * 0.114
+      r = gray + (r - gray) * saturation
+      g = gray + (g - gray) * saturation
+      b = gray + (b - gray) * saturation
+    }
+
+    if (['bw', 'vintage', 'cinematic', 'pastel', 'film-fade', 'blue-hour', 'candy'].includes(preset)) {
+      const contrast = preset === 'cinematic' ? 1.3 :
+        preset === 'bw' || preset === 'vintage' ? 1.1 :
+        preset === 'pastel' || preset === 'film-fade' ? 0.9 :
+        preset === 'blue-hour' ? 1.08 :
+        preset === 'candy' ? 1.04 : 1.2
+      r = (r - 127.5) * contrast + 127.5
+      g = (g - 127.5) * contrast + 127.5
+      b = (b - 127.5) * contrast + 127.5
+    }
+
+    pixels[i] = Math.max(0, Math.min(255, r))
+    pixels[i + 1] = Math.max(0, Math.min(255, g))
+    pixels[i + 2] = Math.max(0, Math.min(255, b))
+  }
+
+  ctx.putImageData(imageData, 0, 0)
+}
+
+function drawFilteredImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  slot: LayoutSlot,
+  filterId: string | undefined,
+) {
+  if (!filterId || filterId === 'normal') {
+    drawImageCover(ctx, img, slot)
+    return
+  }
+
+  const filteredCanvas = document.createElement('canvas')
+  filteredCanvas.width = Math.max(1, Math.round(slot.width))
+  filteredCanvas.height = Math.max(1, Math.round(slot.height))
+  const filteredCtx = filteredCanvas.getContext('2d')
+  if (!filteredCtx) {
+    drawImageCover(ctx, img, slot)
+    return
+  }
+
+  drawImageCover(filteredCtx, img, {
+    x: 0,
+    y: 0,
+    width: filteredCanvas.width,
+    height: filteredCanvas.height,
+  })
+  applyFilterToCanvas(filteredCanvas, filterId)
+  ctx.drawImage(filteredCanvas, slot.x, slot.y, slot.width, slot.height)
+}
+
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     // Proxy R2 public URL để bypass CORS khi vẽ lên canvas
@@ -76,9 +190,10 @@ export default function PhotoComposer({
   photos,
   frame,
   precomposed = false,
+  backgroundRemovedPhotos = EMPTY_BACKGROUND_REMOVALS,
+  slotBackgrounds = EMPTY_SLOT_BACKGROUNDS,
+  slotBackgroundImages = EMPTY_BACKGROUND_IMAGES,
   filterPreset,
-  effect,
-  effectOpacity = 1,
   bgColor = '#ffffff',
   stickers = [],
   selectedStickerId,
@@ -97,6 +212,8 @@ export default function PhotoComposer({
   const [debugInfo, setDebugInfo] = useState<string>("")
 
   useEffect(() => {
+    let active = true
+
     async function compose() {
       try {
         // Fallback to base_frames.json if layout from DB is incomplete or for testing "1x4"
@@ -119,29 +236,46 @@ export default function PhotoComposer({
           throw new Error(`Frame "${frame.name}" không có slots`)
         }
 
+        await Promise.all(stickers
+          .filter((sticker) => sticker.type === 'text' && sticker.fontFamily)
+          .map((sticker) => document.fonts.load(
+            `${sticker.fontWeight ?? 700} 32px "${sticker.fontFamily}"`,
+            sticker.label,
+          )))
+
         setDebugInfo(`${photos.length} ảnh - ${slots.length} slot - ${canvas_width}x${canvas_height}`)
 
-        const readyPhotos = await Promise.all(photos.map(loadImageFromUrl))
+        const originalPhotos = await Promise.all(photos.map(loadImageFromUrl))
+        const readyPhotos = await Promise.all(photos.map((_, index) => {
+          const cutout = backgroundRemovedPhotos[index]
+          return cutout ? loadImageFromUrl(cutout) : Promise.resolve(originalPhotos[index])
+        }))
+        const readyBackgroundImages = await Promise.all(slotBackgroundImages.map((backgroundImage) =>
+          backgroundImage ? loadImageFromUrl(backgroundImage) : Promise.resolve(null)
+        ))
 
         const originalCanvas = document.createElement("canvas")
         originalCanvas.width = canvas_width
         originalCanvas.height = canvas_height
         const originalCtx = originalCanvas.getContext("2d")!
 
-        // Apply filter preset if present
-        if (filterPreset && filterPreset.cssFilter !== 'none') {
-          originalCtx.filter = filterPreset.cssFilter
-        }
-
         slots.forEach((slot: LayoutSlot, i: number) => {
-          const img = readyPhotos[precomposed ? 0 : i]
+          const img = originalPhotos[precomposed ? 0 : i]
           if (!img || (precomposed && i > 0)) return
-          if (precomposed) originalCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
-          else drawImageCover(originalCtx, img, slot)
+          if (precomposed) {
+            const precomposedCanvas = document.createElement("canvas")
+            precomposedCanvas.width = canvas_width
+            precomposedCanvas.height = canvas_height
+            const precomposedCtx = precomposedCanvas.getContext("2d")
+            if (precomposedCtx) {
+              precomposedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
+              applyFilterToCanvas(precomposedCanvas, filterPreset?.id)
+              originalCtx.drawImage(precomposedCanvas, 0, 0)
+            }
+          } else {
+            drawFilteredImage(originalCtx, img, slot, filterPreset?.id)
+          }
         })
-
-        // Reset filter for frame draw
-        originalCtx.filter = 'none'
 
         // processedCanvas: FRAME + PHOTOS
         const processedCanvas = document.createElement("canvas")
@@ -159,28 +293,31 @@ export default function PhotoComposer({
           if (!img || (precomposed && i > 0)) return
           processedCtx.save()
 
-          if (filterPreset && filterPreset.cssFilter !== 'none') {
-            processedCtx.filter = filterPreset.cssFilter
+          if (!precomposed && backgroundRemovedPhotos[i]) {
+            const backgroundImage = readyBackgroundImages[i]
+            if (backgroundImage) {
+              drawImageCover(processedCtx, backgroundImage, slot)
+            } else {
+              processedCtx.fillStyle = slotBackgrounds[i] ?? bgColor
+              processedCtx.fillRect(slot.x, slot.y, slot.width, slot.height)
+            }
           }
 
-          if (precomposed) processedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
-          else drawImageCover(processedCtx, img, slot)
+          if (precomposed) {
+            const precomposedCanvas = document.createElement("canvas")
+            precomposedCanvas.width = canvas_width
+            precomposedCanvas.height = canvas_height
+            const precomposedCtx = precomposedCanvas.getContext("2d")
+            if (precomposedCtx) {
+              precomposedCtx.drawImage(img, 0, 0, canvas_width, canvas_height)
+              applyFilterToCanvas(precomposedCanvas, filterPreset?.id)
+              processedCtx.drawImage(precomposedCanvas, 0, 0)
+            }
+          } else {
+            drawFilteredImage(processedCtx, img, slot, filterPreset?.id)
+          }
           processedCtx.restore()
         })
-
-        // 2.5 Draw selected effect overlay
-        if (effect && effect.id !== 'none' && effect.url) {
-          try {
-            const effectImg = await loadImageFromUrl(effect.url)
-            processedCtx.save()
-            processedCtx.globalAlpha = effectOpacity
-            processedCtx.globalCompositeOperation = (effect.blendMode as GlobalCompositeOperation) || 'source-over'
-            processedCtx.drawImage(effectImg, 0, 0, canvas_width, canvas_height)
-            processedCtx.restore()
-          } catch (err) {
-            console.warn('[Composer] Failed to load effect overlay', err)
-          }
-        }
 
         // 3. Draw Overlay Selected Frame (Đè frame PNG đục lỗ lên trên cùng)
         if (frame.image_url) {
@@ -199,28 +336,44 @@ export default function PhotoComposer({
           throw new Error("Frame này chưa có ảnh viền (image_url trống), nên không thể ghép khung được.")
         }
 
+        const previewCanvas = document.createElement("canvas")
+        previewCanvas.width = canvas_width
+        previewCanvas.height = canvas_height
+        previewCanvas.getContext("2d")!.drawImage(processedCanvas, 0, 0)
+
         for (const sticker of stickers) {
           processedCtx.save()
           const x = sticker.x * canvas_width
           const y = sticker.y * canvas_height
           const size = sticker.size * canvas_width
+          const stickerHeight = sticker.type === 'text' ? size / 3 : size
           processedCtx.translate(x, y)
           processedCtx.rotate((sticker.rotation * Math.PI) / 180)
           processedCtx.font = `${size}px sans-serif`
           processedCtx.textAlign = 'center'
           processedCtx.textBaseline = 'middle'
 
-          // Draw outline with outlineWidth if provided
-          const outlineW = sticker.outlineWidth ?? 0
-          if (outlineW > 0) {
-            processedCtx.shadowColor = sticker.outlineColor
-            processedCtx.shadowBlur = Math.max(2, outlineW * 2)
-          } else {
+          if (sticker.type === 'text') {
+            const fontFamily = (sticker.fontFamily ?? 'sans-serif').replace(/["\\]/g, '')
+            let fontSize = stickerHeight * 0.68
+            processedCtx.font = `${sticker.fontWeight ?? 700} ${fontSize}px "${fontFamily}", sans-serif`
+            const measuredWidth = processedCtx.measureText(sticker.label).width
+            if (measuredWidth > size * 0.94) {
+              fontSize *= (size * 0.94) / measuredWidth
+              processedCtx.font = `${sticker.fontWeight ?? 700} ${fontSize}px "${fontFamily}", sans-serif`
+            }
+            processedCtx.lineJoin = 'round'
+            processedCtx.lineWidth = Math.max(1, fontSize * 0.035)
+            processedCtx.strokeStyle = '#ffffff'
+            processedCtx.fillStyle = sticker.textColor ?? '#d946ef'
+            processedCtx.shadowColor = 'rgba(15, 23, 42, 0.3)'
+            processedCtx.shadowBlur = Math.max(1, fontSize * 0.06)
+            processedCtx.shadowOffsetY = Math.max(1, fontSize * 0.025)
+            processedCtx.strokeText(sticker.label, 0, 0)
+            processedCtx.fillText(sticker.label, 0, 0)
+          } else if (sticker.src.startsWith('emoji:')) {
             processedCtx.shadowColor = sticker.outlineColor
             processedCtx.shadowBlur = Math.max(2, size * 0.08)
-          }
-
-          if (sticker.src.startsWith('emoji:')) {
             processedCtx.fillText(sticker.src.slice(6), 0, 0)
           } else if (sticker.src.startsWith('data:')) {
             // Custom icon (already processed with outline in canvas)
@@ -229,14 +382,19 @@ export default function PhotoComposer({
               stickerImage.src = sticker.src
               await new Promise<void>((resolve) => { stickerImage.onload = () => resolve(); stickerImage.onerror = () => resolve() })
               processedCtx.shadowBlur = 0
-              processedCtx.drawImage(stickerImage, -size / 2, -size / 2, size, size)
+              processedCtx.drawImage(stickerImage, -size / 2, -stickerHeight / 2, size, stickerHeight)
             } catch (stickerError) {
               console.warn('[Composer] Không tải được sticker:', stickerError)
             }
           } else {
+            const outlineW = sticker.outlineWidth ?? 0
+            processedCtx.shadowColor = sticker.outlineColor
+            processedCtx.shadowBlur = outlineW > 0
+              ? Math.max(2, outlineW * 2)
+              : Math.max(2, size * 0.08)
             try {
               const stickerImage = await loadImageFromUrl(sticker.src)
-              processedCtx.drawImage(stickerImage, -size / 2, -size / 2, size, size)
+              processedCtx.drawImage(stickerImage, -size / 2, -stickerHeight / 2, size, stickerHeight)
             } catch (stickerError) {
               console.warn('[Composer] Không tải được sticker:', stickerError)
             }
@@ -244,16 +402,19 @@ export default function PhotoComposer({
           processedCtx.restore()
         }
 
+        if (!active) return
+
         if (previewRef.current) {
           previewRef.current.innerHTML = ""
-          processedCanvas.style.width = "100%"
-          processedCanvas.style.borderRadius = "16px"
-          previewRef.current.appendChild(processedCanvas)
+          previewCanvas.style.width = "100%"
+          previewCanvas.style.borderRadius = "16px"
+          previewRef.current.appendChild(previewCanvas)
         }
 
         setComposing(false)
         onComplete(processedCanvas, originalCanvas)
       } catch (err) {
+        if (!active) return
         const msg = err instanceof Error ? err.message : "Ghép ảnh thất bại"
         console.error("[Composer] Error:", err)
         setError(msg)
@@ -262,7 +423,10 @@ export default function PhotoComposer({
     }
 
     compose()
-  }, [bgColor, filterPreset, effect, effectOpacity, frame, photos, stickers])
+    return () => {
+      active = false
+    }
+  }, [backgroundRemovedPhotos, bgColor, filterPreset, frame, photos, slotBackgroundImages, slotBackgrounds, stickers])
 
   if (error) {
     return (
@@ -274,9 +438,12 @@ export default function PhotoComposer({
   }
 
   return (
-    <div className="w-full max-w-sm mx-auto">
+    <div className="w-full max-w-sm mx-auto [container-type:inline-size]">
       {composing && (
-        <div className="flex flex-col items-center justify-center py-16 gap-4">
+        <div
+          className="flex flex-col items-center justify-center py-16 gap-4"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
           <Spin size="large" />
           <p className="text-pink-300 animate-pulse text-sm">Đang kết xuất ảnh hoàn chỉnh...</p>
           {debugInfo && <p className="text-white/30 text-xs font-mono">{debugInfo}</p>}
@@ -300,7 +467,7 @@ export default function PhotoComposer({
               key={sticker.id}
               role="button"
               tabIndex={0}
-              aria-label={`Sticker ${sticker.label}`}
+              aria-label={`Trang trí ${sticker.label}`}
               className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-xl p-1 touch-none transition-shadow ${
                 isSelected
                   ? 'ring-2 ring-fuchsia-500 ring-offset-2 ring-offset-slate-900 bg-white/20 shadow-xl'
@@ -310,7 +477,7 @@ export default function PhotoComposer({
                 left: `${sticker.x * 100}%`,
                 top: `${sticker.y * 100}%`,
                 width: `${sticker.size * 100}%`,
-                aspectRatio: '1',
+                aspectRatio: sticker.type === 'text' ? '3 / 1' : '1',
                 transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg)`,
               }}
               onPointerDown={(event) => {
@@ -347,7 +514,23 @@ export default function PhotoComposer({
             >
               {/* Sticker Graphic */}
               <div className="w-full h-full flex items-center justify-center pointer-events-none">
-                {sticker.src.startsWith('emoji:') ? (
+                {sticker.type === 'text' ? (
+                  <span
+                    className="solo-capture-font-preview block w-full overflow-hidden text-center leading-none"
+                    style={{
+                      fontFamily: `"${sticker.fontFamily ?? 'sans-serif'}", sans-serif`,
+                      fontSize: `${Math.max(1.5, Math.min(sticker.size * 28, (sticker.size * 155) / Math.max(1, sticker.label.length)))}cqw`,
+                      fontWeight: sticker.fontWeight ?? 700,
+                      color: sticker.textColor ?? '#d946ef',
+                      WebkitTextStroke: '0.1cqw #ffffff',
+                      paintOrder: 'stroke',
+                      textShadow: '0 0.12cqw 0.3cqw rgba(15, 23, 42, 0.35)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sticker.label}
+                  </span>
+                ) : sticker.src.startsWith('emoji:') ? (
                   <span className="text-3xl leading-none">{sticker.src.slice(6)}</span>
                 ) : (
                   <img src={sticker.src} alt="" className="h-full w-full object-contain" />

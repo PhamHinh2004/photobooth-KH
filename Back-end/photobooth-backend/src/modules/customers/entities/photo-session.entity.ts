@@ -14,6 +14,9 @@ export class PhotoSession {
   @Column({ name: 'image_url', type: 'varchar', length: 1000 })
   imageUrl!: string;
 
+  @Column({ name: 'room_id', type: 'uuid', nullable: true })
+  roomId!: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   title!: string | null;
 

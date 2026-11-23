@@ -171,7 +171,9 @@ const FrameEditorPage: React.FC = () => {
       const form = new FormData();
       form.append('name', values.name.trim());
       form.append('session_type_supported', values.sessionType);
+      form.append('required_tier', values.requiredTier || 'free');
       form.append('sort_order', '0');
+      form.append('is_active', 'false');
 
       // Chuẩn hoá aspect_ratio khớp enum FrameAspectRatio backend
       const normalizedRatio = normalizeAspectRatioForBackend(values.aspectRatio);
@@ -187,7 +189,7 @@ const FrameEditorPage: React.FC = () => {
       form.append('file', blob, `frame_${Date.now()}.png`);
 
       await adminApi.createFrame(form);
-      message.success({ content: 'Xuất bản thành công! Frame đã sẵn sàng trên Kiosk.', key: 'fe-publish', duration: 4 });
+      message.success({ content: 'Đã lưu Frame mới ở trạng thái tạm ẩn (Inactive). Bật kích hoạt trong Quản lý Frame để hiển thị & thông báo cho người dùng!', key: 'fe-publish', duration: 5 });
       setPublishOpen(false);
     } catch (err: any) {
       console.error('Publish error:', err);

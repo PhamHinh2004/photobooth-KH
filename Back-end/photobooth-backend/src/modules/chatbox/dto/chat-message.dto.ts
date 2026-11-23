@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsArray, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min } from 'class-validator';
+import { ChatMode, HandoffCategory } from '../entities/chat-session.entity';
 
 export enum ChatPoseStyle {
   VUI_VE = 'vui_ve',
@@ -11,9 +13,9 @@ export enum ChatPoseStyle {
 }
 
 export class ChatHistoryItemDto {
-  @ApiProperty({ enum: ['user', 'assistant', 'system'] })
-  @IsEnum(['user', 'assistant', 'system'])
-  role: 'user' | 'assistant' | 'system';
+  @ApiProperty({ enum: ['user', 'assistant', 'system', 'admin'] })
+  @IsEnum(['user', 'assistant', 'system', 'admin'])
+  role: 'user' | 'assistant' | 'system' | 'admin';
 
   @ApiProperty()
   @IsString()
@@ -26,6 +28,11 @@ export class CreateChatSessionDto {
   @IsOptional()
   @IsString()
   title?: string;
+
+  @ApiPropertyOptional({ description: 'ID đơn booking liên quan nếu có' })
+  @IsOptional()
+  @IsString()
+  bookingId?: string;
 }
 
 export class SendChatMessageDto {
@@ -43,6 +50,11 @@ export class SendChatMessageDto {
   @IsOptional()
   @IsString()
   frameId?: string;
+
+  @ApiPropertyOptional({ description: 'ID của Booking liên quan nếu có' })
+  @IsOptional()
+  @IsString()
+  bookingId?: string;
 
   @ApiPropertyOptional({ description: 'Số lượng người chụp', default: 1, minimum: 1, maximum: 10 })
   @IsOptional()
@@ -65,4 +77,65 @@ export class SendChatMessageDto {
   @IsOptional()
   @IsArray()
   history?: ChatHistoryItemDto[];
+}
+
+export class RequestHandoffDto {
+  @ApiPropertyOptional({ enum: HandoffCategory, description: 'Chuyên mục cần hỗ trợ' })
+  @IsOptional()
+  @IsEnum(HandoffCategory)
+  category?: HandoffCategory;
+
+  @ApiPropertyOptional({ description: 'Lý do hoặc ghi chú của khách' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'ID đơn đặt lịch liên quan nếu có' })
+  @IsOptional()
+  @IsString()
+  bookingId?: string;
+}
+
+export class AdminSendMessageDto {
+  @ApiProperty({ description: 'Nội dung tin nhắn của Admin' })
+  @IsString()
+  @IsNotEmpty()
+  message: string;
+}
+
+export class AdminChatFilterDto {
+  @ApiPropertyOptional({ enum: ChatMode })
+  @IsOptional()
+  @IsEnum(ChatMode)
+  mode?: ChatMode;
+
+  @ApiPropertyOptional({ description: 'Lọc theo người nhận: "me" | "all" | "unassigned"' })
+  @IsOptional()
+  @IsString()
+  assigned?: string;
+
+  @ApiPropertyOptional({ description: 'Lọc theo chuyên mục' })
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @ApiPropertyOptional({ description: 'Tìm kiếm theo tên khách, email hoặc tin nhắn' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 30;
 }

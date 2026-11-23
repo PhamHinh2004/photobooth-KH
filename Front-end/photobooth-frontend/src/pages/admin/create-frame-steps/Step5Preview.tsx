@@ -142,6 +142,7 @@ const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameSty
           formData.append('aspect_ratio', selectedLayout);
           formData.append('session_type_supported', 'both');
           formData.append('sort_order', '0');
+          formData.append('is_active', 'false');
 
           const layoutConfig = {
             canvas_width: canvas_width,
@@ -159,7 +160,7 @@ const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameSty
           formData.append('file', blob, `frame_${selectedLayout}_${new Date().getTime()}.png`);
 
           await adminApi.createFrame(formData);
-          message.success({ content: 'Xuất bản thành công! Template đã sẵn sàng trên Kiosk.', key: 'publish', duration: 3 });
+          message.success({ content: 'Đã lưu Frame mới ở trạng thái tạm ẩn (Inactive). Bật kích hoạt trong Quản lý Frame để hiển thị & thông báo cho người dùng!', key: 'publish', duration: 4 });
         } catch (error: any) {
           console.error('Publish error:', error);
           message.error({ content: 'Lỗi xuất bản: ' + (error?.response?.data?.message || error.message), key: 'publish', duration: 3 });

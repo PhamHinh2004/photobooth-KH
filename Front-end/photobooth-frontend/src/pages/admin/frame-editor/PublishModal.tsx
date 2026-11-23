@@ -9,6 +9,7 @@ import { ASPECT_RATIO_OPTIONS } from './types';
 export interface PublishValues {
   name: string;
   sessionType: 'single' | 'group' | 'both';
+  requiredTier?: 'free' | 'plus' | 'pro';
   typeStyleId?: string;
   aspectRatio?: string;
 }
@@ -27,6 +28,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
   const currentAspectRatio = useEditorStore((s) => s.currentAspectRatio);
 
   const [sessionType, setSessionType] = useState<PublishValues['sessionType']>('both');
+  const [requiredTier, setRequiredTier] = useState<'free' | 'plus' | 'pro'>('free');
   const [typeStyleId, setTypeStyleId] = useState<string | undefined>();
   const [aspectRatio, setAspectRatio] = useState<string | undefined>(currentAspectRatio || '1x4');
   const [typeStyles, setTypeStyles] = useState<TypeStyle[]>([]);
@@ -53,7 +55,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
       open={open}
       title={<span className="font-bold text-lg">Xuất bản Frame lên Kiosk</span>}
       onCancel={onCancel}
-      onOk={() => onSubmit({ name: frameName.trim(), sessionType, typeStyleId, aspectRatio })}
+      onOk={() => onSubmit({ name: frameName.trim(), sessionType, requiredTier, typeStyleId, aspectRatio })}
       okText="Xuất bản"
       cancelText="Huỷ"
       confirmLoading={publishing}
@@ -102,6 +104,20 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
         </div>
 
         <div>
+          <div className="text-xs font-bold text-gray-700 mb-1">Hạng gói yêu cầu</div>
+          <Select
+            value={requiredTier}
+            onChange={setRequiredTier}
+            className="w-full"
+            options={[
+              { value: 'free', label: 'Miễn phí (Free)' },
+              { value: 'plus', label: 'KH Plus (Cần gói Plus trở lên)' },
+              { value: 'pro', label: 'KH Pro VIP (Chỉ dành cho gói Pro)' },
+            ]}
+          />
+        </div>
+
+        <div>
           <div className="text-xs font-bold text-gray-700 mb-1">Aspect ratio (tuỳ chọn)</div>
           <Select
             value={aspectRatio}
@@ -139,7 +155,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
           ))}
           {!errors.length && !warnings.length && (
             <div className="flex gap-2 text-teal-600">
-              <CheckCircleFilled className="mt-0.5" /> Frame hợp lệ, sẵn sàng xuất bản.
+              <CheckCircleFilled className="mt-0.5" /> Frame hợp lệ, sẵn sàng lưu (mặc định tạm ẩn cho tới khi bạn bật kích hoạt).
             </div>
           )}
         </div>

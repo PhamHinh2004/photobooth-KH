@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ChatboxService } from './chatbox.service';
-import { CreateChatSessionDto, SendChatMessageDto } from './dto/chat-message.dto';
+import { CreateChatSessionDto, RequestHandoffDto, SendChatMessageDto } from './dto/chat-message.dto';
 import { SuggestPoseDto } from './dto/suggest-pose.dto';
 import { SuggestFrameDto } from './dto/suggest-frame.dto';
 import { SuggestCaptionDto } from './dto/suggest-caption.dto';
@@ -56,6 +56,40 @@ export class ChatboxController {
     @Param('id') id: string,
   ) {
     return this.chatboxService.getSessionWithMessages(id, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('sessions/:id/handoff')
+  @ApiOperation({ summary: 'Yêu cầu chuyển phiên trò chuyện sang cho Admin tiếp nhận' })
+  requestHandoff(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+    @Body() dto: RequestHandoffDto,
+  ) {
+    return this.chatboxService.requestHandoff(id, user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('sessions/:id/handoff/cancel')
+  @ApiOperation({ summary: 'Hủy yêu cầu gặp Admin hoặc tiếp tục trò chuyện với AI' })
+  cancelHandoff(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.chatboxService.cancelHandoff(id, user.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('sessions/:id/read')
+  @ApiOperation({ summary: 'Đánh dấu User đã đọc tin nhắn trong phiên trò chuyện' })
+  markRead(
+    @CurrentUser() user: { id: string },
+    @Param('id') id: string,
+  ) {
+    return this.chatboxService.markSessionRead(id, user.id, false);
   }
 
   @ApiBearerAuth()

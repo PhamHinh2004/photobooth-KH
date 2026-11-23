@@ -1,7 +1,7 @@
 import { LayoutConfig } from '../types';
 import { drawImageCover } from './drawImageCover';
 
-async function loadImage(url: string): Promise<HTMLImageElement> {
+export async function loadFrameImage(url: string): Promise<HTMLImageElement> {
   const candidates = [url];
   if (url.startsWith('http')) {
     const frameUrl = new URL(url);
@@ -49,7 +49,7 @@ export async function composeGroupPhoto(opts: {
     throw new Error('Không có ảnh nào để ghép');
   }
 
-  const frameImg = await loadImage(frameImageUrl);
+  const frameImg = await loadFrameImage(frameImageUrl);
   const canvas = document.createElement('canvas');
   canvas.width = layout.canvas_width;
   canvas.height = layout.canvas_height;

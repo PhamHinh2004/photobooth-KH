@@ -5,6 +5,9 @@ import {
 } from 'typeorm';
 import { Account } from '../../accounts/entities/account.entity';
 import { TypeStyle } from '../../type-styles/entities/type-style.entity';
+import { SubscriptionTier } from '../../../common/enums/subscription-tier.enum';
+
+export { SubscriptionTier };
 
 export enum SessionTypeSupported {
   SINGLE = 'single',
@@ -30,6 +33,7 @@ export enum FrameAspectRatio {
 
 @Entity('frame')
 @Index('idx_frame_rating', ['rating'], { where: 'is_active = true' })
+@Index('idx_frame_required_tier', ['required_tier'], { where: 'is_active = true' })
 export class Frame {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -68,8 +72,12 @@ export class Frame {
   @Column({ type: 'int', default: 0 })
   rating_count: number;
 
-  @Column({ default: true })
+  @Column({ default: false })
   is_active: boolean;
+
+  /** Hạng thuê bao tối thiểu cần để sử dụng frame: free | plus | pro */
+  @Column({ type: 'enum', enum: SubscriptionTier, default: SubscriptionTier.FREE })
+  required_tier: SubscriptionTier;
 
   @Column({ default: 0 })
   sort_order: number;

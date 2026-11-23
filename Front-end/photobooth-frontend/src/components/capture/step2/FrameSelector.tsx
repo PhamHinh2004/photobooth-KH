@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Spin, Alert } from 'antd'
+import { CrownOutlined, LockOutlined } from '@ant-design/icons'
 import { getFrames, getFramesByAspectRatio } from '@/api/capture.api'
 import type { Frame, PackageOption } from '@/types/capture.types'
 
@@ -11,6 +13,7 @@ interface FrameSelectorProps {
 }
 
 export default function FrameSelector({ selectedPackage, initialFrameId, onSelect, onBack }: FrameSelectorProps) {
+  const navigate = useNavigate()
   const [frames, setFrames] = useState<Frame[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -47,8 +50,9 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       .then((data) => {
         setFrames(data)
         if (data.length > 0) {
+          const firstUsable = data.find((f) => !f.is_locked)
           const matchedFrame = initialFrameId ? data.find(f => f.id === initialFrameId) : null;
-          setSelectedFrame(matchedFrame || data[0])
+          setSelectedFrame(matchedFrame || firstUsable || data[0])
         }
       })
       .catch(() => setError('Không tải được danh sách frame. Vui lòng thử lại.'))
@@ -144,7 +148,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-24">
+    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-56 md:pb-24">
       {/* ── 1. Hero Card (Figma Bước 2) ── */}
       <div className="bg-white/80 backdrop-blur-md rounded-[32px] p-6 sm:p-8 border border-white/80 shadow-sm relative overflow-hidden mb-8">
         {/* Soft baby blue aura on the right */}
@@ -159,7 +163,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
           </div>
         </div>
 
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mt-3 mb-2">
+        <h1 className="solo-capture-step-title text-3xl md:text-4xl font-extrabold tracking-tight mt-3 mb-2">
           <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
             Bước 2: Chọn Style &amp; Họa Tiết Khung
           </span>
@@ -211,27 +215,29 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6 mb-12">
           {filteredFrames.map((frame, idx) => {
             const isSelected = selectedFrame?.id === frame.id
             const badge = getFrameBadge(frame)
             const code = getFrameCode(frame, idx)
             const desc = getFrameDescription(frame)
             const bgClass = getFrameBgClass(frame, isSelected)
+            const requiredTier = frame.required_tier || 'free'
+            const isLocked = Boolean(frame.is_locked)
 
             return (
               <div
                 key={frame.id}
                 onClick={() => setSelectedFrame(frame)}
-                className={`rounded-[28px] p-4 cursor-pointer transition-all duration-300 flex flex-col justify-between ${isSelected
+                className={`min-w-0 rounded-[28px] p-3 sm:p-4 cursor-pointer transition-all duration-300 flex flex-col justify-between ${isSelected
                     ? 'bg-white border-2 border-[#d946ef] ring-4 ring-fuchsia-100 shadow-[0_10px_30px_rgba(217,70,239,0.15)] scale-[1.01]'
                     : 'bg-white border border-gray-200/80 hover:border-gray-300 shadow-sm hover:shadow-md'
                   }`}
               >
                 <div>
                   {/* Top Badges */}
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
+                  <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2 flex-wrap">
                       {isSelected ? (
                         <span className="px-3 py-1 rounded-full text-[10px] font-black bg-[#d946ef] text-white uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -242,6 +248,17 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                           {badge.label}
                         </span>
                       )}
+                      {requiredTier !== 'free' && (
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1 ${
+                            requiredTier === 'pro'
+                              ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'
+                              : 'bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white'
+                          }`}
+                        >
+                          <CrownOutlined /> {requiredTier.toUpperCase()}
+                        </span>
+                      )}
                       {(frame.rating_count && frame.rating_count > 0) ? (
                         <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
                           ⭐ {frame.rating?.toFixed(1)} <span className="text-gray-400 font-normal">({frame.rating_count})</span>
@@ -250,20 +267,30 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                         <span className="text-[10px] text-gray-400 font-medium">Chưa có ĐG</span>
                       )}
                     </div>
-                    <span className="text-gray-400 text-[10px] font-mono font-medium">{code}</span>
+                    <span className="max-w-[35%] shrink-0 truncate text-right font-mono text-[10px] font-medium text-gray-400">{code}</span>
                   </div>
 
                   {/* Frame Preview Image Container */}
-                  <div className={`rounded-2xl p-4 flex items-center justify-center min-h-[220px] aspect-[4/3] relative overflow-hidden mb-4 ${bgClass}`}>
+                  <div className={`relative mb-4 flex h-[150px] w-full min-w-0 items-center justify-center overflow-hidden rounded-2xl p-2 sm:h-[180px] sm:p-4 lg:h-[220px] ${bgClass}`}>
                     <img
                       src={frame.image_url || frame.thumbnail_url}
                       alt={frame.name}
-                      className="max-h-full max-w-full object-contain drop-shadow-md rounded-sm transition-transform duration-300 hover:scale-105"
+                      className={`h-full w-full min-h-0 min-w-0 object-contain drop-shadow-md rounded-sm transition-transform duration-300 hover:scale-105 ${isLocked ? 'opacity-80' : ''}`}
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = frame.thumbnail_url || frame.image_url
                       }}
                     />
-                    {isSelected && (
+                    {isLocked && (
+                      <div className="absolute inset-0 bg-slate-950/35 backdrop-blur-[1px] flex flex-col items-center justify-center gap-1.5 text-white p-3 text-center">
+                        <div className="w-9 h-9 rounded-full bg-slate-900/90 border border-amber-400/70 flex items-center justify-center text-amber-400">
+                          <LockOutlined />
+                        </div>
+                        <span className="text-[11px] font-extrabold uppercase tracking-wider bg-slate-900/85 px-2.5 py-0.5 rounded-full">
+                          Cần gói {requiredTier.toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                    {isSelected && !isLocked && (
                       <span className="absolute bottom-2.5 left-3 text-white/40 text-xs">☆</span>
                     )}
                   </div>
@@ -271,7 +298,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                   {/* Title & Description */}
                   <div className="mb-4">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <h3 className="font-extrabold text-base md:text-lg text-gray-900 tracking-tight">
+                      <h3 className="min-w-0 flex-1 truncate font-extrabold text-base md:text-lg text-gray-900 tracking-tight">
                         {frame.name}
                       </h3>
                       {isSelected && (
@@ -288,7 +315,18 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
 
                 {/* Action Button */}
                 <div>
-                  {isSelected ? (
+                  {isLocked ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        navigate('/pricing')
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                    >
+                      <CrownOutlined /> Mở khóa với gói {requiredTier.toUpperCase()}
+                    </button>
+                  ) : isSelected ? (
                     <button
                       type="button"
                       className="w-full py-2.5 rounded-xl bg-[#c026d3] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
@@ -316,39 +354,54 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       )}
 
       {/* ── 4. Floating Bottom Summary Bar (Figma Bước 2) ── */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-5xl px-4 z-40">
-        <div className="bg-white/95 backdrop-blur-md rounded-full px-5 py-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] border border-[#E5E4E2] flex items-center justify-between gap-3 md:gap-6">
-          {/* Left button */}
-          <button
-            onClick={onBack}
-            className="px-4 md:px-5 py-2.5 rounded-full bg-[#f4f4f5] hover:bg-[#e4e4e7] text-gray-700 text-xs md:text-sm font-semibold flex items-center gap-2 transition-all flex-shrink-0 cursor-pointer"
-          >
-            <span>←</span>
-            <span>Quay Lại Chọn Size</span>
-          </button>
-
-          {/* Center info */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#d946ef] flex-shrink-0" />
-            <div className="text-xs md:text-sm text-gray-900 truncate">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block sm:inline sm:mr-1">
+      <div className="fixed inset-x-0 bottom-24 z-40 mx-auto w-full max-w-5xl px-3 md:bottom-6 md:px-4">
+        <div className="grid grid-cols-2 items-center gap-2 rounded-2xl border border-[#E5E4E2] bg-white/95 p-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] backdrop-blur-md md:flex md:justify-between md:gap-3 md:rounded-full md:px-5 md:py-3 lg:gap-6">
+          <div className="order-1 col-span-2 flex min-w-0 items-center gap-2.5 md:order-2 md:col-span-1">
+            <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-[#d946ef]" />
+            <div className="min-w-0 text-xs text-gray-900 md:text-sm">
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 md:inline md:mr-1">
                 KHUNG ĐÃ CHỌN:
               </span>
-              <span className="font-bold">{selectedFrame?.name || 'Chưa chọn'}</span>
-              <span className="text-gray-500 font-normal ml-1">
+              <span className="block truncate font-bold md:inline">{selectedFrame?.name || 'Chưa chọn'}</span>
+              <span className="ml-1 hidden font-normal text-gray-500 md:inline">
                 ({selectedPackage?.title || 'Dải Strip'} • {selectedPackage?.shotsCount || 4} ảnh)
               </span>
             </div>
           </div>
 
-          {/* Right button */}
           <button
-            onClick={() => selectedFrame && onSelect(selectedFrame)}
-            disabled={!selectedFrame}
-            className="px-6 md:px-8 py-3 rounded-full bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(179,20,185,0.35)] hover:shadow-[0_6px_25px_rgba(179,20,185,0.5)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 whitespace-nowrap flex-shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={onBack}
+            className="order-2 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-3 py-2 text-[11px] font-semibold text-gray-700 transition-all hover:bg-[#e4e4e7] md:order-1 md:min-h-0 md:flex-shrink-0 md:px-5 md:text-sm"
           >
-            <span>TIẾP TỤC: VÀO BUỒNG CHỤP (BƯỚC 3)</span>
-            <span>📷</span>
+            <span aria-hidden="true">←</span>
+            <span className="truncate">Quay Lại Chọn Size</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (!selectedFrame) return
+              if (selectedFrame.is_locked) {
+                navigate('/pricing')
+                return
+              }
+              onSelect(selectedFrame)
+            }}
+            disabled={!selectedFrame}
+            className="order-3 flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] px-3 py-2 text-xs font-bold text-white shadow-[0_4px_20px_rgba(179,20,185,0.35)] transition-all hover:opacity-95 hover:shadow-[0_6px_25px_rgba(179,20,185,0.5)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:flex-shrink-0 md:px-6 md:py-3 md:text-sm lg:px-8"
+          >
+            {selectedFrame?.is_locked ? (
+              <>
+                <CrownOutlined />
+                <span className="truncate md:hidden">Mở khóa</span>
+                <span className="hidden md:inline">MỞ KHÓA GÓI {(selectedFrame.required_tier || 'plus').toUpperCase()}</span>
+              </>
+            ) : (
+              <>
+                <span className="truncate md:hidden">Tiếp tục</span>
+                <span className="hidden md:inline">TIẾP TỤC: VÀO BUỒNG CHỤP (BƯỚC 3)</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-base">camera_alt</span>
+              </>
+            )}
           </button>
         </div>
       </div>

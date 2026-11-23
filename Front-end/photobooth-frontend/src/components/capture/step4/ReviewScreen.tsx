@@ -1,18 +1,92 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { ArrowRight, RotateCcw } from 'lucide-react'
+import type { Frame } from '@/types/capture.types'
+import baseFramesData from '@/data/base_frames.json'
+import './ReviewScreen.css'
 
 interface ReviewScreenProps {
   photos: string[]
+  frame: Frame
   onPhotosChange?: (updatedPhotos: string[]) => void
   onRetake: () => void
   onNext: () => void
 }
 
+function getPhotoGridLayout(frame: Frame, photoCount: number) {
+  const dimensions = /^(\d+)x(\d+)$/i.exec(frame.aspect_ratio.trim())
+  if (dimensions) {
+    const columns = Math.max(1, Number(dimensions[1]))
+    const rows = Math.max(1, Number(dimensions[2]))
+    return {
+      columns,
+      rows: Math.max(rows, Math.ceil(photoCount / columns), 1),
+      positions: Array.from({ length: photoCount }, (_, index) => ({
+        row: Math.floor(index / columns) + 1,
+        column: (index % columns) + 1,
+      })),
+    }
+  }
+
+  const baseFrames = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
+  const baseFrame = baseFrames.find((item) => item.id === frame.aspect_ratio)
+  const slots = frame.layout_config?.slots?.length
+    ? frame.layout_config.slots
+    : baseFrame?.layout_config.slots ?? []
+  const rows: Array<{ y: number; slots: Array<{ index: number; x: number }> }> = []
+
+  slots.slice(0, photoCount).forEach((slot, index) => {
+    let row = rows.find((candidate) => Math.abs(candidate.y - slot.y) <= 1)
+    if (!row) {
+      row = { y: slot.y, slots: [] }
+      rows.push(row)
+    }
+    row.slots.push({ index, x: slot.x })
+  })
+
+  rows.sort((a, b) => a.y - b.y)
+
+  const columns = rows.length
+    ? Math.max(...rows.map((row) => row.slots.length))
+    : Math.max(1, Number(frame.aspect_ratio.split('x')[0]) || 1)
+  const positionedSlotCount = Math.min(slots.length, photoCount)
+  const positions = Array.from({ length: photoCount }, () => ({ row: 1, column: 1 }))
+
+  rows.forEach((row, rowIndex) => {
+    row.slots
+      .sort((a, b) => a.x - b.x)
+      .forEach((slot, columnIndex) => {
+        positions[slot.index] = {
+          row: rowIndex + 1,
+          column: Math.ceil((columns - row.slots.length) / 2) + columnIndex + 1,
+        }
+      })
+  })
+
+  for (let index = positionedSlotCount; index < photoCount; index += 1) {
+    const extraIndex = index - positionedSlotCount
+    positions[index] = {
+      row: rows.length + Math.floor(extraIndex / columns) + 1,
+      column: (extraIndex % columns) + 1,
+    }
+  }
+
+  const extraRows = Math.ceil(Math.max(0, photoCount - positionedSlotCount) / columns)
+
+  return {
+    columns,
+    rows: Math.max(1, rows.length + extraRows),
+    positions,
+  }
+}
+
 export default function ReviewScreen({
   photos,
+  frame,
   onPhotosChange,
   onRetake,
   onNext,
 }: ReviewScreenProps) {
+  const photoGridLayout = getPhotoGridLayout(frame, photos.length)
   // Retake single photo modal state
   const [retakeIndex, setRetakeIndex] = useState<number | null>(null)
   const [modalStream, setModalStream] = useState<MediaStream | null>(null)
@@ -105,107 +179,96 @@ export default function ReviewScreen({
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto animate-fadeIn pb-24">
-      {/* ── 1. Hero Card (Figma Bước 4) ── */}
-      <div className="bg-white/80 backdrop-blur-md rounded-[32px] p-6 sm:p-8 border border-white/80 shadow-sm relative overflow-hidden mb-8">
-        {/* Soft baby blue aura on the right */}
+    <div className="review-screen w-full max-w-6xl mx-auto animate-fadeIn">
+      <div className="review-hero bg-white/80 backdrop-blur-md rounded-[32px] border border-white/80 shadow-sm relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-72 h-72 rounded-full bg-[#89CFF0]/25 blur-3xl pointer-events-none" />
 
-        <div className="flex items-center justify-between gap-4 mb-2">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#c026d3]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#89CFF0]" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#C0C0C0]" />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-white/90 text-gray-600 text-xs font-semibold border border-gray-200/80 shadow-2xs">
-              ❄ Y2K Gloss V2
-            </span>
-            <span className="px-3 py-1 rounded-full bg-white/90 text-gray-600 text-xs font-semibold border border-gray-200/80 shadow-2xs">
-              ⛶ Phóng to dải
-            </span>
-          </div>
+        <div className="review-window-dots flex items-center gap-1.5 mb-2" aria-hidden="true">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#c026d3]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#89CFF0]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#C0C0C0]" />
         </div>
 
-        <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mt-2 mb-2">
+        <h1 className="review-title font-extrabold tracking-tight">
           <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
-            Bước 4: Review Ảnh &amp; Chụp Lại
+            Bước 4: Kiểm tra ảnh
           </span>
         </h1>
-        <p className="text-gray-500 text-xs md:text-sm max-w-2xl leading-relaxed">
-          Kiểm tra từng khoảnh khắc vừa chụp. Bạn có thể nhấn trực tiếp vào từng ô ảnh hoặc di chuyển đến từng ô sẽ hiển thị ra nút &ldquo; Chụp lại &rdquo;.
+        <p className="review-description text-gray-600 text-xs md:text-sm max-w-2xl leading-relaxed">
+          Chọn ảnh bất kỳ để chụp lại. Khi đã hài lòng, tiếp tục sang bước hậu kỳ.
         </p>
       </div>
 
-      {/* ── 2. Photos Grid (2x2 Layout matching Figma) ── */}
-      <div className="bg-white/70 backdrop-blur-sm rounded-[32px] p-6 sm:p-8 border border-white/80 shadow-sm mb-10 max-w-4xl mx-auto">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+      <div
+        className="review-gallery bg-white/70 backdrop-blur-sm rounded-[32px] border border-white/80 shadow-sm"
+        data-grid-columns={photoGridLayout.columns}
+      >
+        <div
+          className="review-photo-grid"
+          style={{
+            gridTemplateColumns: `repeat(${photoGridLayout.columns}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${photoGridLayout.rows}, auto)`,
+          }}
+        >
           {photos.map((photo, i) => (
-            <div
+            <button
+              type="button"
               key={i}
               onClick={() => setRetakeIndex(i)}
-              className="group relative rounded-2xl overflow-hidden aspect-[4/3] bg-black shadow-md border-2 border-white/80 cursor-pointer transition-all duration-300 hover:shadow-xl"
+              aria-label={`Chụp lại ảnh ${i + 1}`}
+              style={{
+                gridColumn: `${photoGridLayout.positions[i].column} / span 1`,
+                gridRow: `${photoGridLayout.positions[i].row} / span 1`,
+              }}
+              className="review-photo-card group relative rounded-2xl overflow-hidden bg-black shadow-md border-2 border-white/80 cursor-pointer transition-all duration-300 hover:shadow-xl"
             >
-              {/* Photo Image */}
               <img
                 src={photo}
                 alt={`Khoảnh khắc ${i + 1}`}
                 className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
               />
 
-              {/* Top-Right Badge: Đã chụp */}
               <div className="absolute top-3 right-3 z-10">
-                <span className="bg-emerald-500/95 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                  <span>✓</span>
-                  <span>Đã chụp</span>
+                <span className="review-photo-status-badge bg-emerald-500/95 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                  <span aria-hidden="true">✓</span>
+                  <span className="review-photo-status-label">Đã chụp</span>
                 </span>
               </div>
 
-              {/* Bottom-Left Number Badge */}
               <div className="absolute bottom-3 left-3 z-10">
                 <span className="bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
                   #{i + 1}
                 </span>
               </div>
 
-              {/* Hover Dark Overlay with Centered "Chụp lại" Button */}
-              <div className="absolute inset-0 bg-black/45 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-20">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setRetakeIndex(i)
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-[#0e7490] hover:bg-[#0891b2] text-white font-extrabold text-xs shadow-lg transition-transform transform hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>Chụp lại</span>
-                </button>
+              <div className="review-photo-overlay absolute inset-0 bg-black/45 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-20">
+                <span className="px-5 py-2.5 rounded-xl bg-[#0e7490] text-white font-extrabold text-xs shadow-lg">
+                  Chụp lại
+                </span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
 
-      {/* ── 3. Bottom Bar (Figma Bước 4) ── */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 w-full max-w-5xl px-4 z-40">
-        <div className="bg-white/95 backdrop-blur-md rounded-full px-5 py-3 shadow-[0_12px_35px_rgba(0,0,0,0.12)] border border-[#E5E4E2] flex items-center justify-between gap-3 md:gap-6">
-          {/* Left: Retake All Button */}
+      <div className="review-actions fixed left-1/2 -translate-x-1/2 w-full max-w-5xl z-40">
+        <div className="review-actions-inner bg-white/95 backdrop-blur-md shadow-[0_12px_35px_rgba(0,0,0,0.12)] border border-[#E5E4E2] flex items-center justify-between gap-3 md:gap-6">
           <button
+            type="button"
             onClick={onRetake}
-            className="px-5 py-2.5 rounded-full bg-[#f4f4f5] hover:bg-[#e4e4e7] text-gray-700 text-xs md:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer"
+            className="review-retake-button rounded-full bg-[#f4f4f5] hover:bg-[#e4e4e7] text-gray-700 text-xs md:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
-            <span>🔄</span>
+            <RotateCcw size={16} aria-hidden="true" />
             <span>Chụp lại toàn bộ các ô</span>
           </button>
 
-          {/* Right: Continue to Filter Step Button */}
           <button
+            type="button"
             onClick={onNext}
-            className="px-7 md:px-9 py-3 rounded-full bg-gradient-to-r from-[#0e7490] via-[#6366f1] to-[#c026d3] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(192,38,211,0.35)] hover:shadow-[0_6px_25px_rgba(192,38,211,0.5)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center gap-2 whitespace-nowrap cursor-pointer"
+            className="review-next-button rounded-full bg-gradient-to-r from-[#0e7490] via-[#6366f1] to-[#c026d3] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(192,38,211,0.35)] hover:shadow-[0_6px_25px_rgba(192,38,211,0.5)] transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <span>ẢNH ĐÃ ĐẸP! SANG HẬU KỲ</span>
-            <span className="text-base">➔</span>
+            <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
       </div>

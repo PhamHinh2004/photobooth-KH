@@ -1,0 +1,4 @@
+.public-nav,
+.public-nav :not(.material-symbols-outlined) {
+  font-family: Arial, Helvetica, sans-serif !important;
+}

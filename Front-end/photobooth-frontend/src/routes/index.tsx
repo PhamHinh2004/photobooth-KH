@@ -7,7 +7,9 @@ import ForgotPasswordPage from '../pages/auth/ForgetPasswordPage'
 import OAuthCallbackPage from '../pages/auth/OAuthCallbackPage'
 import SetupProfilePage from '../pages/auth/SetupProfilePage'
 import HomePage from '../pages/home/HomePage'
+import FeaturesPage from '../pages/features/FeaturesPage'
 import AboutUsPage from '../pages/about/AboutUsPage'
+import GuidePage from '../pages/guide/GuidePage'
 import ProfilePage from '../pages/profile/ProfilePage'
 import ChangePasswordPage from '../pages/profile/ChangePasswordPage'
 import AccountsPage from '../pages/admin/AccountsPage'
@@ -15,15 +17,29 @@ import AccountDetailPage from '../pages/admin/AccountDetailPage'
 import CustomersPage from '../pages/admin/CustomersPage'
 import CustomerDetailPage from '../pages/admin/CustomerDetailPage'
 import ReviewsPage from '../pages/admin/ReviewsPage'
+import TrendingPostsPage from '../pages/admin/TrendingPostsPage'
+import TrendingPostAnalyticsPage from '../pages/admin/TrendingPostAnalyticsPage'
+import ModerationQueuePage from '../pages/admin/ModerationQueuePage'
 import CreateFramePage from '../pages/admin/CreateFramePage'
+import FramesManagementPage from '../pages/admin/frames/FramesManagementPage'
 import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
-import TypeStylesPage from '../pages/admin/TypeStylesPage'
+import FrameImportPage from '../pages/admin/frames/FrameImportPage'
+import AdminChatPage from '../pages/admin/AdminChatPage'
+import AdminBookingsPage from '../pages/admin/AdminBookingsPage'
+import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
+import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
+import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
+import AdminSubscriptionsPage from '../pages/admin/AdminSubscriptionsPage'
+import AdminDriveFoldersPage from '../pages/admin/AdminDriveFoldersPage'
+import AdminPage from '../pages/admin/AdminPage'
+import SubscriptionPlansPage from '../pages/subscription/SubscriptionPlansPage'
+
 import TypeStyleDetailPage from '../pages/admin/TypeStyleDetailPage'
 import CapturePage from '../pages/capture/CapturePage'
 import FeedPage from '../pages/social/FeedPage'
 import PostDetailPage from '../pages/social/PostDetailPage'
+import PostAnalyticsPage from '../pages/social/PostAnalyticsPage'
 import MyPostsPage from '../pages/social/MyPostsPage'
-
 import MySavedPostsPage from '../pages/social/MySavedPostsPage'
 import PublicLayout from '../components/layouts/PublicLayout'
 import UserGuard from '../components/layouts/UserGuard'
@@ -33,7 +49,14 @@ import GroupFramePage from '../features/group-capture/pages/GroupFramePage'
 import GroupJoinPage from '../features/group-capture/pages/GroupJoinPage'
 import GroupLobbyPage from '../features/group-capture/pages/GroupLobbyPage'
 import GroupStudioPage from '../features/group-capture/pages/GroupStudioPage'
+import GroupSharedEditPage from '../features/group-capture/pages/GroupSharedEditPage'
 import GroupResultPage from '../features/group-capture/pages/GroupResultPage'
+import GroupAlbumPage from '../features/group-capture/pages/GroupAlbumPage'
+
+// Booking Pages
+import BookingPage from '../pages/booking/BookingPage'
+import PaymentResultPage from '../pages/booking/PaymentResultPage'
+import MyBookingsPage from '../pages/booking/MyBookingsPage'
 
 const routes: RouteObject[] = [
   // Auth routes (không cần đăng nhập)
@@ -74,7 +97,11 @@ const routes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: <Navigate to="/admin/accounts" replace />,
+        element: <AdminPage />,
+      },
+      {
+        path: 'frames',
+        element: <FramesManagementPage />,
       },
       {
         path: 'create-frame',
@@ -83,6 +110,10 @@ const routes: RouteObject[] = [
       {
         path: 'frame-editor',
         element: <FrameEditorPage />,
+      },
+      {
+        path: 'frame-import',
+        element: <FrameImportPage />,
       },
       {
         path: 'accounts',
@@ -105,8 +136,48 @@ const routes: RouteObject[] = [
         element: <ReviewsPage />,
       },
       {
+        path: 'trending',
+        element: <TrendingPostsPage />,
+      },
+      {
+        path: 'trending/:id',
+        element: <TrendingPostAnalyticsPage />,
+      },
+      {
+        path: 'moderation',
+        element: <ModerationQueuePage />,
+      },
+      {
+        path: 'chat',
+        element: <AdminChatPage />,
+      },
+      {
+        path: 'bookings',
+        element: <AdminBookingsPage />,
+      },
+      {
+        path: 'addons',
+        element: <AdminAddonsPage />,
+      },
+      {
+        path: 'transactions',
+        element: <AdminTransactionsPage />,
+      },
+      {
+        path: 'merchant',
+        element: <AdminMerchantPage />,
+      },
+      {
+        path: 'subscriptions',
+        element: <AdminSubscriptionsPage />,
+      },
+      {
+        path: 'drive-folders',
+        element: <AdminDriveFoldersPage />,
+      },
+      {
         path: 'type-styles',
-        element: <TypeStylesPage />,
+        element: <Navigate to="/admin/frames?tab=type-styles" replace />,
       },
       {
         path: 'type-styles/:id',
@@ -125,8 +196,16 @@ const routes: RouteObject[] = [
         element: <HomePage />,
       },
       {
+        path: 'features',
+        element: <FeaturesPage />,
+      },
+      {
         path: 'about-us',
         element: <AboutUsPage />,
+      },
+      {
+        path: 'guide',
+        element: <GuidePage />,
       },
       {
         path: 'profile',
@@ -151,13 +230,33 @@ const routes: RouteObject[] = [
         element: <PublicLayout><PostDetailPage /></PublicLayout>,
       },
       {
+        path: 'reviews/:id/analytics',
+        element: <PublicLayout><PostAnalyticsPage /></PublicLayout>,
+      },
+      {
         path: 'my-posts',
         element: <PublicLayout><MyPostsPage /></PublicLayout>,
       },
-
       {
         path: 'me/saved',
         element: <PublicLayout><MySavedPostsPage /></PublicLayout>,
+      },
+      // Booking routes
+      {
+        path: 'booking',
+        element: <PublicLayout><BookingPage /></PublicLayout>,
+      },
+      {
+        path: 'pricing',
+        element: <PublicLayout><SubscriptionPlansPage /></PublicLayout>,
+      },
+      {
+        path: 'booking/payment-result',
+        element: <PublicLayout><PaymentResultPage /></PublicLayout>,
+      },
+      {
+        path: 'my-bookings',
+        element: <PublicLayout><MyBookingsPage /></PublicLayout>,
       },
       // Group Capture
       {
@@ -185,8 +284,16 @@ const routes: RouteObject[] = [
         element: <PublicLayout><GroupStudioPage /></PublicLayout>,
       },
       {
+        path: 'group/:code/shared-edit',
+        element: <PublicLayout><GroupSharedEditPage /></PublicLayout>,
+      },
+      {
         path: 'group/:code/result',
         element: <PublicLayout><GroupResultPage /></PublicLayout>,
+      },
+      {
+        path: 'group/:code/album',
+        element: <PublicLayout><GroupAlbumPage /></PublicLayout>,
       }
     ]
   },

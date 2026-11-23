@@ -18,11 +18,14 @@ import {
   Trash2,
   MoreHorizontal,
   MessageSquare,
+  Headphones,
+  ShieldAlert,
 } from 'lucide-react'
 import { Dropdown, Modal, message as antMessage } from 'antd'
 import axiosInstance from '@/api/axios'
 import { useAuthStore } from '@/stores/auth.store'
-import { chatboxApi, ChatSessionItem } from '@/api/chatbox.api'
+import { chatboxApi, ChatSessionItem, ChatMode, HandoffCategory } from '@/api/chatbox.api'
+import { useChatSocket } from '@/hooks/useChatSocket'
 import type { Frame } from '@/types/capture.types'
 import './AiFrameAssistant.css'
 
@@ -58,13 +61,14 @@ type PostMetric = 'likes_count' | 'views_count' | 'comments_count'
 
 type AssistantMessage = {
   id: string
-  role: 'assistant' | 'user'
+  role: 'assistant' | 'user' | 'system' | 'admin'
   text: string
   frames?: AssistantFrame[]
   posts?: AssistantPost[]
   metric?: PostMetric
   postRankings?: { metric: PostMetric; posts: AssistantPost[] }[]
   note?: string
+  metadata?: Record<string, any> | null
 }
 
 const QUICK_PROMPTS = [
@@ -247,6 +251,7 @@ export default function AiFrameAssistant() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [sessions, setSessions] = useState<ChatSessionItem[]>([])
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
+  const [currentMode, setCurrentMode] = useState<ChatMode>('ai')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
   const [data, setData] = useState<AssistantData>({ frames: [], posts: [], frameError: false, postError: false })
   const [messages, setMessages] = useState<AssistantMessage[]>([
@@ -257,6 +262,111 @@ export default function AiFrameAssistant() {
   ])
   const didLoad = useRef(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Realtime Socket
+  const { onMessage, onSessionUpdated } = useChatSocket(currentSessionId || undefined)
+
+  useEffect(() => {
+    const unsubMsg = onMessage((msg) => {
+      if (msg.sessionId === currentSessionId) {
+        setMessages((prev) => {
+          // 1. Đã có tin nhắn này theo id từ database
+          if (prev.some((m) => m.id === msg.id)) return prev;
+
+          // 2. Nếu là tin nhắn của User gửi từ client này (đang mang id tạm thời)
+          if (msg.role === 'user') {
+            const tempIdx = prev.findIndex(
+              (m) => m.role === 'user' && m.text === msg.content && m.id.startsWith('client-user-')
+            );
+            if (tempIdx !== -1) {
+              const next = [...prev];
+              next[tempIdx] = {
+                id: msg.id,
+                role: msg.role,
+                text: msg.content,
+                metadata: msg.metadata,
+              };
+              return next;
+            }
+          }
+
+          // 3. Nếu là tin nhắn của Assistant có cùng nội dung đã hiển thị
+          if (msg.role === 'assistant') {
+            if (prev.some((m) => m.role === 'assistant' && (m.id === msg.id || m.text === msg.content))) {
+              return prev;
+            }
+          }
+
+          return [
+            ...prev,
+            {
+              id: msg.id,
+              role: msg.role,
+              text: msg.content,
+              metadata: msg.metadata,
+            },
+          ];
+        });
+      }
+    });
+
+    const unsubSessionUpdated = onSessionUpdated((s) => {
+      if (s.id === currentSessionId) {
+        setCurrentMode(s.mode);
+      }
+    });
+
+    return () => {
+      unsubMsg();
+      unsubSessionUpdated();
+    };
+  }, [currentSessionId, onMessage, onSessionUpdated]);
+
+  async function handleRequestHandoff(category?: HandoffCategory, reason?: string) {
+    let sid = currentSessionId;
+    if (!sid) {
+      if (isAuthenticated) {
+        try {
+          const newSession = await chatboxApi.createSession('Yêu cầu hỗ trợ Admin');
+          setSessions((prev) => [newSession, ...prev]);
+          setCurrentSessionId(newSession.id);
+          sid = newSession.id;
+        } catch (e) {
+          antMessage.error('Không thể tạo phiên chat');
+          return;
+        }
+      } else {
+        antMessage.warning('Vui lòng đăng nhập để kết nối với Admin');
+        navigate('/login');
+        return;
+      }
+    }
+
+    try {
+      setIsLoading(true);
+      await chatboxApi.requestHandoff(sid, category || 'other', reason || 'Khách yêu cầu hỗ trợ');
+      setCurrentMode('waiting_admin');
+      antMessage.success('Đã gửi yêu cầu kết nối Admin thành công!');
+    } catch (e) {
+      antMessage.error('Không thể kết nối Admin lúc này');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleCancelHandoff() {
+    if (!currentSessionId) return;
+    try {
+      setIsLoading(true);
+      await chatboxApi.cancelHandoff(currentSessionId);
+      setCurrentMode('ai');
+      antMessage.info('Đã tiếp tục trò chuyện với AI');
+    } catch (e) {
+      antMessage.error('Không thể hủy kết nối');
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   async function loadSessions() {
     if (!isAuthenticated) return
@@ -276,6 +386,9 @@ export default function AiFrameAssistant() {
     setIsLoading(true)
     try {
       const sessionData = await chatboxApi.getSession(sessionId)
+      if (sessionData) {
+        setCurrentMode(sessionData.mode || 'ai')
+      }
       if (sessionData && sessionData.messages && sessionData.messages.length > 0) {
         const loaded: AssistantMessage[] = sessionData.messages.map((m) => ({
           id: m.id,
@@ -317,6 +430,12 @@ export default function AiFrameAssistant() {
         text: 'Chào bạn, mình là KH AI Studio. Mình có thể gợi ý frame theo số ảnh, cho biết kích thước/layout và tổng hợp bài viết đang có nhiều tương tác.',
       }),
     ])
+  }
+
+  function closeHistoryOnMobile() {
+    if (window.matchMedia('(max-width: 560px)').matches) {
+      setIsExpanded(false)
+    }
   }
 
   async function handleDeleteSingleSession(e: React.MouseEvent, sessionId: string) {
@@ -438,8 +557,9 @@ export default function AiFrameAssistant() {
     const query = rawText.trim()
     if (!query || isLoading) return
 
+    const clientTempId = `client-user-${Date.now()}-${Math.random().toString(36).slice(2)}`
     setInput('')
-    setMessages((current) => [...current, makeMessage({ role: 'user', text: query })])
+    setMessages((current) => [...current, { id: clientTempId, role: 'user', text: query }])
     setIsLoading(true)
 
     try {
@@ -474,16 +594,58 @@ export default function AiFrameAssistant() {
           }
           void loadSessions()
         }
+        if (response.mode) {
+          setCurrentMode(response.mode)
+        }
+
+        // Cập nhật id thật cho tin nhắn user tạm thời nếu có
+        if (response.userMessageId) {
+          setMessages((current) =>
+            current.map((m) =>
+              m.id === clientTempId ? { ...m, id: response.userMessageId! } : m
+            )
+          )
+        }
+
         const providerLabel = response.modelUsed ? ` · ${response.modelUsed}` : ''
-        setMessages((current) => [
-          ...current,
-          {
-            id: response.assistantMessageId || makeMessage({ role: 'assistant', text: '' }).id,
-            role: 'assistant',
-            text: response.reply,
-            note: response.provider ? `Xử lý bởi AI: ${response.provider}${providerLabel}` : undefined,
-          },
-        ])
+        const assistantId = response.assistantMessageId || `assistant-${Date.now()}`
+
+        // Thêm tin nhắn Assistant hoặc cập nhật nếu socket đã thêm trước
+        setMessages((current) => {
+          const alreadyExists = current.some(
+            (m) =>
+              m.id === assistantId ||
+              (m.role === 'assistant' && m.text === response.reply)
+          )
+
+          if (alreadyExists) {
+            return current.map((m) =>
+              m.id === assistantId || (m.role === 'assistant' && m.text === response.reply)
+                ? {
+                    ...m,
+                    id: assistantId,
+                    note: response.provider ? `Xử lý bởi AI: ${response.provider}${providerLabel}` : m.note,
+                    metadata: response.isHandoffSuggestion
+                      ? { type: 'handoff_suggestion', category: response.category, status: 'pending' }
+                      : m.metadata,
+                  }
+                : m
+            )
+          }
+
+          return [
+            ...current,
+            {
+              id: assistantId,
+              role: 'assistant',
+              text: response.reply,
+              metadata: response.isHandoffSuggestion
+                ? { type: 'handoff_suggestion', category: response.category, status: 'pending' }
+                : undefined,
+              note: response.provider ? `Xử lý bởi AI: ${response.provider}${providerLabel}` : undefined,
+            },
+          ]
+        })
       } else {
         throw new Error('Không nhận được câu trả lời từ AI')
       }
@@ -522,13 +684,25 @@ export default function AiFrameAssistant() {
           <header className="ai-assistant-header">
             <div className="ai-assistant-brandmark"><Bot size={21} strokeWidth={2.2} /><span className="ai-assistant-online-dot" /></div>
             <div className="ai-assistant-heading">
-              <div className="ai-assistant-title-row"><strong>KH AI Studio</strong><span className="ai-assistant-version">GEMINI AI</span></div>
+              <div className="ai-assistant-title-row"><strong>KH AI Studio</strong></div>
               <span className="ai-assistant-presence">AI Stylist &amp; Photobooth Copilot · Sẵn sàng</span>
             </div>
             <div className="ai-assistant-header-actions">
               <button
                 type="button"
-                onClick={() => void handleCreateNewSession()}
+                onClick={() => void handleRequestHandoff('other', 'Khách nhấn nút Gặp Admin')}
+                title="Gặp nhân viên hỗ trợ (Admin)"
+                aria-label="Gặp nhân viên hỗ trợ"
+                className={`ai-assistant-icon-button ${currentMode !== 'ai' ? '!text-amber-500' : ''}`}
+              >
+                <Headphones size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleCreateNewSession()
+                  closeHistoryOnMobile()
+                }}
                 title="Tạo hội thoại mới"
                 aria-label="Tạo hội thoại mới"
                 className="ai-assistant-icon-button"
@@ -538,11 +712,18 @@ export default function AiFrameAssistant() {
               <button
                 type="button"
                 onClick={() => setIsExpanded((value) => !value)}
-                title={isExpanded ? 'Thu gọn (Ẩn danh sách)' : 'Mở rộng (Xem các đoạn hội thoại)'}
-                aria-label={isExpanded ? 'Thu gọn' : 'Mở rộng'}
+                title={isExpanded ? 'Quay lại cuộc trò chuyện' : 'Mở lịch sử hội thoại'}
+                aria-label={isExpanded ? 'Quay lại cuộc trò chuyện' : 'Mở lịch sử hội thoại'}
+                aria-expanded={isExpanded}
                 className="ai-assistant-icon-button ai-assistant-expand"
               >
-                {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                <span className="ai-assistant-expand-desktop-icon">
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </span>
+                <span className="ai-assistant-expand-mobile-icon">
+                  {isExpanded ? <ChevronRight size={16} /> : <MessageSquare size={16} />}
+                </span>
+                <span className="ai-assistant-expand-label">{isExpanded ? 'Chat' : 'Lịch sử'}</span>
               </button>
               <button type="button" onClick={() => setIsOpen(false)} title="Đóng chat" aria-label="Đóng chat" className="ai-assistant-icon-button"><X size={19} /></button>
             </div>
@@ -556,7 +737,10 @@ export default function AiFrameAssistant() {
                   <button
                     type="button"
                     className="ai-assistant-new-chat-btn"
-                    onClick={() => void handleCreateNewSession()}
+                    onClick={() => {
+                      void handleCreateNewSession()
+                      closeHistoryOnMobile()
+                    }}
                   >
                     <Plus size={14} /> Đoạn chat mới
                   </button>
@@ -569,13 +753,40 @@ export default function AiFrameAssistant() {
                         <div
                           key={s.id}
                           className={`ai-assistant-session-item${s.id === currentSessionId ? ' ai-assistant-session-item--active' : ''}`}
-                          onClick={() => void selectSession(s.id)}
+                          onClick={() => {
+                            void selectSession(s.id)
+                            closeHistoryOnMobile()
+                          }}
                         >
                           <div className="ai-assistant-session-info">
-                            <MessageSquare size={13} className="shrink-0 text-slate-400" />
-                            <span className="ai-assistant-session-title" title={s.title}>
-                              {s.title || 'Cuộc trò chuyện'}
-                            </span>
+                            <MessageSquare size={13} className="shrink-0 text-slate-400 mt-0.5" />
+                            <div className="flex flex-col min-w-0 flex-1">
+                              <span className="ai-assistant-session-title truncate" title={s.title}>
+                                {s.title || 'Cuộc trò chuyện'}
+                              </span>
+                              <div className="flex items-center gap-1 mt-0.5">
+                                {s.mode === 'admin' && (
+                                  <span className="text-[9px] px-1 py-0.2 bg-emerald-100 text-emerald-700 rounded font-medium">
+                                    Admin
+                                  </span>
+                                )}
+                                {s.mode === 'waiting_admin' && (
+                                  <span className="text-[9px] px-1 py-0.2 bg-amber-100 text-amber-700 rounded font-medium">
+                                    Chờ Admin
+                                  </span>
+                                )}
+                                {s.mode === 'resolved' && (
+                                  <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-700 rounded font-medium">
+                                    Đã xong
+                                  </span>
+                                )}
+                                {s.mode === 'ai' && (
+                                  <span className="text-[9px] px-1 py-0.2 bg-purple-100 text-purple-700 rounded font-medium">
+                                    AI
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
                           <div className="ai-assistant-session-actions">
                             <button
@@ -633,17 +844,67 @@ export default function AiFrameAssistant() {
               </div>
 
               <div className="ai-assistant-messages" ref={scrollRef} aria-live="polite">
-                {messages.map((message) => (
-                  <div key={message.id} className={`ai-assistant-message ai-assistant-message--${message.role}`}>
-                    {message.role === 'assistant' && <div className="ai-assistant-avatar"><Sparkles size={15} fill="currentColor" /></div>}
-                    <div className="ai-assistant-message-content">
-                      <div className="ai-assistant-bubble">
-                        {message.role === 'assistant' ? (
-                          <FormattedAiBubble text={message.text} />
-                        ) : (
-                          message.text
-                        )}
+                {messages.map((message) => {
+                  if (message.role === 'system') {
+                    return (
+                      <div key={message.id} className="text-center my-2.5">
+                        <span className="inline-block px-3 py-1 bg-slate-100 dark:bg-neutral-800 text-slate-500 dark:text-neutral-400 text-[11px] rounded-full shadow-xs">
+                          {message.text}
+                        </span>
                       </div>
+                    )
+                  }
+
+                  if (message.role === 'admin') {
+                    return (
+                      <div key={message.id} className="ai-assistant-message ai-assistant-message--assistant">
+                        <div className="ai-assistant-avatar !bg-indigo-600 text-white">
+                          <Headphones size={15} />
+                        </div>
+                        <div className="ai-assistant-message-content">
+                          <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-bold mb-0.5 block">
+                            Admin hỗ trợ
+                          </span>
+                          <div className="ai-assistant-bubble !bg-indigo-50 dark:!bg-indigo-950/40 !border-indigo-200 dark:!border-indigo-800/60 !text-indigo-950 dark:!text-indigo-100">
+                            {message.text}
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  const isHandoffSuggestion = message.metadata?.type === 'handoff_suggestion' && message.metadata?.status === 'pending'
+
+                  return (
+                    <div key={message.id} className={`ai-assistant-message ai-assistant-message--${message.role}`}>
+                      {message.role === 'assistant' && <div className="ai-assistant-avatar"><Sparkles size={15} fill="currentColor" /></div>}
+                      <div className="ai-assistant-message-content">
+                        <div className="ai-assistant-bubble">
+                          {message.role === 'assistant' ? (
+                            <FormattedAiBubble text={message.text} />
+                          ) : (
+                            message.text
+                          )}
+
+                          {isHandoffSuggestion && (
+                            <div className="mt-2.5 pt-2 border-t border-purple-200 dark:border-purple-800/50 flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleRequestHandoff(message.metadata?.category, message.metadata?.reason)}
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium flex items-center gap-1 shadow-sm transition-colors cursor-pointer"
+                              >
+                                <Headphones size={13} /> Chat với Admin
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCancelHandoff()}
+                                className="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-neutral-700 hover:bg-slate-300 text-slate-700 dark:text-neutral-200 text-xs font-medium transition-colors cursor-pointer"
+                              >
+                                Tiếp tục với AI
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       {message.frames && (
                         <div className="ai-assistant-result-list">
                           {message.frames.map((frame, index) => (
@@ -727,8 +988,9 @@ export default function AiFrameAssistant() {
                       </Dropdown>
                     </div>
                   </div>
-                ))}
-                {isLoading && (
+                )
+              })}
+              {isLoading && (
                   <div className="ai-assistant-thinking">
                     <span />
                     <span />
@@ -743,6 +1005,55 @@ export default function AiFrameAssistant() {
                   {QUICK_PROMPTS.map(({ label, icon: Icon, prompt }) => (
                     <button type="button" key={label} onClick={() => void handleSend(prompt)}><Icon size={13} />{label}</button>
                   ))}
+                </div>
+              )}
+
+              {/* Banner trạng thái kết nối Admin */}
+              {currentMode === 'waiting_admin' && (
+                <div className="mx-3 my-1.5 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 flex items-center justify-between text-xs text-amber-800 dark:text-amber-300 shadow-xs">
+                  <div className="flex items-center gap-1.5 font-medium">
+                    <Headphones size={14} className="animate-pulse text-amber-600" />
+                    <span>Đang kết nối Admin... Vui lòng đợi</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelHandoff()}
+                    className="text-xs text-amber-700 dark:text-amber-400 underline hover:text-amber-900 cursor-pointer"
+                  >
+                    Tiếp tục với AI
+                  </button>
+                </div>
+              )}
+
+              {currentMode === 'admin' && (
+                <div className="mx-3 my-1.5 p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300 font-medium shadow-xs">
+                  <div className="flex items-center gap-1.5 font-medium">
+                    <ShieldAlert size={14} className="text-emerald-600" />
+                    <span>Admin đang trực tiếp hỗ trợ bạn</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCancelHandoff()}
+                    className="text-xs text-emerald-700 dark:text-emerald-400 underline hover:text-emerald-900 font-medium cursor-pointer"
+                  >
+                    Tiếp tục với AI
+                  </button>
+                </div>
+              )}
+
+              {currentMode === 'resolved' && (
+                <div className="mx-3 my-1.5 p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 flex items-center justify-between text-xs text-blue-800 dark:text-blue-300 shadow-xs">
+                  <div className="flex items-center gap-1.5 font-medium">
+                    <Sparkles size={14} className="text-blue-600" />
+                    <span>Cuộc tư vấn với Admin đã hoàn tất</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateNewSession()}
+                    className="text-xs text-blue-700 dark:text-blue-400 underline hover:text-blue-900 font-medium cursor-pointer"
+                  >
+                    + Đoạn chat mới
+                  </button>
                 </div>
               )}
 

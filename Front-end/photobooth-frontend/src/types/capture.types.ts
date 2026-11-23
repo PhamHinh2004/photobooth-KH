@@ -19,6 +19,9 @@ export interface Frame {
   thumbnail_url: string
   aspect_ratio: string
   session_type_supported: string
+  required_tier?: 'free' | 'plus' | 'pro'
+  can_use?: boolean
+  is_locked?: boolean
   layout_config: LayoutConfig
   sort_order: number
   is_active: boolean
@@ -98,15 +101,8 @@ export interface PhotoSticker {
   rotation: number
   outlineColor: string
   outlineWidth: number
+  type?: 'text'
+  fontFamily?: string
+  fontWeight?: number
+  textColor?: string
 }
-
-export interface PhotoEffect {
-  id: string
-  name: string
-  icon: string
-  url: string
-  blendMode: string
-  defaultOpacity: number
-  color: string
-}
-

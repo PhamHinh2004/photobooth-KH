@@ -14,6 +14,9 @@ export class GetFramesQueryDto {
   @IsOptional() @IsEnum(['single', 'group', 'both'])
   sessionType?: string;
 
+  @IsOptional() @IsEnum(['free', 'plus', 'pro'])
+  tier?: 'free' | 'plus' | 'pro';
+
   @IsOptional() 
   @Type(() => Number)
   @IsNumber() 

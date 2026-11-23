@@ -42,11 +42,35 @@ export default function FeedPage() {
     setCurrentPage(1);
   };
 
-  const stats = {
-    rating: 4.9,
-    views: '35.2K+',
-    satisfaction: '98.6%',
-  };
+  const [stats, setStats] = useState<{ rating: number; views: string; satisfaction: string }>({
+    rating: 5.0,
+    views: '0',
+    satisfaction: '100%',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStats() {
+      try {
+        const data = await socialApi.getFeedStats();
+        if (!cancelled && data) {
+          setStats(data);
+        }
+      } catch (error) {
+        console.error('Failed to load feed stats', error);
+      }
+    }
+    loadStats();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Đảm bảo thứ tự hiển thị luôn ưu tiên Top 1 -> Top 10 xu hướng lên trước, sau đó đến bài mới nhất
+  const sortedFeed = [...feed].sort((a, b) => {
+    const rankA = a.is_trending && a.trending_rank ? a.trending_rank : 999999;
+    const rankB = b.is_trending && b.trending_rank ? b.trending_rank : 999999;
+    if (rankA !== rankB) return rankA - rankB;
+    return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+  });
 
   return (
     <div className="min-h-screen pb-16">
@@ -65,7 +89,7 @@ export default function FeedPage() {
           <div className="flex justify-center py-20">
             <Spin size="large" />
           </div>
-        ) : feed.length === 0 ? (
+        ) : sortedFeed.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-2xl border border-zinc-100 shadow-sm">
             <div className="text-4xl mb-4">📸</div>
             <h3 className="text-lg font-bold text-zinc-800 mb-2">Chưa có đánh giá nào</h3>
@@ -73,7 +97,7 @@ export default function FeedPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-            {feed.slice(0, PAGE_SIZE).map((post) => (
+            {sortedFeed.slice(0, PAGE_SIZE).map((post) => (
               <PostCard key={post.id} post={post} />
             ))}
           </div>

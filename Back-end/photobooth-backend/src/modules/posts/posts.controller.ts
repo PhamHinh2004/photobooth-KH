@@ -41,6 +41,18 @@ export class PostsController {
     return this.postsService.create({ ...createPostDto, account_id: user.id });
   }
 
+  @ApiOperation({ summary: 'Recalculate all trending ranks (fix stale data)' })
+  @Get('sync-ranks')
+  syncRanks() {
+    return this.postsService.recalculateAllRanks();
+  }
+
+  @ApiOperation({ summary: 'Get feed stats for hero banner' })
+  @Get('feed-stats')
+  getFeedStats() {
+    return this.postsService.getFeedStats();
+  }
+
   @ApiOperation({ summary: 'Get feed' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -162,6 +174,7 @@ export class PostsController {
     return this.postsService.getUserInteractions(user.id);
   }
 
+
   @Public()
   @Get(':id/share')
   async sharePreview(@Param('id') id: string, @Res() response: Response) {
@@ -197,6 +210,39 @@ export class PostsController {
     <noscript><a href="${escapeHtml(postUrl)}">Mở bài viết</a></noscript>
   </body>
 </html>`);
+  }
+
+  @ApiOperation({ summary: 'Get post analytics (owner only)' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/analytics')
+  getPostAnalytics(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.postsService.getPostAnalytics(id, user.id);
+  }
+
+  @ApiOperation({ summary: 'Simulate trending status for test' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/simulate-trending')
+  simulateTrending(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.postsService.simulateTrending(id, user.id);
+  }
+
+  @ApiOperation({ summary: 'Reset trending status for test' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/reset-trending')
+  resetTrending(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.postsService.resetTrending(id, user.id);
   }
 
   @ApiOperation({ summary: 'Get post by id' })
@@ -237,6 +283,28 @@ export class PostsController {
     @CurrentUser() user: { id: string },
   ) {
     return this.postsService.toggleSave(id, user.id);
+  }
+
+  @ApiOperation({ summary: 'Ghi nhận 1 lượt áp dụng khung từ bài viết để chụp ảnh' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/apply-frame')
+  recordFrameApplied(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.postsService.recordFrameApplied(id, user.id);
+  }
+
+  @ApiOperation({ summary: 'Ẩn hoặc hiện lại bài viết của chính mình' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Patch(':id/toggle-hide')
+  toggleHide(
+    @Param('id') id: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    return this.postsService.toggleHide(id, user.id);
   }
 
   @ApiOperation({ summary: 'Update a post' })

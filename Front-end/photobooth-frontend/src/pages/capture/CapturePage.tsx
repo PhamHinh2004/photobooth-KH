@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Spin, Modal, Input, Rate } from 'antd'
+import { ConfigProvider, Spin, Modal, Input, Rate } from 'antd'
+import './CapturePage.css'
 import { useAuthStore } from '@/stores/auth.store'
 import {
   getCustomerByAccountId,
+  getFrameById,
   savePhoto,
   saveRecording,
   saveGif,
@@ -27,8 +29,12 @@ export default function CapturePage() {
   const location = useLocation()
   const { user, isAuthenticated } = useAuthStore()
 
-  const initialFrameId = location.state?.initialFrameId as string | undefined
-  const initialFrame = location.state?.initialFrame as Frame | undefined
+  const queryFrameId = new URLSearchParams(location.search).get('frameId');
+  const initialFrameId = location.state?.initialFrameId as string | undefined;
+  const targetFrameId = queryFrameId || initialFrameId;
+  const initialFrame = location.state?.initialFrame as Frame | undefined;
+  const sourcePostId = location.state?.sourcePostId as string | undefined;
+  const [frameLoading, setFrameLoading] = useState(false);
 
   const [step, setStep] = useState<'package-select' | 'frame-select' | 'capturing' | 'review' | 'filter' | 'result'>(
     initialFrameId ? 'frame-select' : initialFrame ? 'capturing' : 'package-select'
@@ -86,6 +92,8 @@ export default function CapturePage() {
 
   // Track whether history entries have been pushed (to avoid duplicates)
   const historyPushedRef = useRef(false)
+  // Track whether upload has started to prevent multiple uploads
+  const uploadStartedRef = useRef(false)
 
   // Steps ordered list for navigation
   const STEP_KEYS = ['package-select', 'frame-select', 'capturing', 'review', 'filter', 'result'] as const
@@ -142,6 +150,10 @@ export default function CapturePage() {
   }, [step])
 
   useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [step])
+
+  useEffect(() => {
     if (!isAuthenticated || !user) {
       navigate('/login', { replace: true })
       return
@@ -168,6 +180,43 @@ export default function CapturePage() {
     setSelectedPackage(matchingPackage || PACKAGE_OPTIONS[0])
     setStep('frame-select')
   }, [initialFrame, initialFrameId])
+
+  // Tự động tải khung ảnh và chuyển ngay vào phiên chụp đơn khi đến từ thông báo (?frameId=...)
+  useEffect(() => {
+    const frameIdToLoad = new URLSearchParams(location.search).get('frameId') || location.state?.initialFrameId;
+    if (!frameIdToLoad) return;
+    if (selectedFrame?.id === frameIdToLoad) return;
+
+    let isMounted = true;
+    setFrameLoading(true);
+
+    getFrameById(frameIdToLoad)
+      .then((frame) => {
+        if (!isMounted || !frame) return;
+
+        let matchedPackage = PACKAGE_OPTIONS.find((p) => p.id === frame.aspect_ratio);
+        if (!matchedPackage && frame.layout_config?.slots) {
+          matchedPackage = PACKAGE_OPTIONS.find((p) => p.slotsCount === frame.layout_config.slots.length);
+        }
+        if (!matchedPackage) {
+          matchedPackage = PACKAGE_OPTIONS[0];
+        }
+
+        setSelectedPackage(matchedPackage);
+        setSelectedFrame(frame);
+        setStep('capturing');
+      })
+      .catch((err) => {
+        console.error('Không tải được khung ảnh từ thông báo:', err);
+      })
+      .finally(() => {
+        if (isMounted) setFrameLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [location.search, location.state?.initialFrameId]);
 
   function handleSelectPackage(pkg: PackageOption) {
     setSelectedPackage(pkg)
@@ -206,7 +255,7 @@ export default function CapturePage() {
     setStep('filter')
   }
 
-  function handleFilterComplete(processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, _filter: FilterPreset, _bgColor: string) {
+  function handleFilterComplete(processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, _filter: FilterPreset) {
     processedCanvas.toBlob((pBlob) => {
       if (pBlob) setProcessedPhotoBlob(pBlob)
       originalCanvas.toBlob((oBlob) => {
@@ -219,6 +268,10 @@ export default function CapturePage() {
   // Handle Parallel Uploads in Result Step
   useEffect(() => {
     if (step === 'result' && customerId && user && processedPhotoBlob && originalPhotoBlob) {
+      // Prevent multiple uploads - upload only once per session
+      if (uploadStartedRef.current) return
+      uploadStartedRef.current = true
+
       const performUpload = async () => {
         setIsUploading(true)
         setUploadError(null)
@@ -266,6 +319,15 @@ export default function CapturePage() {
 
           const sessionResult = await createSessionResult(sessionPayload)
           setCreatedSessionId(sessionResult.id)
+
+          // Ghi nhận 1 lượt áp dụng khung nếu người dùng đến từ nút Áp Dụng Khung của 1 bài viết
+          if (sourcePostId) {
+            try {
+              await socialApi.recordApplyFrame(sourcePostId)
+            } catch (applyErr) {
+              console.warn('Không thể ghi nhận lượt áp dụng khung:', applyErr)
+            }
+          }
 
           // Đồng bộ vào lịch sử chụp (photo_sessions) để hiện trong Profile
           if (photoRes?.processed_file_url) {
@@ -334,9 +396,9 @@ export default function CapturePage() {
 
   return (
     <div
-      className="min-h-screen flex flex-col pt-24 md:pt-28 pb-12"
+      className="solo-capture-font min-h-screen flex flex-col pt-24 md:pt-28 pb-12"
       style={{
-        fontFamily: "'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif",
+        fontFamily: 'Arial, Helvetica, sans-serif',
         backgroundColor: '#f8f9fa',
         backgroundImage: `
           radial-gradient(1200px circle at 0% 0%, rgba(255, 0, 255, 0.05) 0%, transparent 60%),
@@ -428,18 +490,25 @@ export default function CapturePage() {
 
         {!customerLoading && !customerError && (
           <div className="min-h-[500px]">
-            {step === 'package-select' && (
-              <PackageSelector onSelectPackage={handleSelectPackage} />
-            )}
+            {frameLoading ? (
+              <div className="flex flex-col items-center justify-center py-24 gap-3 bg-white/70 backdrop-blur-sm rounded-3xl border border-gray-100 shadow-sm">
+                <Spin size="large" />
+                <p className="text-sm text-gray-600 font-medium">Đang chuẩn bị phòng chụp đơn với khung ảnh...</p>
+              </div>
+            ) : (
+              <>
+                {step === 'package-select' && (
+                  <PackageSelector onSelectPackage={handleSelectPackage} />
+                )}
 
-            {step === 'frame-select' && (
-              <FrameSelector
-                selectedPackage={selectedPackage}
-                initialFrameId={initialFrameId}
-                onSelect={handleSelectFrame}
-                onBack={() => handleStepBack('frame-select')}
-              />
-            )}
+                {step === 'frame-select' && (
+                  <FrameSelector
+                    selectedPackage={selectedPackage}
+                    initialFrameId={targetFrameId}
+                    onSelect={handleSelectFrame}
+                    onBack={() => handleStepBack('frame-select')}
+                  />
+                )}
 
             {step === 'capturing' && selectedPackage && selectedFrame && (
               <CameraCapture
@@ -450,9 +519,10 @@ export default function CapturePage() {
               />
             )}
 
-            {step === 'review' && (
+            {step === 'review' && selectedFrame && (
               <ReviewScreen
                 photos={capturedPhotos}
+                frame={selectedFrame}
                 onPhotosChange={setCapturedPhotos}
                 onRetake={() => setStep('capturing')}
                 onNext={handleReviewComplete}
@@ -463,6 +533,7 @@ export default function CapturePage() {
               <FilterScreen
                 photos={capturedPhotos}
                 frame={selectedFrame}
+                enableBackgroundRemoval
                 onBack={() => setStep('review')}
                 onNext={handleFilterComplete}
               />
@@ -525,6 +596,7 @@ export default function CapturePage() {
                           setUploadedResults({ photo: null, recording: null, gif: null })
                           setCreatedSessionId(null)
                           setShareError(null)
+                          uploadStartedRef.current = false // Reset upload flag for new session
                         }}
                         className="px-8 py-3 rounded-full border-2 border-[#FF00FF] text-[#FF00FF] font-bold hover:bg-[#FF00FF] hover:text-white transition-all cursor-pointer"
                       >
@@ -542,74 +614,78 @@ export default function CapturePage() {
                 ) : null}
               </div>
             )}
+              </>
+            )}
           </div>
         )}
       </main>
 
-      <Modal
-        title="Chia Sẻ Lên Feed"
-        open={isShareModalOpen}
-        onCancel={() => setIsShareModalOpen(false)}
-        onOk={handleShareToFeed}
-        confirmLoading={isSharing}
-        okText="Gửi"
-        cancelText="Hủy"
-        okButtonProps={{ className: "bg-[#FF00FF] hover:bg-[#D500D5] border-none" }}
-      >
-        <div className="flex flex-col gap-4 mt-4">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-gray-700">Đánh giá Frame:</span>
-            <Rate value={frameRating} onChange={setFrameRating} className="text-[#FF00FF]" />
+      <ConfigProvider theme={{ token: { fontFamily: 'Arial, Helvetica, sans-serif' } }}>
+        <Modal
+          title="Chia Sẻ Lên Feed"
+          open={isShareModalOpen}
+          onCancel={() => setIsShareModalOpen(false)}
+          onOk={handleShareToFeed}
+          confirmLoading={isSharing}
+          okText="Gửi"
+          cancelText="Hủy"
+          okButtonProps={{ className: "bg-[#FF00FF] hover:bg-[#D500D5] border-none" }}
+        >
+          <div className="flex flex-col gap-4 mt-4">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-gray-700">Đánh giá Frame:</span>
+              <Rate value={frameRating} onChange={setFrameRating} className="text-[#FF00FF]" />
+            </div>
+            <Input.TextArea
+              value={captionText}
+              onChange={(e) => setCaptionText(e.target.value)}
+              placeholder="Viết cảm nghĩ của bạn về bức ảnh này..."
+              autoSize={{ minRows: 3, maxRows: 6 }}
+            />
           </div>
-          <Input.TextArea
-            value={captionText}
-            onChange={(e) => setCaptionText(e.target.value)}
-            placeholder="Viết cảm nghĩ của bạn về bức ảnh này..."
-            autoSize={{ minRows: 3, maxRows: 6 }}
-          />
-        </div>
-        {shareError && <p className="text-red-500 mt-2 text-sm">{shareError}</p>}
-      </Modal>
+          {shareError && <p className="text-red-500 mt-2 text-sm">{shareError}</p>}
+        </Modal>
 
-      {/* Cancel Confirmation Modal */}
-      <Modal
-        title={null}
-        open={isCancelModalOpen}
-        onCancel={() => {
-          setIsCancelModalOpen(false)
-          setPendingBackStep(null)
-        }}
-        footer={null}
-        centered
-        width={420}
-      >
-        <div className="flex flex-col items-center text-center py-4">
-          <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
-            <span className="text-3xl">⚠️</span>
+        {/* Cancel Confirmation Modal */}
+        <Modal
+          title={null}
+          open={isCancelModalOpen}
+          onCancel={() => {
+            setIsCancelModalOpen(false)
+            setPendingBackStep(null)
+          }}
+          footer={null}
+          centered
+          width={420}
+        >
+          <div className="flex flex-col items-center text-center py-4">
+            <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
+              <span className="text-3xl">⚠️</span>
+            </div>
+            <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
+            <p className="text-gray-500 text-sm mb-6 max-w-xs">
+              Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?
+            </p>
+            <div className="flex gap-3 w-full">
+              <button
+                onClick={() => {
+                  setIsCancelModalOpen(false)
+                  setPendingBackStep(null)
+                }}
+                className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
+              >
+                Tiếp Tục Chụp
+              </button>
+              <button
+                onClick={confirmCancelAndGoBack}
+                className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
+              >
+                Hủy &amp; Quay Lại
+              </button>
+            </div>
           </div>
-          <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
-          <p className="text-gray-500 text-sm mb-6 max-w-xs">
-            Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?
-          </p>
-          <div className="flex gap-3 w-full">
-            <button
-              onClick={() => {
-                setIsCancelModalOpen(false)
-                setPendingBackStep(null)
-              }}
-              className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
-            >
-              Tiếp Tục Chụp
-            </button>
-            <button
-              onClick={confirmCancelAndGoBack}
-              className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
-            >
-              Hủy &amp; Quay Lại
-            </button>
-          </div>
-        </div>
-      </Modal>
+        </Modal>
+      </ConfigProvider>
     </div>
   )
 }
