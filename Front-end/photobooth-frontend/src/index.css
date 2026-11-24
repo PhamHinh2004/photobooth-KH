@@ -338,3 +338,103 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
+
+/* ===========================
+   Booking Booth & Modern UI Animations
+=========================== */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes boothStepEnter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes boothCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes boothQrReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes boothOrbitSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-booth-enter {
+  animation: boothStepEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-booth-card {
+  animation: boothCardRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-qr-reveal {
+  animation: boothQrReveal 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-booth-orbit {
+  animation: boothOrbitSpin 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .animate-booth-enter,
+  .animate-booth-card,
+  .animate-qr-reveal,
+  .animate-booth-orbit {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .booth-no-print {
+    display: none !important;
+  }
+  .booth-print-only {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100vh;
+    background: #ffffff !important;
+  }
+}

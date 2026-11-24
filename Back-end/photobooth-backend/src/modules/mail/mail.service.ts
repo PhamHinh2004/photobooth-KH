@@ -11,6 +11,8 @@ export interface SendAlbumReadyEmailOptions {
   toEmail: string;
   recipientName: string;
   roomCode: string;
+  sourceType?: 'room' | 'booking';
+  eventName?: string;
   albumUrl: string;
   driveFolderUrl?: string | null;
   expiresAt: Date;
@@ -96,8 +98,12 @@ export class MailService {
     const primaryCtaLabel = options.driveFolderUrl
       ? 'Mở thư mục Google Drive'
       : 'Mở album và tải ảnh';
+    const isBooking = options.sourceType === 'booking';
+    const safeEventName = options.eventName ? escapeHtml(options.eventName) : 'sự kiện của bạn';
 
-    const subject = `Kỷ niệm nhóm của bạn đã sẵn sàng | KH Booth #${options.roomCode}`;
+    const subject = isBooking
+      ? `Album sự kiện ${options.eventName || ''} đã sẵn sàng | KH Booth #${options.roomCode}`.replace(/\s+/g, ' ').trim()
+      : `Kỷ niệm nhóm của bạn đã sẵn sàng | KH Booth #${options.roomCode}`;
     const mediaRows = [
       `<tr><td width="32" style="padding:7px 0;font-size:17px;vertical-align:top;">📸</td><td style="padding:7px 0;color:#334155;font-size:14px;line-height:21px;"><strong style="color:#172033;">${options.photoCount}</strong> ảnh kỷ niệm đã hoàn thiện</td></tr>`,
       ...(options.hasVideo
@@ -192,16 +198,19 @@ export class MailService {
               <tr>
                 <td align="center" bgcolor="#7954e8" style="padding:30px 24px 32px;background-color:#7954e8;background-image:linear-gradient(120deg,#635bdf 0%,#8c4de8 52%,#e84f9b 100%);">
                   <p style="margin:0 0 14px;color:#ffffff;font-size:13px;font-weight:bold;letter-spacing:2px;">KH BOOTH</p>
-                  <p style="margin:0;color:#ffffff;font-size:25px;line-height:32px;font-weight:bold;">Kỷ niệm của bạn đã sẵn sàng</p>
-                  <p style="margin:10px 0 0;color:#f5edff;font-size:14px;line-height:22px;">Album buổi chụp nhóm đã được lưu thành công</p>
+                  <p style="margin:0;color:#ffffff;font-size:25px;line-height:32px;font-weight:bold;">${isBooking ? 'Album sự kiện đã sẵn sàng' : 'Kỷ niệm của bạn đã sẵn sàng'}</p>
+                  <p style="margin:10px 0 0;color:#f5edff;font-size:14px;line-height:22px;">${isBooking ? `Album ảnh & video sự kiện ${safeEventName} đã được lưu thành công` : 'Album buổi chụp nhóm đã được lưu thành công'}</p>
                 </td>
               </tr>
               <tr>
                 <td style="padding:32px 30px 12px;">
                   <p style="margin:0 0 12px;color:#20283a;font-size:16px;line-height:24px;">Xin chào <strong>${recipientName}</strong>,</p>
                   <p style="margin:0;color:#566176;font-size:14px;line-height:23px;">
-                    Cảm ơn bạn và mọi người đã cùng tạo nên những khoảnh khắc thật vui tại KH Booth.
-                    Album của phòng <strong style="color:#7045d8;">#${roomCode}</strong> đã sẵn sàng để cả nhóm xem và tải về.
+                    ${
+                      isBooking
+                        ? `Cảm ơn bạn đã tin tưởng đồng hành cùng KH Booth trong sự kiện <strong style="color:#7045d8;">${safeEventName}</strong> (<strong style="color:#7045d8;">#${roomCode}</strong>). Toàn bộ ảnh và video đã được bàn giao lên Google Drive để bạn xem và tải về.`
+                        : `Cảm ơn bạn và mọi người đã cùng tạo nên những khoảnh khắc thật vui tại KH Booth. Album của phòng <strong style="color:#7045d8;">#${roomCode}</strong> đã sẵn sàng để cả nhóm xem và tải về.`
+                    }
                   </p>
                 </td>
               </tr>
@@ -275,7 +284,9 @@ export class MailService {
     const text = [
       `Xin chào ${options.recipientName},`,
       '',
-      `Album kỷ niệm phòng #${options.roomCode} tại KH Booth đã sẵn sàng.`,
+      isBooking
+        ? `Album sự kiện ${options.eventName || ''} (${options.roomCode}) tại KH Booth đã sẵn sàng.`
+        : `Album kỷ niệm phòng #${options.roomCode} tại KH Booth đã sẵn sàng.`,
       `Trong album có ${options.photoCount} ảnh${options.hasVideo ? ', 1 video hậu trường' : ''}${options.hasGif ? ', 1 ảnh động GIF' : ''}.`,
       '',
       `Mở album Google Drive: ${options.driveFolderUrl || options.albumUrl}`,

@@ -40,6 +40,16 @@ export class UpdateFrameDto {
   @IsBoolean()
   is_active?: boolean;
 
+  @ApiPropertyOptional({ description: 'Frame thiết kế riêng cho đơn đặt lịch (ẩn khỏi thư viện công cộng)' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value as boolean | undefined;
+  })
+  @IsBoolean()
+  is_booking_only?: boolean;
+
   @ApiPropertyOptional({
     description: 'Cấu hình canvas và các ô slot ảnh. Có thể gửi dạng JSON string hoặc Object',
     example: '{"canvas_width":1024,"canvas_height":1536,"slots":[{"x":50,"y":50,"width":400,"height":600}]}',

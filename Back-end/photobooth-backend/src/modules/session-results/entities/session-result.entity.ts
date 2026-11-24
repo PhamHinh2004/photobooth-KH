@@ -6,12 +6,14 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Account } from '../../accounts/entities/account.entity';
 import { Photo } from '../../photos/entities/photo.entity';
 import { Recording } from '../../recordings/entities/recording.entity';
 import { Gif } from '../../gifs/entities/gif.entity';
 import { Room } from '../../rooms/entities/room.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
 
 export enum SessionType {
   SINGLE = 'single',
@@ -67,6 +69,14 @@ export class SessionResult {
   @ManyToOne(() => Room, { nullable: true })
   @JoinColumn({ name: 'room_id' })
   room: Room | null;
+
+  @Index('idx_session_results_booking_id')
+  @Column({ type: 'uuid', nullable: true })
+  booking_id: string | null;
+
+  @ManyToOne(() => Booking, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'booking_id' })
+  booking: Booking | null;
 
   @Column({ type: 'enum', enum: SessionResultStatus, default: SessionResultStatus.PENDING })
   status: SessionResultStatus;

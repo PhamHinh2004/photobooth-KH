@@ -5,9 +5,11 @@ import {
   ManyToOne,
   CreateDateColumn,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { Account } from '../../accounts/entities/account.entity';
 import { Frame } from '../../frames/entities/frame.entity';
+import { Booking } from '../../bookings/entities/booking.entity';
 
 export enum PhotoType {
   CAPTURE = 'capture',
@@ -59,6 +61,14 @@ export class Photo {
 
   @Column({ type: 'varchar', nullable: true })
   frame_id: string | null;
+
+  @ManyToOne(() => Booking, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'booking_id' })
+  booking?: Booking | null;
+
+  @Index('idx_photo_booking_id')
+  @Column({ type: 'uuid', nullable: true })
+  booking_id: string | null;
 
   @Column({ type: 'enum', enum: MediaType })
   media_type: MediaType;

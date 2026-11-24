@@ -6,11 +6,13 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 import { Booking } from './booking.entity';
 import { Frame } from '../../frames/entities/frame.entity';
 
 @Entity('booking_frame')
+@Index(['booking_id', 'sort_order'])
 export class BookingFrame {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -29,6 +31,10 @@ export class BookingFrame {
   @ManyToOne(() => Frame, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'approved_frame_id' })
   approved_frame: Frame | null;
+
+  /** Thứ tự hiển thị frame trong Booth của ca booking */
+  @Column({ type: 'int', default: 0 })
+  sort_order: number;
 
   /** Hạn chốt frame trước ngày sự kiện */
   @Column({ type: 'timestamptz', nullable: true })

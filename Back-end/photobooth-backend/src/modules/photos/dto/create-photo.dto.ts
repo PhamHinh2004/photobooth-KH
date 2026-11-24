@@ -2,8 +2,13 @@ import { IsUUID, IsOptional, IsEnum } from 'class-validator';
 import { MediaType } from '../entities/photo.entity';
 
 export class CreatePhotoDto {
+  @IsOptional()
   @IsUUID()
-  accountId: string;
+  accountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
 
   @IsOptional()
   @IsUUID()
@@ -11,6 +16,4 @@ export class CreatePhotoDto {
 
   @IsEnum(MediaType)
   mediaType: MediaType;
-
-
 }

@@ -1,4 +1,6 @@
 import axiosInstance from './axios'
+import type { Frame, GifRecord, PhotoRecord, RecordingRecord } from '@/types/capture.types'
+import type { AdminDriveExportItem, DriveShareMode } from './driveExports.admin.api'
 
 export interface CalculatePricePayload {
   start_at: string
@@ -82,11 +84,33 @@ export interface BookingResponse {
   cancel_reason: string | null
   created_at: string
   updated_at: string
+  sessions_count?: number
+  drive_export?: Pick<
+    AdminDriveExportItem,
+    | 'id'
+    | 'sourceType'
+    | 'sourceId'
+    | 'status'
+    | 'shareMode'
+    | 'sharedEmails'
+    | 'unsharedEmails'
+    | 'driveFolderUrl'
+    | 'totalFiles'
+    | 'uploadedFiles'
+    | 'error'
+    | 'expiresAt'
+    | 'deletedAt'
+    | 'createdAt'
+    | 'finishedAt'
+  > | null
   booking_addons?: BookingAddonResponse[]
   booking_frames?: Array<{
     id: string
+    booking_id?: string
     approved_frame_id: string
-    approved_frame?: { id: string; name?: string; thumbnail_url?: string }
+    sort_order?: number
+    due_at?: string | null
+    approved_frame?: Frame | null
   }>
   payment?: {
     id: string
@@ -129,6 +153,64 @@ export interface OccupiedSlotResponse {
   status: 'holding' | 'booked'
   label: string
   expires_at?: string
+}
+
+export interface BookingBoothResponse {
+  booking: BookingResponse
+  frames: Frame[]
+  can_capture: boolean
+  capture_blocked_reason: string | null
+  capture_window?: {
+    opens_at: string
+    closes_at: string
+    early_minutes: number
+    grace_minutes: number
+    is_before_window: boolean
+    is_after_window: boolean
+    is_within_window: boolean
+    ms_until_open: number
+  }
+  stats: {
+    frame_count: number
+    total_sessions: number
+    last_captured_at: string | null
+  }
+}
+
+export interface BookingSessionItem {
+  id: string
+  booking_id: string | null
+  session_type: 'single' | 'group'
+  status: string
+  created_at: string
+  photo?: (PhotoRecord & { frame?: Frame | null }) | null
+  recording?: RecordingRecord | null
+  gif?: GifRecord | null
+}
+
+export interface BookingSessionsResponse {
+  booking_id: string
+  summary: {
+    total_sessions: number
+    total_photos: number
+    total_recordings: number
+    total_gifs: number
+  }
+  data: BookingSessionItem[]
+}
+
+export const BOOKING_CAPTURE_EARLY_MINUTES = 15
+export const BOOKING_CAPTURE_GRACE_MINUTES = 15
+
+export function formatTimeRemainingShort(ms: number): string {
+  const totalSecs = Math.max(0, Math.ceil(ms / 1000))
+  const days = Math.floor(totalSecs / 86400)
+  const hours = Math.floor((totalSecs % 86400) / 3600)
+  const mins = Math.floor((totalSecs % 3600) / 60)
+  const secs = totalSecs % 60
+  if (days > 0) return `${days} ngày ${hours} giờ`
+  if (hours > 0) return `${hours} giờ ${mins} phút`
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
 export interface QueryBookingParams {
@@ -221,7 +303,13 @@ export const bookingApi = {
 
   updateAdminBookingStatus: async (
     id: string,
-    payload: { status?: BookingResponse['status']; album_delivered?: boolean; note?: string },
+    payload: {
+      status?: BookingResponse['status']
+      album_delivered?: boolean
+      share_mode?: DriveShareMode
+      auto_export_drive?: boolean
+      note?: string
+    },
   ): Promise<BookingResponse> => {
     const res = await axiosInstance.patch(`/bookings/admin/${id}/status`, payload)
     return res.data
@@ -302,6 +390,45 @@ export const bookingApi = {
     }
   }> => {
     const res = await axiosInstance.get('/bookings/admin/merchant')
+    return res.data
+  },
+
+  setAdminBookingFrames: async (
+    bookingId: string,
+    payload: { frame_ids: string[]; due_at?: string },
+  ): Promise<BookingResponse> => {
+    const res = await axiosInstance.put(`/bookings/admin/${bookingId}/frames`, payload)
+    return res.data
+  },
+
+  addAdminBookingFrame: async (
+    bookingId: string,
+    payload: { frame_id: string; due_at?: string },
+  ): Promise<BookingResponse> => {
+    const res = await axiosInstance.post(`/bookings/admin/${bookingId}/frames`, payload)
+    return res.data
+  },
+
+  removeAdminBookingFrame: async (
+    bookingId: string,
+    frameId: string,
+  ): Promise<BookingResponse> => {
+    const res = await axiosInstance.delete(`/bookings/admin/${bookingId}/frames/${frameId}`)
+    return res.data
+  },
+
+  getAdminBookingBooth: async (bookingId: string): Promise<BookingBoothResponse> => {
+    const res = await axiosInstance.get(`/bookings/admin/${bookingId}/booth`)
+    return res.data
+  },
+
+  startAdminBookingBooth: async (bookingId: string): Promise<BookingBoothResponse> => {
+    const res = await axiosInstance.post(`/bookings/admin/${bookingId}/booth/start`)
+    return res.data
+  },
+
+  getAdminBookingSessions: async (bookingId: string): Promise<BookingSessionsResponse> => {
+    const res = await axiosInstance.get(`/bookings/admin/${bookingId}/sessions`)
     return res.data
   },
 }

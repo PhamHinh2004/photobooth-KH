@@ -120,6 +120,35 @@ export class DriveExportsService {
     }
   }
 
+  @OnEvent('booking.album_delivered')
+  async onBookingAlbumDelivered(payload: {
+    bookingId: string;
+    adminId?: string;
+    shareMode?: DriveShareMode;
+  }) {
+    try {
+      if (!payload?.bookingId) return;
+      const booking = await this.bookingRepo.findOne({
+        where: { id: payload.bookingId },
+        relations: { account: true },
+      });
+      if (!booking) return;
+
+      const requestedBy = payload.adminId || booking.account_id;
+      const targetEmail = (booking.email || booking.account?.email || '').trim().toLowerCase();
+      const canShareMember = this.isGoogleCompatibleEmail(booking.account, targetEmail);
+      const effectiveShareMode =
+        payload.shareMode || (canShareMember ? DriveShareMode.MEMBERS : DriveShareMode.LINK);
+
+      await this.requestInternal('booking', booking.id, requestedBy, effectiveShareMode);
+    } catch (err: any) {
+      this.logger.error(
+        `Lỗi kích hoạt Drive export khi bàn giao booking ${payload?.bookingId}: ${err?.message}`,
+        err?.stack,
+      );
+    }
+  }
+
   async requestByUser(
     sourceType: DriveExportSourceType,
     sourceId: string,
@@ -600,7 +629,71 @@ export class DriveExportsService {
       return entries;
     }
 
-    return [];
+    const booking = await this.bookingRepo.findOne({ where: { id: rec.source_id } });
+    const bookingCode = `BK-${(booking?.id || rec.source_id).slice(0, 8).toUpperCase()}`;
+    const sessionResults = await this.sessionResultRepo.find({
+      where: { booking_id: rec.source_id },
+      relations: { photo: true, recording: true, gif: true },
+      order: { created_at: 'ASC' },
+    });
+
+    const entries: MediaEntry[] = [];
+    const seenKeys = new Set<string>();
+    let photoIdx = 0;
+    let videoIdx = 0;
+    let gifIdx = 0;
+
+    for (const sr of sessionResults) {
+      const photoUrl = sr.photo?.processed_file_url;
+      if (photoUrl) {
+        const key = toKey(photoUrl);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          photoIdx += 1;
+          const ext = extractExtFromUrl(photoUrl, 'png');
+          entries.push({
+            url: photoUrl,
+            key,
+            fileName: `${String(photoIdx).padStart(3, '0')}_${bookingCode}_Photo.${ext}`,
+            mimeType: mimeFromExt(ext),
+          });
+        }
+      }
+
+      const recordingUrl = sr.recording?.file_url;
+      if (recordingUrl) {
+        const key = toKey(recordingUrl);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          videoIdx += 1;
+          const ext = extractExtFromUrl(recordingUrl, 'webm');
+          entries.push({
+            url: recordingUrl,
+            key,
+            fileName: `${String(videoIdx).padStart(3, '0')}_${bookingCode}_Video.${ext}`,
+            mimeType: mimeFromExt(ext),
+          });
+        }
+      }
+
+      const gifUrl = sr.gif?.image_url;
+      if (gifUrl) {
+        const key = toKey(gifUrl);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          gifIdx += 1;
+          const ext = extractExtFromUrl(gifUrl, 'gif');
+          entries.push({
+            url: gifUrl,
+            key,
+            fileName: `${String(gifIdx).padStart(3, '0')}_${bookingCode}_GIF.${ext}`,
+            mimeType: mimeFromExt(ext),
+          });
+        }
+      }
+    }
+
+    return entries;
   }
 
   private isGoogleCompatibleEmail(account?: Account | null, rawEmail?: string | null): boolean {
@@ -667,6 +760,12 @@ export class DriveExportsService {
         } else {
           unsharedEmails.push(email);
         }
+      }
+
+      // Nếu không cấp quyền được qua email Google (vd: Yahoo/Outlook/domain riêng) -> tự mở link xem để khách mở được ngay
+      if (sharedEmails.length === 0) {
+        await this.driveClient.shareAnyone(folderId);
+        rec.share_mode = DriveShareMode.LINK;
       }
     }
 
@@ -813,6 +912,41 @@ export class DriveExportsService {
       });
       if (!booking) return;
       const code = `BK-${booking.id.slice(0, 8).toUpperCase()}`;
+      const sessionResults = await this.sessionResultRepo.find({
+        where: { booking_id: booking.id },
+        relations: { photo: true, recording: true, gif: true },
+        order: { created_at: 'ASC' },
+      });
+      const photoPreviews = sessionResults
+        .filter((r) => !!r.photo?.processed_file_url)
+        .map((r, idx) => ({
+          url: r.photo.processed_file_url!,
+          label: `Ảnh #${String(idx + 1).padStart(2, '0')} — ${booking.event_type}`,
+        }));
+      const videoUrl =
+        sessionResults.find((r) => !!r.recording?.file_url)?.recording?.file_url || null;
+      const gifUrl =
+        sessionResults.find((r) => !!r.gif?.image_url)?.gif?.image_url || null;
+      const hasVideo = Boolean(videoUrl);
+      const hasGif = Boolean(gifUrl);
+
+      if (booking.account_id) {
+        await this.notificationsService
+          .create({
+            recipient_account_id: booking.account_id,
+            actor_account_id: null,
+            type: NotificationType.ALBUM_READY,
+            title: `📁 Album Google Drive sự kiện ${code} đã sẵn sàng!`,
+            message: `Toàn bộ ${rec.uploaded_files} file ảnh/video sự kiện đã được tải lên Google Drive (lưu trữ đến ${expireDateStr}).`,
+            entity_type: 'booking_album',
+            entity_id: booking.id,
+            action_url: '/my-bookings',
+          })
+          .catch((e) =>
+            this.logger.warn(`Không thể tạo notification ALBUM_READY cho booking: ${e?.message}`),
+          );
+      }
+
       const targetEmail = (booking.email || booking.account?.email || '').trim().toLowerCase();
       if (targetEmail) {
         this.mailService
@@ -820,12 +954,17 @@ export class DriveExportsService {
             toEmail: targetEmail,
             recipientName: booking.contact_name || booking.account?.username || 'Quý khách',
             roomCode: code,
+            sourceType: 'booking',
+            eventName: booking.event_type,
             albumUrl: `${frontendUrl}/my-bookings`,
             driveFolderUrl: rec.drive_folder_url,
             expiresAt,
-            photoCount: rec.uploaded_files,
-            hasVideo: false,
-            hasGif: false,
+            photoCount: photoPreviews.length || rec.uploaded_files,
+            hasVideo,
+            hasGif,
+            photoPreviews,
+            videoUrl,
+            gifUrl,
           })
           .catch((e) =>
             this.logger.error(`Lỗi gửi mail booking Drive album cho ${targetEmail}: ${e?.message}`),
@@ -914,7 +1053,7 @@ export class DriveExportsService {
     sourceId: string,
     user: { id: string; role?: Role },
   ) {
-    if (user.role === Role.ADMIN || user.role === Role.STAFF) return;
+    if (user.role === Role.ADMIN) return;
 
     if (sourceType === 'room') {
       const participant = await this.participantRepo.findOne({
@@ -938,7 +1077,7 @@ export class DriveExportsService {
     sourceId: string,
     user: { id: string; role?: Role },
   ) {
-    if (user.role === Role.ADMIN || user.role === Role.STAFF) return;
+    if (user.role === Role.ADMIN) return;
 
     if (sourceType === 'room') {
       const room = await this.roomRepo.findOne({ where: { id: sourceId } });

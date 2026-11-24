@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { message, Modal, Input, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
+import { Download, ExternalLink, Film, FolderOpen, Image as ImageIcon, Loader2, Video } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth.store'
-import { bookingApi, type BookingResponse } from '@/api/booking.api'
+import { bookingApi, type BookingResponse, type BookingSessionItem } from '@/api/booking.api'
+import { getBookingSessionResults } from '@/api/capture.api'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 
 export const MyBookingsPage: React.FC = () => {
@@ -26,6 +28,11 @@ export const MyBookingsPage: React.FC = () => {
   const [cancelReason, setCancelReason] = useState<string>('')
   const [canceling, setCanceling] = useState<boolean>(false)
 
+  // State cho Modal Xem Album ảnh của booking
+  const [albumBooking, setAlbumBooking] = useState<BookingResponse | null>(null)
+  const [albumSessions, setAlbumSessions] = useState<BookingSessionItem[]>([])
+  const [albumLoading, setAlbumLoading] = useState<boolean>(false)
+
   const fetchBookings = async () => {
     try {
       setLoading(true)
@@ -45,6 +52,37 @@ export const MyBookingsPage: React.FC = () => {
     }
     fetchBookings()
   }, [isAuthenticated])
+
+  // Polling nhẹ nếu khách có đơn đang đồng bộ Google Drive (PENDING / UPLOADING)
+  useEffect(() => {
+    const hasPendingDrive = bookings.some(
+      (b) => b.drive_export?.status === 'PENDING' || b.drive_export?.status === 'UPLOADING',
+    )
+    if (!hasPendingDrive) return
+
+    const timer = window.setInterval(() => {
+      void bookingApi
+        .getMyBookings()
+        .then((res) => setBookings(res.data || []))
+        .catch(() => undefined)
+    }, 4000)
+
+    return () => window.clearInterval(timer)
+  }, [bookings])
+
+  const handleOpenAlbumModal = async (booking: BookingResponse) => {
+    setAlbumBooking(booking)
+    setAlbumSessions([])
+    setAlbumLoading(true)
+    try {
+      const list = await getBookingSessionResults(booking.id)
+      setAlbumSessions(Array.isArray(list) ? list : [])
+    } catch {
+      message.error('Không thể tải danh sách ảnh sự kiện lúc này.')
+    } finally {
+      setAlbumLoading(false)
+    }
+  }
 
   // Lọc theo status tab
   const filteredBookings = bookings.filter((b) => {
@@ -251,12 +289,46 @@ export const MyBookingsPage: React.FC = () => {
                   </div>
 
                   {/* Card Actions */}
-                  <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
+                  <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-[11px] text-gray-400">
                       Tạo lúc: {new Date(b.created_at).toLocaleString('vi-VN')}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* Link Google Drive hoặc trạng thái đồng bộ Drive */}
+                      {b.drive_export?.driveFolderUrl && (
+                        <a
+                          href={b.drive_export.driveFolderUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                        >
+                          <FolderOpen className="w-3.5 h-3.5" />
+                          <span>Mở Google Drive</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+
+                      {(b.drive_export?.status === 'PENDING' ||
+                        b.drive_export?.status === 'UPLOADING') && (
+                        <span className="px-3 py-1.5 bg-sky-50 text-sky-700 border border-sky-200 font-semibold rounded-xl text-xs inline-flex items-center gap-1.5">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Đang đồng bộ Drive...</span>
+                        </span>
+                      )}
+
+                      {/* Nút xem bộ ảnh đã chụp trên web */}
+                      {(b.sessions_count || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenAlbumModal(b)}
+                          className="px-3.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>Xem Album ({b.sessions_count})</span>
+                        </button>
+                      )}
+
                       {/* Nút thanh toán lại nếu đang pending */}
                       {isHoldValid && (
                         <button
@@ -287,6 +359,114 @@ export const MyBookingsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Modal Xem Album ảnh sự kiện */}
+      <Modal
+        open={Boolean(albumBooking)}
+        onCancel={() => setAlbumBooking(null)}
+        footer={null}
+        width={820}
+        centered
+        title={
+          albumBooking
+            ? `Album sự kiện ${albumBooking.event_type} (#${albumBooking.id.slice(0, 8).toUpperCase()})`
+            : 'Album sự kiện'
+        }
+      >
+        {albumBooking && (
+          <div className="space-y-4 pt-2">
+            {albumBooking.drive_export?.driveFolderUrl && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="text-xs text-emerald-900">
+                  <div className="font-bold">Thư mục Google Drive đã sẵn sàng!</div>
+                  <div className="text-emerald-700 mt-0.5">
+                    Toàn bộ ảnh, Live GIF và video hậu trường đã được đồng bộ lên Google Drive.
+                  </div>
+                </div>
+                <a
+                  href={albumBooking.drive_export.driveFolderUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex-shrink-0"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  <span>Mở thư mục Drive</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
+
+            {albumLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="aspect-[3/4] rounded-2xl bg-gray-100 animate-pulse" />
+                ))}
+              </div>
+            ) : albumSessions.length === 0 ? (
+              <div className="py-12 text-center text-xs text-gray-500">
+                Chưa có ảnh chụp nào được lưu cho đơn đặt lịch này.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto pr-1">
+                {albumSessions.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    style={{ animationDelay: `${Math.min(idx, 12) * 35}ms` }}
+                    className="animate-booth-card rounded-2xl overflow-hidden border border-gray-200 bg-slate-900 flex flex-col"
+                  >
+                    <div className="relative aspect-[3/4] p-2 flex items-center justify-center">
+                      {item.photo?.processed_file_url ? (
+                        <img
+                          src={item.photo.processed_file_url}
+                          alt="Ảnh sự kiện"
+                          loading="lazy"
+                          className="max-h-full max-w-full object-contain rounded-lg"
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-400">Không có ảnh</span>
+                      )}
+                    </div>
+                    <div className="bg-white p-2.5 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5">
+                        {item.photo?.processed_file_url && (
+                          <a
+                            href={item.photo.processed_file_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-700 font-bold hover:bg-purple-100"
+                          >
+                            <Download className="w-3 h-3" /> Ảnh
+                          </a>
+                        )}
+                        {item.gif?.image_url && (
+                          <a
+                            href={item.gif.image_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-fuchsia-50 text-fuchsia-700 font-bold hover:bg-fuchsia-100"
+                          >
+                            <Film className="w-3 h-3" /> GIF
+                          </a>
+                        )}
+                        {item.recording?.file_url && (
+                          <a
+                            href={item.recording.file_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 text-sky-700 font-bold hover:bg-sky-100"
+                          >
+                            <Video className="w-3 h-3" /> Video
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
 
       {/* Modal Thanh toán ZaloPay */}
       <ZaloPayPaymentModal

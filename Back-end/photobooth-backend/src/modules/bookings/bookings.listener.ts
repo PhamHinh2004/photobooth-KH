@@ -40,9 +40,9 @@ export class BookingsListener {
         action_url: `/bookings/${booking.id}`,
       });
 
-      // 2. Gửi thông báo cho toàn bộ Admin & Staff
+      // 2. Gửi thông báo cho toàn bộ Admin
       const admins = await this.accountRepo.find({
-        where: [{ role: Role.ADMIN }, { role: Role.STAFF }],
+        where: [{ role: Role.ADMIN }],
       });
 
       for (const admin of admins) {
@@ -168,6 +168,48 @@ export class BookingsListener {
       });
     } catch (err: any) {
       this.logger.error(`Lỗi khi gửi reminder 24h: ${err.message}`, err.stack);
+    }
+  }
+
+  /**
+   * Xử lý thông báo nhắc Admin trước giờ chụp booking 15 phút
+   */
+  @OnEvent('booking.admin_prestart_reminder')
+  async handleAdminPrestartReminder(payload: {
+    booking: Booking;
+    minutesUntilStart?: number;
+    framesCount?: number;
+    message?: string;
+  }) {
+    try {
+      const { booking, message } = payload;
+      if (!booking?.id) return;
+
+      const admins = await this.accountRepo.find({
+        where: [{ role: Role.ADMIN }],
+      });
+
+      const code = `#${booking.id.slice(0, 8).toUpperCase()}`;
+      for (const admin of admins) {
+        if (!admin.id) continue;
+        await this.notificationsService.create({
+          recipient_account_id: admin.id,
+          actor_account_id: booking.account_id || null,
+          type: NotificationType.BOOKING_PRESTART_REMINDER,
+          title: `⏰ Sắp tới giờ chụp đơn ${code}: ${booking.event_type}`,
+          message:
+            message ||
+            `Đơn ${code} (${booking.contact_name}) sắp đến giờ chụp. Đã mở quyền chụp Booth cho Admin.`,
+          entity_type: 'booking',
+          entity_id: booking.id,
+          action_url: '/admin/bookings',
+        });
+      }
+    } catch (err: any) {
+      this.logger.error(
+        `Lỗi khi tạo notification booking.admin_prestart_reminder: ${err.message}`,
+        err.stack,
+      );
     }
   }
 }
