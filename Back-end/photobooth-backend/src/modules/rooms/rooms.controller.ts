@@ -60,6 +60,11 @@ export class RoomsController {
     return this.roomsService.setReady(roomId, user.id);
   }
 
+  @Patch(':id/participants/me/leave')
+  leaveLobby(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+    return this.roomsService.leaveLobby(roomId, user.id);
+  }
+
   @Patch(':id/edit-policy')
   setEditPolicy(
     @Param('id') roomId: string,

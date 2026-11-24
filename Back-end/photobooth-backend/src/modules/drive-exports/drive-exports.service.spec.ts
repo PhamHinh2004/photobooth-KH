@@ -477,4 +477,135 @@ describe('DriveExportsService & InternalDriveCleanupController', () => {
     expect(delRes.status).toBe(DriveExportStatus.EXPIRED);
     expect(delRes.driveFolderUrl).toBeNull();
   });
+
+  it('collects booking session media and notifies customer when booking Drive export completes', async () => {
+    const bookingId = '22222222-2222-4222-8222-222222222222';
+    const bookingRepo = {
+      findOne: jest.fn(async () => ({
+        id: bookingId,
+        account_id: 'cust-1',
+        event_type: 'Sinh Nhật',
+        contact_name: 'Minh Hoàng',
+        email: 'hoang@gmail.com',
+        account: { id: 'cust-1', email: 'hoang@gmail.com', authProvider: AuthProvider.GOOGLE },
+      })),
+    };
+    const { service, exportStore, settingStore, driveClient, notificationsService, mailService } =
+      buildService({
+        sessionResultRepo: {
+          find: jest.fn(async () => [
+            {
+              booking_id: bookingId,
+              photo: { processed_file_url: 'https://r2.example.com/bookings/b1/p1.png' },
+              recording: { file_url: 'https://r2.example.com/bookings/b1/v1.webm' },
+              gif: { image_url: 'https://r2.example.com/bookings/b1/g1.gif' },
+            },
+          ]),
+        },
+        driveClient: {
+          createFolder: jest.fn().mockResolvedValueOnce({
+            id: 'booking-folder-id',
+            url: 'https://drive.google.com/drive/folders/booking',
+          }),
+          uploadMedia: jest.fn().mockResolvedValue('drive-file-id'),
+          shareUser: jest.fn().mockResolvedValue(undefined),
+          shareAnyone: jest.fn().mockResolvedValue(undefined),
+          getParents: jest.fn().mockResolvedValue(['root-folder-id']),
+        },
+      });
+
+    // Inject bookingRepo into service for this test
+    (service as any).bookingRepo = bookingRepo;
+    settingStore.set('drive_root_folder_id', 'root-folder-id');
+
+    exportStore.set('exp-bk-1', {
+      id: 'exp-bk-1',
+      source_type: 'booking',
+      source_id: bookingId,
+      status: DriveExportStatus.PENDING,
+      share_mode: DriveShareMode.MEMBERS,
+      shared_emails: [],
+      unshared_emails: [],
+      drive_folder_id: null,
+      drive_folder_url: null,
+      total_files: 0,
+      uploaded_files: 0,
+      error: null,
+      attempts: 0,
+      expires_at: null,
+      reminded_at: null,
+      deleted_at: null,
+      requested_by: 'admin-1',
+      requester: {} as any,
+      created_at: new Date(),
+      finished_at: null,
+    });
+
+    await service.run('exp-bk-1');
+
+    expect(driveClient.uploadMedia).toHaveBeenCalledTimes(3);
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipient_account_id: 'cust-1',
+        entity_type: 'booking_album',
+        entity_id: bookingId,
+      }),
+    );
+    expect(mailService.sendAlbumReadyEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        toEmail: 'hoang@gmail.com',
+        sourceType: 'booking',
+        hasVideo: true,
+        hasGif: true,
+        photoCount: 1,
+      }),
+    );
+  });
+
+  it('auto-triggers booking Drive export on booking.album_delivered and falls back to LINK share for non-Google emails', async () => {
+    const bookingId = '33333333-3333-4333-8333-333333333333';
+    const bookingRepo = {
+      findOne: jest.fn(async () => ({
+        id: bookingId,
+        account_id: 'cust-yahoo',
+        event_type: 'Tiệc Công Ty',
+        contact_name: 'Anh Khoa',
+        email: 'khoa@company.vn',
+        account: { id: 'cust-yahoo', email: 'khoa@company.vn', authProvider: AuthProvider.LOCAL },
+      })),
+    };
+    const { service, exportStore, settingStore, driveClient } = buildService({
+      sessionResultRepo: {
+        find: jest.fn(async () => [
+          {
+            booking_id: bookingId,
+            photo: { processed_file_url: 'https://r2.example.com/bookings/b2/p1.png' },
+            recording: null,
+            gif: null,
+          },
+        ]),
+      },
+      driveClient: {
+        createFolder: jest.fn().mockResolvedValueOnce({
+          id: 'bk-non-google-folder',
+          url: 'https://drive.google.com/drive/folders/bk-non-google',
+        }),
+        uploadMedia: jest.fn().mockResolvedValue('drive-file-id'),
+        shareUser: jest.fn().mockResolvedValue(undefined),
+        shareAnyone: jest.fn().mockResolvedValue(undefined),
+        getParents: jest.fn().mockResolvedValue(['root-folder-id']),
+      },
+    });
+    (service as any).bookingRepo = bookingRepo;
+    settingStore.set('drive_root_folder_id', 'root-folder-id');
+
+    await service.onBookingAlbumDelivered({ bookingId, adminId: 'admin-1' });
+    await new Promise((r) => setTimeout(r, 20));
+
+    const rec = Array.from(exportStore.values()).find((r) => r.source_id === bookingId);
+    expect(rec).toBeDefined();
+    expect(rec?.share_mode).toBe(DriveShareMode.LINK);
+    expect(driveClient.shareAnyone).toHaveBeenCalledWith('bk-non-google-folder');
+    expect(driveClient.shareUser).not.toHaveBeenCalled();
+  });
 });

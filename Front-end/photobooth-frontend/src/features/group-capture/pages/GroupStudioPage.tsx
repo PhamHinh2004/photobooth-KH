@@ -19,6 +19,7 @@ import axios from 'axios';
 import gifshot from 'gifshot';
 import { API_BASE_URL } from '@/api/apiConfig';
 import FilterScreen from '@/components/capture/step5/FilterScreen';
+import { createEmptyPhotoEditorDraft, usePostProductionStore } from '@/stores/post-production.store';
 import type { LayoutConfig } from '../types';
 
 const { Title } = Typography;
@@ -130,16 +131,44 @@ function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 export default function GroupStudioPage() {
   const { code } = useParams();
   const navigate = useNavigate();
-  const { currentRoom, selectedFrameId } = useGroupCaptureStore();
+  const { currentRoom, selectedFrameId, setCurrentRoom } = useGroupCaptureStore();
   const { user } = useAuthStore();
+  const postProductionSession = usePostProductionStore((state) => state.session);
+  const isPostProductionHydrated = usePostProductionStore((state) =>
+    state.isHydrated && state.hydratedOwnerAccountId === String(user?.id));
+  const startPostProductionSession = usePostProductionStore((state) => state.startSession);
+  const updateEditorDraft = usePostProductionStore((state) => state.updateDraft);
+  const updateGroupMedia = usePostProductionStore((state) => state.updateGroupMedia);
+  const clearPostProductionSession = usePostProductionStore((state) => state.clearSession);
+  const resumePostProductionSession = usePostProductionStore((state) => state.resumeSession);
+
+  const storedGroupSession = postProductionSession?.kind === 'group'
+    && postProductionSession.roomCode === code
+    && postProductionSession.ownerAccountId === String(user?.id)
+    ? postProductionSession
+    : null;
+  const storedGroupSessionRoomId = storedGroupSession?.roomId;
+  const resumeGroupSession = storedGroupSessionRoomId === currentRoom?.id ? storedGroupSession : null;
+  const resumeGroupRoomId = resumeGroupSession?.roomId;
+  const resumeGroupPhotos = resumeGroupSession?.photos;
+  const resumeGroupFrame = resumeGroupSession?.frame;
+  const resumeGroupRecordingId = resumeGroupSession?.recordingId;
+  const resumeGroupGifId = resumeGroupSession?.gifId;
+  const isResumingGroupSessionRef = useRef(false);
 
   const [countdown, setCountdown] = useState<number | null>(null);
   const [breakCountdown, setBreakCountdown] = useState<number | null>(null);
   const [roundIndex, setRoundIndex] = useState(0);
   const [totalRounds, setTotalRounds] = useState(1);
   const [captureSequenceStarted, setCaptureSequenceStarted] = useState(false);
-  const [phase, setPhase] = useState<'idle' | 'composing' | 'editing' | 'saving'>('idle');
-  const [postProduction, setPostProduction] = useState<GroupPostProduction | null>(null);
+  const [phase, setPhase] = useState<'idle' | 'composing' | 'editing' | 'saving'>(() => resumeGroupSession ? 'editing' : 'idle');
+  const [postProduction, setPostProduction] = useState<GroupPostProduction | null>(() => resumeGroupSession ? {
+    slotPhotoUrls: resumeGroupSession.photos,
+    frame: resumeGroupSession.frame,
+    recordingId: resumeGroupSession.recordingId,
+    gifId: resumeGroupSession.gifId,
+  } : null);
+  const postProductionRef = useRef(postProduction);
   const [capturedSlots, setCapturedSlots] = useState<Set<number>>(() => new Set());
   const capturedCount = capturedSlots.size;
   const [frameDetails, setFrameDetails] = useState<Frame | null>(null);
@@ -159,8 +188,61 @@ export default function GroupStudioPage() {
   const livekitRoomRef = useRef<LiveKitRoomObj | null>(null);
 
   useEffect(() => {
+    if (!isPostProductionHydrated || !storedGroupSessionRoomId || currentRoom?.id === storedGroupSessionRoomId || !code) return;
+    let cancelled = false;
+    roomsApi.getByCode(code)
+      .then((room) => {
+        if (cancelled) return;
+        if (room.status === 'completed') {
+          clearPostProductionSession(room.id);
+          navigate(`/group/${code}/result`);
+          return;
+        }
+        setCurrentRoom(room);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) message.error(error instanceof Error ? error.message : 'Không thể tải lại phòng chụp nhóm');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    clearPostProductionSession,
+    code,
+    currentRoom?.id,
+    isPostProductionHydrated,
+    navigate,
+    setCurrentRoom,
+    storedGroupSessionRoomId,
+  ]);
+
+  useEffect(() => {
+    if (!resumeGroupRoomId || !resumeGroupPhotos || !resumeGroupFrame) return;
+    isResumingGroupSessionRef.current = true;
+    setPostProduction((current) => current ?? {
+      slotPhotoUrls: resumeGroupPhotos,
+      frame: resumeGroupFrame,
+      recordingId: resumeGroupRecordingId,
+      gifId: resumeGroupGifId,
+    });
+    setPhase('editing');
+    resumePostProductionSession();
+  }, [
+    resumeGroupRoomId,
+    resumeGroupPhotos,
+    resumeGroupFrame,
+    resumeGroupRecordingId,
+    resumeGroupGifId,
+    resumePostProductionSession,
+  ]);
+
+  useEffect(() => {
     if (!postProduction?.slotPhotoUrls.length) return;
-    return () => postProduction.slotPhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    return () => {
+      const activeSession = usePostProductionStore.getState().session;
+      if (activeSession?.kind === 'group' && activeSession.roomId === currentRoomRef.current?.id) return;
+      postProduction.slotPhotoUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
   }, [postProduction?.slotPhotoUrls]);
 
   // Recording refs
@@ -179,6 +261,10 @@ export default function GroupStudioPage() {
   useEffect(() => {
     currentRoomRef.current = currentRoom;
   }, [currentRoom]);
+
+  useEffect(() => {
+    postProductionRef.current = postProduction;
+  }, [postProduction]);
 
   useEffect(() => {
     async function fetchFrame() {
@@ -208,7 +294,7 @@ export default function GroupStudioPage() {
 
     async function init() {
       const captureRoom = currentRoomRef.current;
-      if (!captureRoom || !code || isCancelled) return;
+      if (!isPostProductionHydrated || !captureRoom || !code || isCancelled) return;
       
       const token = useAuthStore.getState().token || localStorage.getItem('accessToken') || '';
       sk = connectRoomSocket(token, captureRoom.id);
@@ -451,18 +537,39 @@ export default function GroupStudioPage() {
               recordingId: progress.recordingId ?? current.recordingId,
               gifId: progress.gifId ?? current.gifId,
             } : current);
+            updateGroupMedia(captureRoom.id, progress.recordingId, progress.gifId);
           }
         }
       });
 
       sk.on('room:editing_ready', (media: { recordingId?: string; gifId?: string }) => {
         if (!isCancelled && captureRoom.edit_policy === 'all_participants') {
+          const prepared = postProductionRef.current;
+          const currentSession = usePostProductionStore.getState().session;
+          const hasActiveSession = currentSession?.kind === 'group'
+            && currentSession.roomId === captureRoom.id
+            && currentSession.ownerAccountId === String(user?.id);
+          if (prepared && user?.id && !hasActiveSession) {
+            startPostProductionSession({
+              kind: 'group',
+              ownerAccountId: String(user.id),
+              roomId: captureRoom.id,
+              roomCode: code ?? captureRoom.room_code,
+              editPolicy: captureRoom.edit_policy,
+              photos: prepared.slotPhotoUrls,
+              frame: prepared.frame,
+              recordingId: media?.recordingId ?? prepared.recordingId,
+              gifId: media?.gifId ?? prepared.gifId,
+              draft: createEmptyPhotoEditorDraft(prepared.slotPhotoUrls.length),
+            });
+          }
           if (media?.recordingId || media?.gifId) {
             setPostProduction((current) => current ? {
               ...current,
               recordingId: media.recordingId ?? current.recordingId,
               gifId: media.gifId ?? current.gifId,
             } : current);
+            updateGroupMedia(captureRoom.id, media.recordingId, media.gifId);
           }
           setPhase('editing');
         }
@@ -471,6 +578,15 @@ export default function GroupStudioPage() {
       sk.on('room:all_captured', async ({ roomId, slots }: any) => {
         const canEditResult = isHost || captureRoom.edit_policy === 'all_participants';
         if (!canEditResult) {
+          if (captureRoom.edit_policy === 'host_only' && user?.id) {
+            startPostProductionSession({
+              kind: 'group-info',
+              ownerAccountId: String(user.id),
+              roomId,
+              roomCode: code ?? captureRoom.room_code,
+              editPolicy: 'host_only',
+            });
+          }
           if (!isCancelled) setPhase('composing');
           return;
         }
@@ -497,10 +613,13 @@ export default function GroupStudioPage() {
           });
 
           if (isCancelled) return;
-          setPostProduction({
-            slotPhotoUrls: captureBlobs.map((blob) => URL.createObjectURL(blob)),
+          const slotPhotoUrls = captureBlobs.map((blob) => URL.createObjectURL(blob));
+          const composedPostProduction = {
+            slotPhotoUrls,
             frame,
-          });
+          };
+          postProductionRef.current = composedPostProduction;
+          setPostProduction(composedPostProduction);
           if (captureRoom.edit_policy === 'all_participants') {
             setIsLocallyPreparedForEditing(true);
             sk?.emit(
@@ -611,17 +730,36 @@ export default function GroupStudioPage() {
             );
           }
           if (videoId || gifId) {
-            setPostProduction((current) => current ? {
-              ...current,
-              recordingId: videoId,
-              gifId,
-            } : current);
+            const current = postProductionRef.current;
+            if (current) {
+              const updated = { ...current, recordingId: videoId, gifId };
+              postProductionRef.current = updated;
+              setPostProduction(updated);
+            }
+            updateGroupMedia(roomId, videoId, gifId);
           }
           if (captureRoom.edit_policy === 'collaborative') {
             await roomsApi.startSharedEditing(roomId, originalBlob, videoId, gifId);
             return;
           }
           if (captureRoom.edit_policy !== 'all_participants') {
+            if (user?.id) {
+              const prepared = postProductionRef.current;
+              if (prepared) {
+                startPostProductionSession({
+                  kind: 'group',
+                  ownerAccountId: String(user.id),
+                  roomId,
+                  roomCode: code ?? captureRoom.room_code,
+                  editPolicy: captureRoom.edit_policy ?? 'host_only',
+                  photos: prepared.slotPhotoUrls,
+                  frame: prepared.frame,
+                  recordingId: prepared.recordingId,
+                  gifId: prepared.gifId,
+                  draft: createEmptyPhotoEditorDraft(prepared.slotPhotoUrls.length),
+                });
+              }
+            }
             setPhase('editing');
           }
         } catch (e: any) {
@@ -633,7 +771,10 @@ export default function GroupStudioPage() {
       });
 
       sk.on('room:composed_ready', () => {
-        if (!isCancelled) navigate(`/group/${code}/result`);
+        if (!isCancelled) {
+          clearPostProductionSession(captureRoom.id);
+          navigate(`/group/${code}/result`);
+        }
       });
 
       sk.on('room:shared_edit_ready', () => {
@@ -641,6 +782,7 @@ export default function GroupStudioPage() {
       });
 
       try {
+        if (isResumingGroupSessionRef.current) return;
         const newLk = await joinLivekit(captureRoom.id);
         if (isCancelled) {
           newLk.disconnect();
@@ -683,7 +825,36 @@ export default function GroupStudioPage() {
       if (sk) sk.disconnect();
       if (lk) lk.disconnect();
     };
-  }, [code, currentRoom?.id, currentRoom?.edit_policy, selectedFrameId, isHost, canCreateGroupMedia, user?.id, navigate]);
+  }, [
+    code,
+    currentRoom?.id,
+    currentRoom?.edit_policy,
+    selectedFrameId,
+    isPostProductionHydrated,
+    isHost,
+    canCreateGroupMedia,
+    user?.id,
+    navigate,
+    startPostProductionSession,
+    updateGroupMedia,
+    clearPostProductionSession,
+  ]);
+
+  if (!isPostProductionHydrated) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-7xl items-center justify-center px-4 pt-24">
+        <Spin size="large" tip="Đang khôi phục tiến trình hậu kỳ..." />
+      </main>
+    );
+  }
+
+  if (storedGroupSession && !resumeGroupSession) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-7xl items-center justify-center px-4 pt-24">
+        <Spin size="large" tip="Đang tải lại phòng chụp nhóm..." />
+      </main>
+    );
+  }
 
   if (phase === 'editing' && postProduction) {
     return (
@@ -692,6 +863,8 @@ export default function GroupStudioPage() {
           photos={postProduction.slotPhotoUrls}
           frame={postProduction.frame}
           enableBackgroundRemoval
+          initialDraft={resumeGroupSession?.draft}
+          onDraftChange={updateEditorDraft}
           onBack={() => setPhase('idle')}
           onNext={async (processedCanvas, originalCanvas) => {
             if (!currentRoom) return;
@@ -709,6 +882,7 @@ export default function GroupStudioPage() {
                 postProduction.gifId,
               );
               if (currentRoom.edit_policy === 'all_participants') {
+                clearPostProductionSession(currentRoom.id);
                 navigate(`/group/${code}/result`);
               }
             } catch (error) {
@@ -829,7 +1003,7 @@ export default function GroupStudioPage() {
             </div>
           </Card>
 
-          {isHost && postProduction && phase === 'idle' ? (
+          {postProduction && (isHost || currentRoom?.edit_policy === 'all_participants') && phase === 'idle' ? (
             <Button type="primary" size="large" block className="bg-fuchsia-600 hover:bg-fuchsia-700 h-14 text-lg font-bold" onClick={() => setPhase('editing')}>
               TIẾP TỤC HẬU KỲ & STICKER
             </Button>

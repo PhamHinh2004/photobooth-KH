@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom'
 import AuthLayout from '../components/layouts/AuthLayout'
 import AdminLayout from '../components/layouts/AdminLayout'
+import AdminGuard from '../components/layouts/AdminGuard'
 import LoginPage from '../pages/auth/LoginPage'
 import RegisterPage from '../pages/auth/RegisterPage'
 import ForgotPasswordPage from '../pages/auth/ForgetPasswordPage'
@@ -26,6 +27,7 @@ import FrameEditorPage from '../pages/admin/frame-editor/FrameEditorPage'
 import FrameImportPage from '../pages/admin/frames/FrameImportPage'
 import AdminChatPage from '../pages/admin/AdminChatPage'
 import AdminBookingsPage from '../pages/admin/AdminBookingsPage'
+import BookingBoothPage from '../pages/admin/BookingBoothPage'
 import AdminAddonsPage from '../pages/admin/AdminAddonsPage'
 import AdminTransactionsPage from '../pages/admin/AdminTransactionsPage'
 import AdminMerchantPage from '../pages/admin/AdminMerchantPage'
@@ -88,6 +90,18 @@ const routes: RouteObject[] = [
   {
     path: '/oauth-callback',
     element: <OAuthCallbackPage />,
+  },
+
+  // Standalone fullscreen Admin Booth route (không bọc AdminLayout sidebar)
+  {
+    path: '/admin/bookings/:id/booth',
+    element: <AdminGuard />,
+    children: [
+      {
+        index: true,
+        element: <BookingBoothPage />,
+      },
+    ],
   },
 
   // Admin routes

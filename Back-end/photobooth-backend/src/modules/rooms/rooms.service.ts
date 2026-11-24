@@ -394,6 +394,56 @@ export class RoomsService {
     return participant;
   }
 
+  async leaveLobby(roomId: string, accountId: string) {
+    await this.expireLobbyIfNeeded(roomId);
+    const leaveResult = await this.roomRepository.manager.transaction(
+      async (manager) => {
+        const room = await manager
+          .getRepository(Room)
+          .createQueryBuilder('room')
+          .setLock('pessimistic_write')
+          .where('room.id = :roomId', { roomId })
+          .getOne();
+        if (!room) throw new NotFoundException('Phòng không tồn tại');
+        if (room.status === RoomStatus.EXPIRED)
+          throw new GoneException('Thời gian chờ phòng đã hết');
+        if (
+          room.status !== RoomStatus.SETUP &&
+          room.status !== RoomStatus.WAITING
+        ) {
+          throw new BadRequestException('Buổi chụp đã bắt đầu');
+        }
+
+        const participantsRepository = manager.getRepository(RoomParticipant);
+        const participant = await participantsRepository.findOne({
+          where: { room_id: roomId, account_id: accountId },
+        });
+        if (!participant)
+          throw new ForbiddenException('Bạn không ở trong phòng này');
+
+        const changed = participant.status === ParticipantStatus.READY;
+        if (changed) {
+          await participantsRepository.update(participant.id, {
+            status: ParticipantStatus.JOINED,
+          });
+          participant.status = ParticipantStatus.JOINED;
+        }
+        return { participant, changed };
+      },
+    );
+
+    const participant = await this.participantRepository.findOne({
+      where: { id: leaveResult.participant.id },
+      relations: { account: true },
+    });
+    if (!participant)
+      throw new NotFoundException('Không tìm thấy thành viên trong phòng');
+    if (leaveResult.changed) {
+      this.eventEmitter.emit('room.participant_left', { roomId, participant });
+    }
+    return participant;
+  }
+
   async assertIsHost(roomId: string, accountId: string) {
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room || room.host_account_id !== accountId) {
@@ -402,21 +452,43 @@ export class RoomsService {
   }
 
   async openStudio(roomId: string, accountId: string) {
-    await this.assertIsHost(roomId, accountId);
     await this.expireLobbyIfNeeded(roomId);
-    const room = await this.roomRepository.findOne({ where: { id: roomId } });
-    if (!room) throw new NotFoundException('Phòng không tồn tại');
-    if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
-    if (room.status !== RoomStatus.SETUP && room.status !== RoomStatus.WAITING) {
-      throw new BadRequestException('Phòng đã bắt đầu chụp');
-    }
+    await this.roomRepository.manager.transaction(async (manager) => {
+      const room = await manager
+        .getRepository(Room)
+        .createQueryBuilder('room')
+        .setLock('pessimistic_write')
+        .where('room.id = :roomId', { roomId })
+        .getOne();
+      if (!room) throw new NotFoundException('Phòng không tồn tại');
+      if (room.host_account_id !== accountId) {
+        throw new ForbiddenException('Bạn không phải host của phòng này');
+      }
+      if (room.status === RoomStatus.EXPIRED)
+        throw new GoneException('Thời gian chờ phòng đã hết');
+      if (
+        room.status !== RoomStatus.SETUP &&
+        room.status !== RoomStatus.WAITING
+      ) {
+        throw new BadRequestException('Phòng đã bắt đầu chụp');
+      }
 
-    const participants = await this.participantRepository.find({ where: { room_id: roomId } });
-    if (participants.length !== room.max_participants || participants.some((participant) => participant.status !== ParticipantStatus.READY)) {
-      throw new BadRequestException('Tất cả thành viên cần vào phòng và bật camera trước');
-    }
+      const participants = await manager
+        .getRepository(RoomParticipant)
+        .find({ where: { room_id: roomId } });
+      if (
+        participants.length !== room.max_participants ||
+        participants.some(
+          (participant) => participant.status !== ParticipantStatus.READY,
+        )
+      ) {
+        throw new BadRequestException('Tất cả thành viên cần vào phòng và bật camera trước');
+      }
 
-    await this.roomRepository.update(roomId, { status: RoomStatus.WAITING });
+      await manager
+        .getRepository(Room)
+        .update(roomId, { status: RoomStatus.WAITING });
+    });
     this.eventEmitter.emit('room.studio_opened', { roomId });
     return { status: 'studio_opened' };
   }
@@ -439,10 +511,31 @@ export class RoomsService {
       throw new BadRequestException('Số ô của frame phải chia hết cho số thành viên');
     }
 
-    const participants = await this.participantRepository.find({ where: { room_id: roomId } });
-    if (participants.length !== room.max_participants || participants.some((participant) => participant.status !== ParticipantStatus.READY)) {
-      throw new BadRequestException('Tất cả thành viên cần vào phòng và bật camera trước khi chụp');
-    }
+    await this.roomRepository.manager.transaction(async (manager) => {
+      const lockedRoom = await manager
+        .getRepository(Room)
+        .createQueryBuilder('room')
+        .setLock('pessimistic_write')
+        .where('room.id = :roomId', { roomId })
+        .getOne();
+      if (!lockedRoom) throw new NotFoundException('Phòng không tồn tại');
+      if (lockedRoom.status === RoomStatus.EXPIRED) {
+        throw new GoneException('Thời gian chờ phòng đã hết');
+      }
+      if (lockedRoom.status !== RoomStatus.SETUP && lockedRoom.status !== RoomStatus.WAITING) {
+        throw new BadRequestException('Phòng đã bắt đầu chụp');
+      }
+
+      const participants = await manager.getRepository(RoomParticipant).find({ where: { room_id: roomId } });
+      if (
+        participants.length !== lockedRoom.max_participants ||
+        participants.some((participant) => participant.status !== ParticipantStatus.READY)
+      ) {
+        throw new BadRequestException('Tất cả thành viên cần vào phòng và bật camera trước khi chụp');
+      }
+
+      await manager.getRepository(Room).update(roomId, { status: RoomStatus.COUNTDOWN });
+    });
 
     const sequence: CaptureSequence = {
       currentRound: 0,

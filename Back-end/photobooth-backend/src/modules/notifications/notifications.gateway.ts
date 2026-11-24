@@ -42,7 +42,7 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
 
       client.data.user = payload;
       client.join(`account:${accountId}`);
-      if (payload?.role === 'admin' || payload?.role === 'staff') {
+      if (payload?.role === 'admin') {
         client.join('admin_room');
       }
       this.logger.debug(`Client ${client.id} joined notification room account:${accountId}`);

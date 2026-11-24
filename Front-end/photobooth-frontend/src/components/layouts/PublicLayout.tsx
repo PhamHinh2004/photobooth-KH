@@ -9,6 +9,7 @@ import AiFrameAssistant from '@/components/assistant/AiFrameAssistant'
 import { useSocialStore } from '@/stores/social.store'
 import NotificationButton from '@/components/notifications/NotificationButton'
 import WaitingRoomReturnWidget from '@/features/group-capture/components/WaitingRoomReturnWidget'
+import PostProductionReturnWidget from '@/features/group-capture/components/PostProductionReturnWidget'
 import './PublicLayout.css'
 
 interface PublicLayoutProps {
@@ -397,6 +398,7 @@ const PublicLayout: React.FC<PublicLayoutProps> = ({ children }) => {
         </div>
       </footer>
       <WaitingRoomReturnWidget />
+      <PostProductionReturnWidget />
       <AiFrameAssistant />
     </div>
   )

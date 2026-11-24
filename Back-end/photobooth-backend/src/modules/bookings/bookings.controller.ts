@@ -1,12 +1,15 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +22,7 @@ import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { QueryBookingDto } from './dto/query-booking.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { ProcessRefundDto } from './dto/process-refund.dto';
+import { AddBookingFrameDto, SetBookingFramesDto } from './dto/set-booking-frames.dto';
 
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
@@ -164,29 +168,29 @@ export class BookingsController {
   }
 
   // ==========================================
-  // ADMIN & STAFF ROUTES
+  // ADMIN ROUTES (Chỉ Admin)
   // ==========================================
 
   /**
-   * Admin/Staff: Danh sách toàn bộ đơn đặt lịch
+   * Admin: Danh sách toàn bộ đơn đặt lịch
    */
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.STAFF)
+  @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Get('admin/all')
-  @ApiOperation({ summary: 'Admin/Staff: Danh sách toàn bộ đơn đặt lịch với bộ lọc' })
+  @ApiOperation({ summary: 'Admin: Danh sách toàn bộ đơn đặt lịch với bộ lọc' })
   async getAllBookingsForAdmin(@Query() query: QueryBookingDto) {
     return this.bookingsService.getAllBookingsForAdmin(query);
   }
 
   /**
-   * Admin/Staff: Thống kê số lượng booking theo trạng thái
+   * Admin: Thống kê số lượng booking theo trạng thái
    */
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.STAFF)
+  @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Get('admin/stats')
-  @ApiOperation({ summary: 'Admin/Staff: Thống kê số lượng đơn đặt lịch theo trạng thái' })
+  @ApiOperation({ summary: 'Admin: Thống kê số lượng đơn đặt lịch theo trạng thái' })
   async getAdminBookingStats() {
     return this.bookingsService.getAdminBookingStats();
   }
@@ -216,19 +220,110 @@ export class BookingsController {
   }
 
   /**
-   * Admin/Staff: Cập nhật trạng thái sự kiện hoặc đánh dấu bàn giao album
+   * Admin: Cập nhật trạng thái sự kiện hoặc đánh dấu bàn giao album
    */
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.STAFF)
+  @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Patch('admin/:id/status')
-  @ApiOperation({ summary: 'Admin/Staff: Cập nhật trạng thái đơn (in_progress, completed...) hoặc giao album' })
+  @ApiOperation({ summary: 'Admin: Cập nhật trạng thái đơn (in_progress, completed...) hoặc giao album' })
   async updateStatusByAdmin(
     @Param('id') bookingId: string,
     @CurrentUser() adminAccount: Account,
     @Body() dto: UpdateBookingStatusDto,
   ) {
     return this.bookingsService.updateStatusByAdmin(bookingId, adminAccount, dto);
+  }
+
+  /**
+   * Admin: Cập nhật (thay thế & sắp xếp) danh sách frame cho một ca booking
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Put('admin/:id/frames')
+  @ApiOperation({ summary: 'Admin: Gắn / sắp xếp danh sách frame cho một ca booking' })
+  async setBookingFramesByAdmin(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() adminAccount: Account,
+    @Body() dto: SetBookingFramesDto,
+  ) {
+    return this.bookingsService.setBookingFramesByAdmin(bookingId, adminAccount, dto);
+  }
+
+  /**
+   * Admin: Gắn thêm 1 frame vào ca booking
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Post('admin/:id/frames')
+  @ApiOperation({ summary: 'Admin: Gắn thêm một frame vào ca booking' })
+  async addBookingFrameByAdmin(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() adminAccount: Account,
+    @Body() dto: AddBookingFrameDto,
+  ) {
+    return this.bookingsService.addBookingFrameByAdmin(bookingId, adminAccount, dto);
+  }
+
+  /**
+   * Admin: Gỡ 1 frame khỏi ca booking
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Delete('admin/:id/frames/:frameId')
+  @ApiOperation({ summary: 'Admin: Gỡ một frame khỏi ca booking' })
+  async removeBookingFrameByAdmin(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @Param('frameId', ParseUUIDPipe) frameId: string,
+    @CurrentUser() adminAccount: Account,
+  ) {
+    return this.bookingsService.removeBookingFrameByAdmin(bookingId, frameId, adminAccount);
+  }
+
+  /**
+   * Admin: Lấy cấu hình Booth (thông tin booking + danh sách frame đầy đủ + thống kê)
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/:id/booth')
+  @ApiOperation({ summary: 'Admin: Lấy thông tin cấu hình màn hình Booth cho booking' })
+  async getBookingBooth(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() adminAccount: Account,
+  ) {
+    return this.bookingsService.getBookingBooth(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Bắt đầu ca chụp Booth cho booking (chuyển confirmed -> in_progress nếu hợp lệ)
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Post('admin/:id/booth/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: Bắt đầu ca chụp Booth cho booking' })
+  async startBookingBooth(
+    @Param('id', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() adminAccount: Account,
+  ) {
+    return this.bookingsService.startBookingBooth(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Lấy danh sách các phiên đã chụp của một ca booking
+   */
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @Get('admin/:id/sessions')
+  @ApiOperation({ summary: 'Admin: Lấy danh sách ảnh/video/gif đã chụp trong ca booking' })
+  async getBookingSessionsForAdmin(@Param('id', ParseUUIDPipe) bookingId: string) {
+    return this.bookingsService.getBookingSessionsForAdmin(bookingId);
   }
 
   /**

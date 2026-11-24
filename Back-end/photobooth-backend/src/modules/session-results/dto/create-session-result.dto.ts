@@ -2,8 +2,13 @@ import { IsUUID, IsEnum, IsOptional } from 'class-validator';
 import { SessionType } from '../entities/session-result.entity';
 
 export class CreateSessionResultDto {
+  @IsOptional()
   @IsUUID()
-  accountId: string;
+  accountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
 
   @IsEnum(SessionType)
   sessionType: SessionType;

@@ -25,6 +25,7 @@ export interface Frame {
   layout_config: LayoutConfig
   sort_order: number
   is_active: boolean
+  is_booking_only?: boolean
   category?: string
   tags?: string[]
   rating?: number
@@ -33,7 +34,9 @@ export interface Frame {
 
 export interface PhotoRecord {
   id: string
-  customer_id: string
+  customer_id?: string
+  account_id?: string
+  booking_id?: string | null
   frame_id: string | null
   media_type: string
   session_type: string
@@ -105,4 +108,21 @@ export interface PhotoSticker {
   fontFamily?: string
   fontWeight?: number
   textColor?: string
+}
+
+export interface PhotoEditorDraft {
+  selectedFilter: FilterPreset
+  backgroundRemovedPhotos: (string | null)[]
+  slotBackgrounds: string[]
+  slotBackgroundImages: (string | null)[]
+  backgroundColor: string
+  stickers: PhotoSticker[]
+  textSticker: string
+  textColor: string
+  selectedFont: string
+  fontWeight: number
+  customPreview: string | null
+  customOutlineColor: string
+  customOutlineWidth: number
+  selectedStickerId: string | null
 }

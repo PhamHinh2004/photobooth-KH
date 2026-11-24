@@ -134,7 +134,8 @@ export class FramesController {
       layout_config: layoutConfig,
       type_style_id: dto.type_style_id ?? null,
       created_by: user.id,
-      is_active: false,
+      is_active: dto.is_active ?? false,
+      is_booking_only: dto.is_booking_only ?? false,
     });
 
     return created;
@@ -204,6 +205,7 @@ export class FramesController {
       updateData.session_type_supported = dto.session_type_supported;
     if (dto.sort_order !== undefined) updateData.sort_order = dto.sort_order;
     if (dto.is_active !== undefined) updateData.is_active = dto.is_active;
+    if (dto.is_booking_only !== undefined) updateData.is_booking_only = dto.is_booking_only;
     if (dto.required_tier !== undefined) updateData.required_tier = dto.required_tier;
 
     if (dto.type_style_id !== undefined) {

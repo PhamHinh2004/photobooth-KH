@@ -174,6 +174,7 @@ const FrameEditorPage: React.FC = () => {
       form.append('required_tier', values.requiredTier || 'free');
       form.append('sort_order', '0');
       form.append('is_active', 'false');
+      form.append('is_booking_only', values.isBookingOnly ? 'true' : 'false');
 
       // Chuẩn hoá aspect_ratio khớp enum FrameAspectRatio backend
       const normalizedRatio = normalizeAspectRatioForBackend(values.aspectRatio);

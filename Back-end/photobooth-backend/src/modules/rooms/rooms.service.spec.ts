@@ -1,4 +1,4 @@
-import { GoneException } from '@nestjs/common';
+import { BadRequestException, GoneException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { Room, RoomStatus } from './entities/room.entity';
@@ -248,5 +248,152 @@ describe('RoomsService lobby timeout', () => {
     const service = createService(roomRepository, {});
 
     await expect(service.join('room-1', 'guest-1')).rejects.toBeInstanceOf(GoneException);
+  });
+
+  it('resets a ready participant to joined when they leave the lobby', async () => {
+    const room = { id: 'room-1', status: RoomStatus.SETUP };
+    const participant = {
+      id: 'participant-1',
+      room_id: room.id,
+      account_id: 'guest-1',
+      status: 'ready',
+    };
+    const queryBuilder = {
+      setLock: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(room),
+    };
+    const roomTransactionRepository = {
+      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+    };
+    const participantTransactionRepository = {
+      findOne: jest.fn().mockResolvedValue(participant),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const manager = {
+      getRepository: jest.fn((entity: unknown) =>
+        entity === Room
+          ? roomTransactionRepository
+          : participantTransactionRepository,
+      ),
+    };
+    const roomRepository = {
+      manager: {
+        transaction: jest.fn(
+          (operation: (value: typeof manager) => Promise<unknown>) =>
+            operation(manager),
+        ),
+      },
+    };
+    const participantRepository = {
+      findOne: jest.fn().mockImplementation(() => ({
+        ...participant,
+        status: 'joined',
+        account: { username: 'Guest' },
+      })),
+    };
+    const eventEmitter = { emit: jest.fn() };
+    const service = createService(
+      roomRepository,
+      participantRepository,
+      {},
+      {},
+      eventEmitter,
+    );
+
+    const result = await service.leaveLobby(room.id, participant.account_id);
+
+    expect(participantTransactionRepository.update).toHaveBeenCalledWith(
+      participant.id,
+      { status: 'joined' },
+    );
+    expect(result.status).toBe('joined');
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'room.participant_left',
+      expect.objectContaining({ roomId: room.id }),
+    );
+  });
+
+  it('does not change participant readiness after capture has started', async () => {
+    const queryBuilder = {
+      setLock: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest
+        .fn()
+        .mockResolvedValue({ id: 'room-1', status: RoomStatus.COUNTDOWN }),
+    };
+    const roomRepository = {
+      manager: {
+        transaction: jest.fn(
+          (
+            operation: (manager: {
+              getRepository: jest.Mock;
+            }) => Promise<unknown>,
+          ) =>
+            operation({
+              getRepository: jest.fn(() => ({
+                createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+              })),
+            }),
+        ),
+      },
+    };
+    const service = createService(roomRepository, {});
+
+    await expect(
+      service.leaveLobby('room-1', 'guest-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('does not open the studio when a participant has returned to joined status', async () => {
+    const room = {
+      id: 'room-1',
+      status: RoomStatus.SETUP,
+      host_account_id: 'host-1',
+      max_participants: 2,
+      lobby_expires_at: null,
+    };
+    const queryBuilder = {
+      setLock: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(room),
+    };
+    const roomTransactionRepository = {
+      createQueryBuilder: jest.fn().mockReturnValue(queryBuilder),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const participantTransactionRepository = {
+      count: jest.fn(),
+      find: jest
+        .fn()
+        .mockResolvedValue([{ status: 'ready' }, { status: 'joined' }]),
+    };
+    const manager = {
+      getRepository: jest.fn((entity: unknown) =>
+        entity === Room
+          ? roomTransactionRepository
+          : participantTransactionRepository,
+      ),
+    };
+    const roomRepository = {
+      manager: {
+        transaction: jest.fn(
+          (operation: (value: typeof manager) => Promise<unknown>) =>
+            operation(manager),
+        ),
+      },
+    };
+    const eventEmitter = { emit: jest.fn() };
+    const service = createService(roomRepository, {}, {}, {}, eventEmitter);
+
+    await expect(service.openStudio(room.id, 'host-1')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+
+    expect(roomTransactionRepository.update).not.toHaveBeenCalled();
+    expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+      'room.studio_opened',
+      expect.anything(),
+    );
   });
 });

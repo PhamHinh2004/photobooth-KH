@@ -26,6 +26,7 @@ export interface AdminFrameItem {
   rating: number;
   rating_count: number;
   is_active: boolean;
+  is_booking_only?: boolean;
   required_tier?: 'free' | 'plus' | 'pro';
   sort_order: number;
   usage_count: number;
@@ -52,6 +53,7 @@ export interface AdminFrameQueryParams {
   requiredTier?: 'free' | 'plus' | 'pro';
   aspectRatio?: string;
   isActive?: boolean | string;
+  isBookingOnly?: boolean | string;
   page?: number;
   limit?: number;
   sortBy?: 'created_at' | 'usage_count' | 'rating' | 'sort_order' | 'name';
@@ -82,6 +84,7 @@ export interface UpdateFramePayload {
   required_tier?: 'free' | 'plus' | 'pro';
   sort_order?: number;
   is_active?: boolean;
+  is_booking_only?: boolean;
   type_style_id?: string | null;
   layout_config?: string | LayoutConfig;
 }
