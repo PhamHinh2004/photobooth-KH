@@ -32,6 +32,7 @@ export enum NotificationType {
   BOOKING_CANCELLED = 'booking_cancelled',
   BOOKING_EXPIRED = 'booking_expired',
   BOOKING_REFUNDED = 'booking_refunded',
+  BOOKING_PRESTART_REMINDER = 'booking_prestart_reminder',
   FRAME_RELEASED = 'frame_released',
   FRAME_ACTIVATED = 'frame_activated',
   FRAME_DEACTIVATED = 'frame_deactivated',

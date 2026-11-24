@@ -32,6 +32,15 @@ export class CreateFrameDto {
   @IsBoolean()
   is_active?: boolean = false;
 
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return value as boolean | undefined;
+  })
+  @IsBoolean()
+  is_booking_only?: boolean = false;
+
   // Gửi dạng JSON string, parse trong Controller
   @IsString()
   layout_config: string;

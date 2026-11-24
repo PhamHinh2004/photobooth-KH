@@ -10,6 +10,8 @@ import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 import { UserSubscription } from '../subscriptions/entities/user-subscription.entity';
+import { SessionResult } from '../session-results/entities/session-result.entity';
+import { DriveExport } from '../drive-exports/entities/drive-export.entity';
 
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
@@ -32,6 +34,8 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
       Frame,
       Account,
       UserSubscription,
+      SessionResult,
+      DriveExport,
     ]),
     NotificationsModule,
     forwardRef(() => SubscriptionsModule),

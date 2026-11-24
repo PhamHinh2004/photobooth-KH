@@ -1,6 +1,11 @@
-import { IsUUID } from 'class-validator';
+import { IsOptional, IsUUID } from 'class-validator';
 
 export class CreateRecordingDto {
+  @IsOptional()
   @IsUUID()
-  accountId: string;
+  accountId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
 }

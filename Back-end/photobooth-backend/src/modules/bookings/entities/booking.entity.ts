@@ -113,6 +113,10 @@ export class Booking {
   @Column({ type: 'timestamptz', nullable: true })
   album_delivered_at: Date | null;
 
+  /** Thời điểm hệ thống đã gửi thông báo nhắc Admin trước giờ chụp 15 phút */
+  @Column({ type: 'timestamptz', nullable: true })
+  admin_prestart_notified_at: Date | null;
+
   @Column({ type: 'text', nullable: true })
   cancel_reason: string | null;
 

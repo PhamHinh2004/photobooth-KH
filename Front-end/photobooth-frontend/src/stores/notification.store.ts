@@ -6,6 +6,19 @@ import type { NotificationItem } from '@/types/notification.types';
 
 let notificationSocket: Socket | null = null;
 
+export interface AdminRealtimeAlert {
+  id: string;
+  type: string;
+  booking_id?: string;
+  event_type?: string;
+  contact_name?: string;
+  start_at?: string;
+  end_at?: string;
+  frames_count?: number;
+  message?: string;
+  receivedAt: string;
+}
+
 interface NotificationState {
   notifications: NotificationItem[];
   unreadCount: number;
@@ -14,12 +27,14 @@ interface NotificationState {
   hasMore: boolean;
   total: number;
   isConnected: boolean;
+  latestAdminAlert: AdminRealtimeAlert | null;
 
   fetchNotifications: (page?: number, append?: boolean) => Promise<void>;
   fetchUnreadCount: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   deleteNotification: (id: string) => Promise<void>;
+  dismissAdminAlert: () => void;
   connectSocket: (token?: string) => void;
   disconnectSocket: () => void;
 }
@@ -32,6 +47,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   hasMore: true,
   total: 0,
   isConnected: false,
+  latestAdminAlert: null,
 
   fetchNotifications: async (page = 1, append = false) => {
     try {
@@ -116,6 +132,8 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     }
   },
 
+  dismissAdminAlert: () => set({ latestAdminAlert: null }),
+
   connectSocket: (token?: string) => {
     if (!token) return;
 
@@ -159,6 +177,24 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
           unreadCount: state.unreadCount + 1,
           total: state.total + 1,
         };
+      });
+    });
+
+    // Nhận cảnh báo realtime dành riêng cho admin_room (đơn mới, hủy lịch, nhắc trước 15p...)
+    notificationSocket.on('admin:new_booking', (payload: any) => {
+      set({
+        latestAdminAlert: {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          type: payload?.type || 'BOOKING_ALERT',
+          booking_id: payload?.booking_id,
+          event_type: payload?.event_type,
+          contact_name: payload?.contact_name,
+          start_at: payload?.start_at,
+          end_at: payload?.end_at,
+          frames_count: payload?.frames_count,
+          message: payload?.message,
+          receivedAt: new Date().toISOString(),
+        },
       });
     });
 

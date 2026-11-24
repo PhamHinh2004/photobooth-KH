@@ -18,8 +18,8 @@ export class FramesService {
   async create(
     data: Omit<
       Frame,
-      'id' | 'is_active' | 'usage_count' | 'created_at' | 'updated_at' | 'created_by' | 'rating' | 'rating_count' | 'type_style' | 'required_tier'
-    > & { created_by: string; is_active?: boolean; required_tier?: SubscriptionTier },
+      'id' | 'is_active' | 'is_booking_only' | 'usage_count' | 'created_at' | 'updated_at' | 'created_by' | 'rating' | 'rating_count' | 'type_style' | 'required_tier'
+    > & { created_by: string; is_active?: boolean; is_booking_only?: boolean; required_tier?: SubscriptionTier },
   ) {
     const { created_by, ...rest } = data;
     const frame = this.frameRepository.create({
@@ -36,7 +36,8 @@ export class FramesService {
     const qb = this.frameRepository
       .createQueryBuilder('frame')
       .leftJoinAndSelect('frame.type_style', 'type_style')
-      .where('frame.is_active = :isActive', { isActive: true });
+      .where('frame.is_active = :isActive', { isActive: true })
+      .andWhere('frame.is_booking_only = :isBookingOnly', { isBookingOnly: false });
 
     if (query.typeStyleId) {
       qb.andWhere('frame.type_style_id = :typeStyleId', { typeStyleId: query.typeStyleId });
@@ -104,6 +105,10 @@ export class FramesService {
       qb.andWhere('frame.is_active = :isActive', { isActive: query.isActive });
     }
 
+    if (typeof query.isBookingOnly === 'boolean') {
+      qb.andWhere('frame.is_booking_only = :isBookingOnly', { isBookingOnly: query.isBookingOnly });
+    }
+
     if (query.requiredTier) {
       qb.andWhere('frame.required_tier = :requiredTier', { requiredTier: query.requiredTier });
     }
@@ -159,7 +164,7 @@ export class FramesService {
   }
 
   async findByAspectRatio(aspectRatio: string, name?: string, accountId?: string | null) {
-    const where: any = { is_active: true, aspect_ratio: aspectRatio as any };
+    const where: any = { is_active: true, is_booking_only: false, aspect_ratio: aspectRatio as any };
     if (name) {
       where.name = ILike(`%${name}%`);
     }
@@ -215,6 +220,7 @@ export class FramesService {
       type_style_id: original.type_style_id,
       created_by: { id: userId } as any,
       is_active: false,
+      is_booking_only: original.is_booking_only,
       usage_count: 0,
       rating: 0,
       rating_count: 0,

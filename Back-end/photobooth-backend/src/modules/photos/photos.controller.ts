@@ -11,13 +11,20 @@ import {
   UseInterceptors,
   Body,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   Res,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { Account } from '../accounts/entities/account.entity';
 import { StorageService } from '../storage/storage.service';
 import { FramesService } from '../frames/frames.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
@@ -36,6 +43,7 @@ export class PhotosController {
   ) {}
 
   @Post()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Lưu ảnh sau khi chụp + ghép frame (upload R2 + tạo record Photo)' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -43,12 +51,13 @@ export class PhotosController {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
+        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
         frameId: { type: 'string', example: 'uuid-cua-frame' },
         mediaType: { type: 'string', example: 'photo' },
         originalFile: { type: 'string', format: 'binary' },
         processedFile: { type: 'string', format: 'binary' },
       },
-      required: ['accountId', 'mediaType', 'originalFile', 'processedFile'],
+      required: ['mediaType', 'originalFile', 'processedFile'],
     },
   })
   @UseInterceptors(
@@ -61,6 +70,7 @@ export class PhotosController {
     @Body() dto: CreatePhotoDto,
     @UploadedFiles()
     files: { originalFile?: Express.Multer.File[]; processedFile?: Express.Multer.File[] },
+    @CurrentUser() currentUser?: Account | null,
   ) {
     const originalFile = files.originalFile?.[0];
     const processedFile = files.processedFile?.[0];
@@ -69,30 +79,52 @@ export class PhotosController {
       throw new BadRequestException('Cần upload đủ cả originalFile và processedFile');
     }
 
-    // Kiểm tra quyền hạng thuê bao (Free / Plus / Pro) ở tầng Server trước khi lưu lên R2
-    if (dto.frameId) {
-      await this.subscriptionsService.assertCanUseFrame(
-        dto.accountId,
-        dto.frameId,
-        'lưu ảnh với mẫu frame này',
-      );
+    let targetAccountId = dto.accountId;
+    let targetBookingId: string | null = null;
+    let folderPrefix = `photos/${dto.accountId}`;
+
+    if (dto.bookingId) {
+      if (!currentUser) {
+        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu ảnh cho booking');
+      }
+      if (currentUser.role !== Role.ADMIN) {
+        throw new ForbiddenException('Chỉ Admin mới có quyền lưu ảnh vào ca booking');
+      }
+
+      const booking = await this.photosService.validateBookingCapture(dto.bookingId, dto.frameId);
+      targetAccountId = booking.account_id;
+      targetBookingId = booking.id;
+      folderPrefix = `bookings/${booking.id}/photos`;
+    } else {
+      if (!targetAccountId) {
+        throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+      }
+      // Kiểm tra quyền hạng thuê bao (Free / Plus / Pro) ở tầng Server trước khi lưu lên R2
+      if (dto.frameId) {
+        await this.subscriptionsService.assertCanUseFrame(
+          targetAccountId,
+          dto.frameId,
+          'lưu ảnh với mẫu frame này',
+        );
+      }
     }
 
-    // 1. Upload cả 2 file lên R2, đặt theo thư mục riêng của account
+    // 1. Upload cả 2 file lên R2
     const originalUrl = await this.storageService.uploadFile(
-      `photos/${dto.accountId}`,
+      folderPrefix,
       originalFile.buffer,
       this.extractExt(originalFile.originalname),
     );
     const processedUrl = await this.storageService.uploadFile(
-      `photos/${dto.accountId}`,
+      folderPrefix,
       processedFile.buffer,
       this.extractExt(processedFile.originalname),
     );
 
     // 2. Tạo record Photo
     const photo = await this.photosService.create({
-      account_id: dto.accountId,
+      account_id: targetAccountId,
+      booking_id: targetBookingId,
       frame_id: dto.frameId ?? undefined,
       media_type: dto.mediaType,
       original_file_url: originalUrl,

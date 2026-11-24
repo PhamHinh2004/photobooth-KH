@@ -39,6 +39,16 @@ export class AdminGetFramesQueryDto {
   @IsBoolean()
   isActive?: boolean;
 
+  @ApiPropertyOptional({ description: 'Lọc theo frame riêng cho booking sự kiện (true/false)' })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true) return true;
+    if (value === 'false' || value === false) return false;
+    return undefined;
+  })
+  @IsBoolean()
+  isBookingOnly?: boolean;
+
   @ApiPropertyOptional({ description: 'Trang hiện tại (bắt đầu từ 1)', default: 1 })
   @IsOptional()
   @Type(() => Number)

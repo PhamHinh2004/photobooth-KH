@@ -12,6 +12,7 @@ export interface PublishValues {
   requiredTier?: 'free' | 'plus' | 'pro';
   typeStyleId?: string;
   aspectRatio?: string;
+  isBookingOnly?: boolean;
 }
 
 interface Props {
@@ -31,6 +32,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
   const [requiredTier, setRequiredTier] = useState<'free' | 'plus' | 'pro'>('free');
   const [typeStyleId, setTypeStyleId] = useState<string | undefined>();
   const [aspectRatio, setAspectRatio] = useState<string | undefined>(currentAspectRatio || '1x4');
+  const [isBookingOnly, setIsBookingOnly] = useState<boolean>(false);
   const [typeStyles, setTypeStyles] = useState<TypeStyle[]>([]);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
       open={open}
       title={<span className="font-bold text-lg">Xuất bản Frame lên Kiosk</span>}
       onCancel={onCancel}
-      onOk={() => onSubmit({ name: frameName.trim(), sessionType, requiredTier, typeStyleId, aspectRatio })}
+      onOk={() => onSubmit({ name: frameName.trim(), sessionType, requiredTier, typeStyleId, aspectRatio, isBookingOnly })}
       okText="Xuất bản"
       cancelText="Huỷ"
       confirmLoading={publishing}
@@ -131,6 +133,21 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
             Chọn nếu muốn frame xuất hiện trong danh sách lọc theo aspect ratio ở kiosk.
           </p>
         </div>
+
+        <label className="flex items-start gap-2.5 rounded-lg border border-purple-200 bg-purple-50/70 p-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isBookingOnly}
+            onChange={(e) => setIsBookingOnly(e.target.checked)}
+            className="mt-0.5 accent-purple-600"
+          />
+          <div>
+            <div className="text-xs font-bold text-purple-900">Chỉ dùng cho Booking sự kiện</div>
+            <div className="text-[11px] text-purple-700/80">
+              Frame thiết kế riêng cho tiệc sẽ được ẩn khỏi danh sách chụp công cộng.
+            </div>
+          </div>
+        </label>
 
         <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 text-xs space-y-1.5">
           <div className="flex justify-between text-gray-600">

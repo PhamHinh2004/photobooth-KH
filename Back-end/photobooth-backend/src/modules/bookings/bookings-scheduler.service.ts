@@ -1,11 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, LessThan, Repository } from 'typeorm';
+import { Between, In, IsNull, LessThan, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 import { Booking, BookingStatus } from './entities/booking.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
+import { getBookingCaptureEarlyMinutes } from './booking-capture-window.util';
 
 @Injectable()
 export class BookingsSchedulerService {
@@ -17,6 +19,8 @@ export class BookingsSchedulerService {
     @InjectRepository(Payment)
     private readonly paymentRepo: Repository<Payment>,
     private readonly eventEmitter: EventEmitter2,
+    @Optional()
+    private readonly configService?: ConfigService,
   ) {}
 
   /**
@@ -107,7 +111,84 @@ export class BookingsSchedulerService {
         this.eventEmitter.emit('booking.reminder_24h', { booking });
       }
     } catch (err: any) {
-      this.logger.error(`Lỗi khi gửi nhắc lịch 24h: ${err.message}`, err.stack);
+      this.logger.error(`Lỗi khi gửi reminder 24h: ${err.message}`, err.stack);
+    }
+  }
+
+  /**
+   * Quét mỗi phút: Thông báo cho Admin trước giờ chụp 15 phút (chỉ gửi 1 lần cho mỗi booking)
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async handleUpcomingBoothReminders() {
+    try {
+      const now = new Date();
+      const earlyMinutes = getBookingCaptureEarlyMinutes(
+        this.configService?.get('BOOKING_CAPTURE_EARLY_MINUTES'),
+      );
+      const windowEnd = new Date(now.getTime() + earlyMinutes * 60 * 1000);
+
+      const candidates = await this.bookingRepo.find({
+        where: {
+          status: In([BookingStatus.CONFIRMED, BookingStatus.IN_PROGRESS]),
+          admin_prestart_notified_at: IsNull(),
+          start_at: LessThanOrEqual(windowEnd),
+          end_at: MoreThan(now),
+        },
+        relations: { booking_frames: true },
+      });
+
+      if (candidates.length === 0) return;
+
+      for (const booking of candidates) {
+        const claim = await this.bookingRepo
+          .createQueryBuilder()
+          .update(Booking)
+          .set({ admin_prestart_notified_at: now })
+          .where('id = :id AND admin_prestart_notified_at IS NULL', { id: booking.id })
+          .execute();
+
+        if (!claim.affected) continue;
+
+        const minutesUntilStart = Math.max(
+          0,
+          Math.ceil((new Date(booking.start_at).getTime() - now.getTime()) / 60000),
+        );
+        const framesCount = booking.booking_frames?.length || 0;
+        const code = `#${booking.id.slice(0, 8).toUpperCase()}`;
+        const timeText = new Intl.DateTimeFormat('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(new Date(booking.start_at));
+
+        const alertMessage =
+          minutesUntilStart > 0
+            ? `Đơn ${code} (${booking.event_type} - ${booking.contact_name}) sắp bắt đầu lúc ${timeText} (còn ${minutesUntilStart} phút). Quyền mở Booth chụp đã sẵn sàng${framesCount === 0 ? ' (lưu ý: chưa gắn frame!)' : ''}.`
+            : `Đơn ${code} (${booking.event_type} - ${booking.contact_name}) đã đến giờ chụp (${timeText}). Quyền mở Booth chụp đang hoạt động${framesCount === 0 ? ' (lưu ý: chưa gắn frame!)' : ''}.`;
+
+        this.eventEmitter.emit('booking.admin_prestart_reminder', {
+          booking,
+          minutesUntilStart,
+          framesCount,
+          message: alertMessage,
+        });
+
+        this.eventEmitter.emit('admin.booking_alert', {
+          type: 'BOOKING_PRESTART_REMINDER',
+          booking_id: booking.id,
+          event_type: booking.event_type,
+          contact_name: booking.contact_name,
+          start_at: booking.start_at,
+          end_at: booking.end_at,
+          frames_count: framesCount,
+          message: alertMessage,
+        });
+      }
+
+      this.logger.log(`Đã gửi thông báo nhắc trước ${earlyMinutes}p cho ${candidates.length} booking sắp diễn ra.`);
+    } catch (err: any) {
+      this.logger.error(`Lỗi khi quét nhắc booking trước 15 phút: ${err.message}`, err.stack);
     }
   }
 }
