@@ -1,4 +1,5 @@
 import { removeBackground } from '@imgly/background-removal';
+import { getBackendProxyImageUrl } from '@/utils/imageUrl';
 
 export interface BgRemovalOptions {
   method?: 'ai' | 'smart-solid';
@@ -329,9 +330,7 @@ export async function smartRemoveBackground(
     let inputSource: Blob | File | string = imageSource;
     // Nếu là URL bên ngoài (Cloudflare R2 hoặc domain khác), tải qua proxy để tránh CORS
     if (typeof imageSource === 'string' && (imageSource.startsWith('http://') || imageSource.startsWith('https://'))) {
-      const safeUrl = imageSource.includes('/photos/proxy-image')
-        ? imageSource
-        : `/api/v1/photos/proxy-image?url=${encodeURIComponent(imageSource)}`;
+      const safeUrl = getBackendProxyImageUrl(imageSource);
       try {
         const res = await fetch(safeUrl);
         if (res.ok) {

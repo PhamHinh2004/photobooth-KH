@@ -3,11 +3,17 @@ import {
   Post,
   Get,
   Param,
+  ParseUUIDPipe,
   Delete,
   Body,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
 
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Account } from '../accounts/entities/account.entity';
 import { SessionResultsService } from './session-results.service';
 import { CreateSessionResultDto } from './dto/create-session-result.dto';
 
@@ -17,21 +23,36 @@ export class SessionResultsController {
   constructor(private readonly sessionResultsService: SessionResultsService) {}
 
   @Post()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Tạo SessionResult tổng hợp (lưu photo, recording, gif)' })
-  create(@Body() dto: CreateSessionResultDto) {
-    return this.sessionResultsService.create(dto);
+  create(
+    @Body() dto: CreateSessionResultDto,
+    @CurrentUser() currentUser?: Account | null,
+  ) {
+    return this.sessionResultsService.create(dto, currentUser);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Lấy chi tiết 1 SessionResult kèm các file liên quan' })
-  findOne(@Param('id') id: string) {
-    return this.sessionResultsService.findOne(id);
+  @Get('booking/:bookingId')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Lấy danh sách các lượt chụp của 1 booking (Admin hoặc chủ booking)' })
+  findByBooking(
+    @Param('bookingId', ParseUUIDPipe) bookingId: string,
+    @CurrentUser() currentUser: Account,
+  ) {
+    return this.sessionResultsService.findByBooking(bookingId, currentUser);
   }
 
   @Get('account/:accountId')
   @ApiOperation({ summary: 'Lấy danh sách các lượt chụp của 1 account' })
   findByAccount(@Param('accountId') accountId: string) {
     return this.sessionResultsService.findByAccount(accountId);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Lấy chi tiết 1 SessionResult kèm các file liên quan' })
+  findOne(@Param('id') id: string) {
+    return this.sessionResultsService.findOne(id);
   }
 
   @Delete(':id')

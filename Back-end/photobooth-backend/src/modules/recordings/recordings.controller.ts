@@ -8,10 +8,27 @@ import {
   UseInterceptors,
   Body,
   BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
+import { Repository } from 'typeorm';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { Account } from '../accounts/entities/account.entity';
+import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
+import {
+  evaluateBookingCaptureWindow,
+  getBookingCaptureEarlyMinutes,
+  getBookingCaptureGraceMinutes,
+} from '../bookings/booking-capture-window.util';
 import { StorageService } from '../storage/storage.service';
 import { RecordingsService } from './recordings.service';
 import { CreateRecordingDto } from './dto/create-recording.dto';
@@ -23,9 +40,13 @@ export class RecordingsController {
   constructor(
     private readonly storageService: StorageService,
     private readonly recordingsService: RecordingsService,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+    private readonly configService: ConfigService,
   ) {}
 
   @Post()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Upload file Recording lên R2 và tạo record DB' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -33,10 +54,11 @@ export class RecordingsController {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
+        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
         file: { type: 'string', format: 'binary' },
         thumbnail: { type: 'string', format: 'binary' },
       },
-      required: ['accountId', 'file'],
+      required: ['file'],
     },
   })
   @UseInterceptors(
@@ -49,6 +71,7 @@ export class RecordingsController {
     @Body() dto: CreateRecordingDto,
     @UploadedFiles()
     files: { file?: Express.Multer.File[]; thumbnail?: Express.Multer.File[] },
+    @CurrentUser() currentUser?: Account | null,
   ) {
     const file = files.file?.[0];
     const thumbnail = files.thumbnail?.[0];
@@ -57,8 +80,42 @@ export class RecordingsController {
       throw new BadRequestException('Vui lòng upload file video recording');
     }
 
+    let folderPrefix = `recordings/${dto.accountId}`;
+    if (dto.bookingId) {
+      if (!currentUser) {
+        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu video cho booking');
+      }
+      if (currentUser.role !== Role.ADMIN) {
+        throw new ForbiddenException('Chỉ Admin mới có quyền lưu video vào ca booking');
+      }
+      const booking = await this.bookingRepo.findOne({ where: { id: dto.bookingId } });
+      if (!booking) {
+        throw new NotFoundException('Không tìm thấy đơn đặt lịch');
+      }
+      if (
+        booking.status !== BookingStatus.CONFIRMED &&
+        booking.status !== BookingStatus.IN_PROGRESS
+      ) {
+        throw new BadRequestException(`Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu video`);
+      }
+      const captureWindow = evaluateBookingCaptureWindow(
+        booking,
+        new Date(),
+        getBookingCaptureEarlyMinutes(this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES')),
+        getBookingCaptureGraceMinutes(this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES')),
+      );
+      if (!captureWindow.isWithinWindow) {
+        throw new BadRequestException(
+          captureWindow.reason || 'Chưa đến khung giờ chụp của đơn đặt lịch này',
+        );
+      }
+      folderPrefix = `bookings/${booking.id}/recordings`;
+    } else if (!dto.accountId) {
+      throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+    }
+
     const fileUrl = await this.storageService.uploadFile(
-      `recordings/${dto.accountId}`,
+      folderPrefix,
       file.buffer,
       this.extractExt(file.originalname),
     );
@@ -66,7 +123,7 @@ export class RecordingsController {
     let thumbnailUrl: string | null = null;
     if (thumbnail) {
       thumbnailUrl = await this.storageService.uploadFile(
-        `recordings/${dto.accountId}`,
+        folderPrefix,
         thumbnail.buffer,
         this.extractExt(thumbnail.originalname),
       );

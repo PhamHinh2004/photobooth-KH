@@ -26,13 +26,15 @@ export async function getCustomerByAccountId(accountId: string) {
 }
 
 export async function savePhoto(params: {
-  accountId: string
+  accountId?: string
+  bookingId?: string
   frameId?: string
   processedBlob: Blob
   originalBlob: Blob
 }): Promise<PhotoRecord> {
   const formData = new FormData()
-  formData.append('accountId', params.accountId)
+  if (params.accountId) formData.append('accountId', params.accountId)
+  if (params.bookingId) formData.append('bookingId', params.bookingId)
   if (params.frameId) formData.append('frameId', params.frameId)
   formData.append('mediaType', 'photo')
   formData.append('processedFile', params.processedBlob, 'processed.png')
@@ -46,14 +48,14 @@ export async function savePhoto(params: {
 }
 
 export async function saveRecording(params: {
-  accountId: string
+  accountId?: string
+  bookingId?: string
   videoBlob: Blob
 }): Promise<RecordingRecord> {
   const formData = new FormData()
-  formData.append('accountId', params.accountId)
-  const mimeType = params.videoBlob.type.split(';')[0].toLowerCase()
-  const extension = mimeType === 'video/mp4' ? 'mp4' : 'webm'
-  formData.append('file', params.videoBlob, `recording.${extension}`)
+  if (params.accountId) formData.append('accountId', params.accountId)
+  if (params.bookingId) formData.append('bookingId', params.bookingId)
+  formData.append('file', params.videoBlob, 'recording.webm')
 
   const res = await axiosInstance.post<RecordingRecord>('/recordings', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
@@ -63,12 +65,14 @@ export async function saveRecording(params: {
 }
 
 export async function saveGif(params: {
-  accountId: string
+  accountId?: string
+  bookingId?: string
   gifType: string
   gifBlob: Blob
 }): Promise<GifRecord> {
   const formData = new FormData()
-  formData.append('accountId', params.accountId)
+  if (params.accountId) formData.append('accountId', params.accountId)
+  if (params.bookingId) formData.append('bookingId', params.bookingId)
   formData.append('gifType', params.gifType)
   formData.append('file', params.gifBlob, 'animated.gif')
 
@@ -80,12 +84,18 @@ export async function saveGif(params: {
 }
 
 export async function createSessionResult(params: {
-  accountId: string
+  accountId?: string
+  bookingId?: string
   sessionType: 'single' | 'group'
   photoId?: string
   recordingId?: string
   gifId?: string
 }) {
   const res = await axiosInstance.post('/session-results', params)
+  return res.data
+}
+
+export async function getBookingSessionResults(bookingId: string) {
+  const res = await axiosInstance.get(`/session-results/booking/${bookingId}`)
   return res.data
 }

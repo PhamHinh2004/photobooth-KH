@@ -103,4 +103,21 @@ export const driveExportsAdminApi = {
     const res = await axiosInstance.post('/drive-exports/admin/cleanup')
     return unwrap(res.data)
   },
+
+  requestExport: async (payload: {
+    sourceType: DriveSourceType
+    sourceId: string
+    shareMode?: DriveShareMode
+  }): Promise<AdminDriveExportItem> => {
+    const res = await axiosInstance.post('/drive-exports', payload)
+    return unwrap<AdminDriveExportItem>(res.data)
+  },
+
+  getBySource: async (
+    sourceType: DriveSourceType,
+    sourceId: string,
+  ): Promise<AdminDriveExportItem> => {
+    const res = await axiosInstance.get(`/drive-exports/by-source/${sourceType}/${sourceId}`)
+    return unwrap<AdminDriveExportItem>(res.data)
+  },
 }

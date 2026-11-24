@@ -1,14 +1,78 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Photo } from './entities/photo.entity';
+import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
+import { BookingFrame } from '../bookings/entities/booking-frame.entity';
+import {
+  evaluateBookingCaptureWindow,
+  getBookingCaptureEarlyMinutes,
+  getBookingCaptureGraceMinutes,
+} from '../bookings/booking-capture-window.util';
 
 @Injectable()
 export class PhotosService {
   constructor(
     @InjectRepository(Photo)
     private readonly photoRepository: Repository<Photo>,
+    @InjectRepository(Booking)
+    private readonly bookingRepository: Repository<Booking>,
+    @InjectRepository(BookingFrame)
+    private readonly bookingFrameRepository: Repository<BookingFrame>,
+    @Optional()
+    private readonly configService?: ConfigService,
   ) {}
+
+  async validateBookingCapture(bookingId: string, frameId?: string): Promise<Booking> {
+    const booking = await this.bookingRepository.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy đơn đặt lịch');
+    }
+
+    if (
+      booking.status !== BookingStatus.CONFIRMED &&
+      booking.status !== BookingStatus.IN_PROGRESS
+    ) {
+      throw new BadRequestException(
+        `Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể chụp ảnh`,
+      );
+    }
+
+    const earlyMinutes = getBookingCaptureEarlyMinutes(
+      this.configService?.get('BOOKING_CAPTURE_EARLY_MINUTES'),
+    );
+    const graceMinutes = getBookingCaptureGraceMinutes(
+      this.configService?.get('BOOKING_CAPTURE_GRACE_MINUTES'),
+    );
+    const captureWindow = evaluateBookingCaptureWindow(
+      booking,
+      new Date(),
+      earlyMinutes,
+      graceMinutes,
+    );
+    if (!captureWindow.isWithinWindow) {
+      throw new BadRequestException(
+        captureWindow.reason || 'Chưa đến khung giờ chụp của đơn đặt lịch này',
+      );
+    }
+
+    if (frameId) {
+      const assigned = await this.bookingFrameRepository.findOne({
+        where: { booking_id: booking.id, approved_frame_id: frameId },
+      });
+      if (!assigned) {
+        throw new BadRequestException('Mẫu frame này chưa được gắn vào đơn đặt lịch');
+      }
+    }
+
+    return booking;
+  }
 
   create(data: Partial<Photo>) {
     const photo = this.photoRepository.create(data);

@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,8 @@ import { Refund, RefundStatus } from './entities/refund.entity';
 import { Addon } from '../addons/entities/addon.entity';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
+import { SessionResult } from '../session-results/entities/session-result.entity';
+import { DriveExport, DriveExportStatus } from '../drive-exports/entities/drive-export.entity';
 import { Role } from '../../common/enums/role.enum';
 import { ConfigService } from '@nestjs/config';
 import { RedisLockService } from '../redis/redis-lock.service';
@@ -31,6 +34,12 @@ import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { QueryBookingDto } from './dto/query-booking.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { ProcessRefundDto } from './dto/process-refund.dto';
+import { AddBookingFrameDto, SetBookingFramesDto } from './dto/set-booking-frames.dto';
+import {
+  evaluateBookingCaptureWindow,
+  getBookingCaptureEarlyMinutes,
+  getBookingCaptureGraceMinutes,
+} from './booking-capture-window.util';
 import { ZaloPayService, ZaloPayCallbackPayload } from './zalopay.service';
 
 export interface PriceBreakdown {
@@ -76,6 +85,8 @@ export class BookingsService {
     private readonly frameRepo: Repository<Frame>,
     @InjectRepository(Account)
     private readonly accountRepo: Repository<Account>,
+    @InjectRepository(SessionResult)
+    private readonly sessionResultRepo: Repository<SessionResult>,
     private readonly zaloPayService: ZaloPayService,
     private readonly configService: ConfigService,
     private readonly eventEmitter: EventEmitter2,
@@ -83,6 +94,9 @@ export class BookingsService {
     private readonly redisLock: RedisLockService,
     @Inject(forwardRef(() => SubscriptionsService))
     private readonly subscriptionsService: SubscriptionsService,
+    @Optional()
+    @InjectRepository(DriveExport)
+    private readonly driveExportRepo?: Repository<DriveExport>,
   ) {}
 
   /**
@@ -417,10 +431,11 @@ export class BookingsService {
 
       // 4. Tạo các bản ghi BookingFrame nếu có
       if (dto.frame_ids && dto.frame_ids.length > 0) {
-        const bookingFrames = dto.frame_ids.map((frameId) =>
+        const bookingFrames = dto.frame_ids.map((frameId, index) =>
           manager.create(BookingFrame, {
             booking_id: savedBooking.id,
             approved_frame_id: frameId,
+            sort_order: index,
             due_at: dto.due_at ? new Date(dto.due_at) : null,
           }),
         );
@@ -915,12 +930,55 @@ export class BookingsService {
       throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
     }
 
+    const earlyMinutes = getBookingCaptureEarlyMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_EARLY_MINUTES'),
+    );
+    const graceMinutes = getBookingCaptureGraceMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_GRACE_MINUTES'),
+    );
+    const captureWindow = evaluateBookingCaptureWindow(
+      booking,
+      new Date(),
+      earlyMinutes,
+      graceMinutes,
+    );
+
+    if (
+      dto.album_delivered === true ||
+      dto.status === BookingStatus.IN_PROGRESS ||
+      dto.status === BookingStatus.COMPLETED
+    ) {
+      if (
+        booking.status === BookingStatus.PENDING_PAYMENT ||
+        booking.status === BookingStatus.CANCELLED ||
+        booking.status === BookingStatus.EXPIRED
+      ) {
+        throw new BadRequestException(
+          `Không thể cập nhật tiến độ hoặc bàn giao Album cho đơn ở trạng thái "${booking.status}"`,
+        );
+      }
+
+      if (captureWindow.isBeforeWindow) {
+        throw new BadRequestException(
+          `Chưa đến giờ diễn ra sự kiện (mở trước ${earlyMinutes} phút lúc ${new Intl.DateTimeFormat('vi-VN', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            hour: '2-digit',
+            minute: '2-digit',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour12: false,
+          }).format(captureWindow.opensAt)}), chưa thể bàn giao Album hoặc hoàn tất đơn.`,
+        );
+      }
+    }
+
     if (dto.status) {
       booking.status = dto.status;
     }
 
     if (dto.album_delivered === true) {
-      booking.album_delivered_at = new Date();
+      booking.album_delivered_at = booking.album_delivered_at || new Date();
     }
 
     if (dto.note) {
@@ -929,9 +987,24 @@ export class BookingsService {
 
     await this.bookingRepo.save(booking);
     this.emitSlotsChangedForBooking(booking);
+
+    if (dto.album_delivered === true && dto.auto_export_drive !== false) {
+      const sessionsCount = await this.sessionResultRepo.count({
+        where: { booking_id: booking.id },
+      });
+      if (sessionsCount > 0) {
+        this.eventEmitter.emit('booking.album_delivered', {
+          bookingId: booking.id,
+          adminId: adminAccount.id,
+          shareMode: dto.share_mode,
+        });
+      }
+    }
+
     this.logger.log(`Admin ${adminAccount.id} cập nhật booking ${booking.id}`);
 
-    return booking;
+    const [enriched] = await this.attachDriveMetadata([booking]);
+    return enriched;
   }
 
   /**
@@ -999,11 +1072,338 @@ export class BookingsService {
       throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
     }
 
-    if (account.role !== Role.ADMIN && account.role !== Role.STAFF && booking.account_id !== account.id) {
+    if (account.role !== Role.ADMIN && booking.account_id !== account.id) {
       throw new ForbiddenException('Bạn không có quyền xem thông tin đặt lịch này');
     }
 
-    return booking;
+    if (Array.isArray(booking.booking_frames)) {
+      booking.booking_frames.sort((a, b) => {
+        const orderDiff = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+        if (orderDiff !== 0) return orderDiff;
+        return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+      });
+    }
+
+    const [enriched] = await this.attachDriveMetadata([booking]);
+    return enriched;
+  }
+
+  /**
+   * Admin: Thay thế danh sách frame gắn cho một ca booking (không thay đổi giá đơn đã chốt)
+   */
+  async setBookingFramesByAdmin(
+    bookingId: string,
+    adminAccount: Account,
+    dto: SetBookingFramesDto,
+  ): Promise<Booking> {
+    const uniqueFrameIds = Array.from(new Set(dto.frame_ids || []));
+
+    await this.dataSource.transaction(async (manager) => {
+      const booking = await manager.findOne(Booking, { where: { id: bookingId } });
+      if (!booking) {
+        throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+      }
+
+      if (
+        booking.status === BookingStatus.CANCELLED ||
+        booking.status === BookingStatus.EXPIRED
+      ) {
+        throw new BadRequestException(
+          `Không thể cấu hình frame cho đơn đặt lịch đang ở trạng thái "${booking.status}"`,
+        );
+      }
+
+      if (uniqueFrameIds.length > 0) {
+        const foundFrames = await manager.findBy(Frame, { id: In(uniqueFrameIds) });
+        if (foundFrames.length !== uniqueFrameIds.length) {
+          throw new BadRequestException('Một hoặc nhiều mẫu frame không tồn tại trên hệ thống');
+        }
+      }
+
+      await manager.delete(BookingFrame, { booking_id: booking.id });
+
+      if (uniqueFrameIds.length > 0) {
+        const dueAt = dto.due_at ? new Date(dto.due_at) : null;
+        const rows = uniqueFrameIds.map((frameId, index) =>
+          manager.create(BookingFrame, {
+            booking_id: booking.id,
+            approved_frame_id: frameId,
+            sort_order: index,
+            due_at: dueAt,
+          }),
+        );
+        await manager.save(BookingFrame, rows);
+      }
+    });
+
+    this.logger.log(
+      `Admin ${adminAccount.id} cập nhật ${uniqueFrameIds.length} frame cho booking ${bookingId}`,
+    );
+
+    return this.getBookingDetail(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Gắn thêm 1 frame vào ca booking (chống trùng lặp)
+   */
+  async addBookingFrameByAdmin(
+    bookingId: string,
+    adminAccount: Account,
+    dto: AddBookingFrameDto,
+  ): Promise<Booking> {
+    const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (
+      booking.status === BookingStatus.CANCELLED ||
+      booking.status === BookingStatus.EXPIRED
+    ) {
+      throw new BadRequestException(
+        `Không thể gắn frame cho đơn đặt lịch đang ở trạng thái "${booking.status}"`,
+      );
+    }
+
+    const frame = await this.frameRepo.findOne({ where: { id: dto.frame_id } });
+    if (!frame) {
+      throw new NotFoundException('Không tìm thấy mẫu frame yêu cầu');
+    }
+
+    const existing = await this.bookingFrameRepo.findOne({
+      where: { booking_id: bookingId, approved_frame_id: dto.frame_id },
+    });
+
+    if (existing) {
+      if (dto.due_at) {
+        existing.due_at = new Date(dto.due_at);
+        await this.bookingFrameRepo.save(existing);
+      }
+      return this.getBookingDetail(bookingId, adminAccount);
+    }
+
+    const existingFrames = await this.bookingFrameRepo.find({
+      where: { booking_id: bookingId },
+      order: { sort_order: 'DESC' },
+      take: 1,
+    });
+    const nextOrder = existingFrames.length > 0 ? (existingFrames[0].sort_order ?? 0) + 1 : 0;
+
+    const record = this.bookingFrameRepo.create({
+      booking_id: bookingId,
+      approved_frame_id: dto.frame_id,
+      sort_order: nextOrder,
+      due_at: dto.due_at ? new Date(dto.due_at) : null,
+    });
+    await this.bookingFrameRepo.save(record);
+
+    this.logger.log(`Admin ${adminAccount.id} gắn frame ${dto.frame_id} vào booking ${bookingId}`);
+    return this.getBookingDetail(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Gỡ 1 frame khỏi ca booking (nhận booking_frame.id hoặc frame_id)
+   */
+  async removeBookingFrameByAdmin(
+    bookingId: string,
+    frameOrRecordId: string,
+    adminAccount: Account,
+  ): Promise<Booking> {
+    const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (
+      booking.status === BookingStatus.CANCELLED ||
+      booking.status === BookingStatus.EXPIRED
+    ) {
+      throw new BadRequestException(
+        `Không thể gỡ frame cho đơn đặt lịch đang ở trạng thái "${booking.status}"`,
+      );
+    }
+
+    const target = await this.bookingFrameRepo.findOne({
+      where: [
+        { booking_id: bookingId, approved_frame_id: frameOrRecordId },
+        { booking_id: bookingId, id: frameOrRecordId },
+      ],
+    });
+
+    if (!target) {
+      throw new NotFoundException('Frame này chưa được gắn vào đơn đặt lịch');
+    }
+
+    await this.bookingFrameRepo.remove(target);
+    this.logger.log(`Admin ${adminAccount.id} gỡ frame ${frameOrRecordId} khỏi booking ${bookingId}`);
+    return this.getBookingDetail(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Lấy cấu hình màn hình Booth cho một booking (thông tin đơn, danh sách frame đầy đủ, trạng thái sẵn sàng chụp)
+   */
+  async getBookingBooth(bookingId: string, adminAccount: Account) {
+    const booking = await this.getBookingDetail(bookingId, adminAccount);
+
+    const frames = (booking.booking_frames || [])
+      .map((bf) => bf.approved_frame)
+      .filter((f): f is Frame => Boolean(f));
+
+    const earlyMinutes = getBookingCaptureEarlyMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_EARLY_MINUTES'),
+    );
+    const graceMinutes = getBookingCaptureGraceMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_GRACE_MINUTES'),
+    );
+    const captureWindow = evaluateBookingCaptureWindow(
+      booking,
+      new Date(),
+      earlyMinutes,
+      graceMinutes,
+    );
+
+    let canCapture = true;
+    let captureBlockedReason: string | null = null;
+
+    if (
+      booking.status !== BookingStatus.CONFIRMED &&
+      booking.status !== BookingStatus.IN_PROGRESS
+    ) {
+      canCapture = false;
+      captureBlockedReason =
+        booking.status === BookingStatus.PENDING_PAYMENT
+          ? 'Đơn đặt lịch chưa hoàn tất thanh toán.'
+          : booking.status === BookingStatus.COMPLETED
+            ? 'Ca chụp cho đơn đặt lịch này đã hoàn thành.'
+            : 'Đơn đặt lịch đã bị hủy hoặc quá hạn, không thể mở Booth chụp.';
+    } else if (!captureWindow.isWithinWindow) {
+      canCapture = false;
+      captureBlockedReason = captureWindow.reason;
+    } else if (frames.length === 0) {
+      canCapture = false;
+      captureBlockedReason = 'Vui lòng gắn ít nhất 1 frame vào booking trước khi chụp.';
+    }
+
+    const [totalSessions, latestSession] = await Promise.all([
+      this.sessionResultRepo.count({ where: { booking_id: booking.id } }),
+      this.sessionResultRepo.findOne({
+        where: { booking_id: booking.id },
+        order: { created_at: 'DESC' },
+      }),
+    ]);
+
+    return {
+      booking,
+      frames,
+      can_capture: canCapture,
+      capture_blocked_reason: captureBlockedReason,
+      capture_window: {
+        opens_at: captureWindow.opensAt.toISOString(),
+        closes_at: captureWindow.closesAt.toISOString(),
+        early_minutes: captureWindow.earlyMinutes,
+        grace_minutes: captureWindow.graceAfterEndMinutes,
+        is_before_window: captureWindow.isBeforeWindow,
+        is_after_window: captureWindow.isAfterWindow,
+        is_within_window: captureWindow.isWithinWindow,
+        ms_until_open: captureWindow.msUntilOpen,
+      },
+      stats: {
+        frame_count: frames.length,
+        total_sessions: totalSessions,
+        last_captured_at: latestSession?.created_at ?? null,
+      },
+    };
+  }
+
+  /**
+   * Admin: Kích hoạt bắt đầu ca chụp Booth cho booking (chuyển CONFIRMED -> IN_PROGRESS)
+   */
+  async startBookingBooth(bookingId: string, adminAccount: Account) {
+    const booking = await this.bookingRepo.findOne({
+      where: { id: bookingId },
+      relations: { booking_frames: { approved_frame: true } },
+    });
+
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    if (
+      booking.status !== BookingStatus.CONFIRMED &&
+      booking.status !== BookingStatus.IN_PROGRESS
+    ) {
+      throw new BadRequestException(
+        `Chỉ có thể mở Booth cho đơn đã xác nhận hoặc đang thực hiện (hiện tại: ${booking.status})`,
+      );
+    }
+
+    const earlyMinutes = getBookingCaptureEarlyMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_EARLY_MINUTES'),
+    );
+    const graceMinutes = getBookingCaptureGraceMinutes(
+      this.configService?.get?.('BOOKING_CAPTURE_GRACE_MINUTES'),
+    );
+    const captureWindow = evaluateBookingCaptureWindow(
+      booking,
+      new Date(),
+      earlyMinutes,
+      graceMinutes,
+    );
+    if (!captureWindow.isWithinWindow) {
+      throw new BadRequestException(
+        captureWindow.reason || 'Hiện chưa trong khung giờ được phép mở Booth cho đơn này',
+      );
+    }
+
+    const validFrames = (booking.booking_frames || []).filter((bf) => Boolean(bf.approved_frame));
+    if (validFrames.length === 0) {
+      throw new BadRequestException(
+        'Vui lòng gắn ít nhất 1 frame vào booking trước khi bắt đầu chụp ảnh',
+      );
+    }
+
+    if (booking.status === BookingStatus.CONFIRMED) {
+      booking.status = BookingStatus.IN_PROGRESS;
+      await this.bookingRepo.save(booking);
+      this.emitSlotsChangedForBooking(booking);
+      this.logger.log(`Admin ${adminAccount.id} chuyển booking ${booking.id} sang IN_PROGRESS để mở Booth`);
+    }
+
+    return this.getBookingBooth(bookingId, adminAccount);
+  }
+
+  /**
+   * Admin: Lấy danh sách toàn bộ lượt chụp thuộc một ca booking
+   */
+  async getBookingSessionsForAdmin(bookingId: string) {
+    const booking = await this.bookingRepo.findOne({ where: { id: bookingId } });
+    if (!booking) {
+      throw new NotFoundException('Không tìm thấy thông tin đặt lịch');
+    }
+
+    const sessions = await this.sessionResultRepo.find({
+      where: { booking_id: bookingId },
+      relations: {
+        photo: { frame: true },
+        recording: true,
+        gif: true,
+        account: true,
+      },
+      order: { created_at: 'DESC' },
+    });
+
+    const summary = {
+      total_sessions: sessions.length,
+      total_photos: sessions.filter((s) => Boolean(s.photo?.processed_file_url)).length,
+      total_recordings: sessions.filter((s) => Boolean(s.recording?.file_url)).length,
+      total_gifs: sessions.filter((s) => Boolean(s.gif?.image_url)).length,
+    };
+
+    return {
+      booking_id: bookingId,
+      summary,
+      data: sessions,
+    };
   }
 
   /**
@@ -1028,12 +1428,17 @@ export class BookingsService {
       qb.andWhere('b.status = :status', { status: query.status });
     }
 
-    qb.orderBy('b.created_at', 'DESC').skip(skip).take(limit);
+    qb.orderBy('b.created_at', 'DESC')
+      .addOrderBy('bf.sort_order', 'ASC')
+      .addOrderBy('bf.created_at', 'ASC')
+      .skip(skip)
+      .take(limit);
 
     const [items, total] = await qb.getManyAndCount();
+    const enrichedItems = await this.attachDriveMetadata(items);
 
     return {
-      data: items,
+      data: enrichedItems,
       meta: {
         page,
         limit,
@@ -1080,12 +1485,17 @@ export class BookingsService {
       qb.andWhere('b.end_at <= :toDate', { toDate: new Date(query.to_date) });
     }
 
-    qb.orderBy('b.created_at', 'DESC').skip(skip).take(limit);
+    qb.orderBy('b.created_at', 'DESC')
+      .addOrderBy('bf.sort_order', 'ASC')
+      .addOrderBy('bf.created_at', 'ASC')
+      .skip(skip)
+      .take(limit);
 
     const [items, total] = await qb.getManyAndCount();
+    const enrichedItems = await this.attachDriveMetadata(items);
 
     return {
-      data: items,
+      data: enrichedItems,
       meta: {
         page,
         limit,
@@ -1093,6 +1503,72 @@ export class BookingsService {
         total_pages: Math.ceil(total / limit),
       },
     };
+  }
+
+  /**
+   * Helper: Gắn thông tin Google Drive Export và số lượt chụp vào danh sách Booking
+   */
+  private async attachDriveMetadata<T extends Booking>(
+    bookings: T[],
+  ): Promise<Array<T & { drive_export?: any; sessions_count?: number }>> {
+    if (!bookings || bookings.length === 0) return bookings;
+    if (!this.driveExportRepo || typeof this.sessionResultRepo?.createQueryBuilder !== 'function') {
+      return bookings;
+    }
+
+    const bookingIds = bookings.map((b) => b.id).filter(Boolean);
+    if (bookingIds.length === 0) return bookings;
+
+    try {
+      const [exportsList, sessionCountsRaw] = await Promise.all([
+        this.driveExportRepo.find({
+          where: { source_type: 'booking', source_id: In(bookingIds) },
+        }),
+        this.sessionResultRepo
+          .createQueryBuilder('sr')
+          .select('sr.booking_id', 'booking_id')
+          .addSelect('COUNT(*)', 'count')
+          .where('sr.booking_id IN (:...bookingIds)', { bookingIds })
+          .groupBy('sr.booking_id')
+          .getRawMany<{ booking_id: string; count: string }>(),
+      ]);
+
+      const exportMap = new Map(exportsList.map((ex) => [ex.source_id, ex]));
+      const countMap = new Map(
+        sessionCountsRaw.map((row) => [row.booking_id, Number(row.count || 0)]),
+      );
+
+      return bookings.map((b) => {
+        const rec = exportMap.get(b.id);
+        const isDoneAndAvailable = Boolean(
+          rec && rec.status === DriveExportStatus.DONE && !rec.deleted_at,
+        );
+        return Object.assign(b, {
+          sessions_count: countMap.get(b.id) || 0,
+          drive_export: rec
+            ? {
+                id: rec.id,
+                sourceType: rec.source_type,
+                sourceId: rec.source_id,
+                status: rec.status,
+                shareMode: rec.share_mode,
+                sharedEmails: rec.shared_emails ?? [],
+                unsharedEmails: rec.unshared_emails ?? [],
+                driveFolderUrl: isDoneAndAvailable ? rec.drive_folder_url : null,
+                totalFiles: rec.total_files,
+                uploadedFiles: rec.uploaded_files,
+                error: rec.error,
+                expiresAt: rec.expires_at,
+                deletedAt: rec.deleted_at,
+                createdAt: rec.created_at,
+                finishedAt: rec.finished_at,
+              }
+            : null,
+        });
+      });
+    } catch {
+      return bookings;
+    }
   }
 
   /**

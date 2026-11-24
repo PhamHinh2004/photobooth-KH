@@ -8,10 +8,27 @@ import {
   UseInterceptors,
   Body,
   BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
+import { Repository } from 'typeorm';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
+import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Role } from '../../common/enums/role.enum';
+import { Account } from '../accounts/entities/account.entity';
+import { Booking, BookingStatus } from '../bookings/entities/booking.entity';
+import {
+  evaluateBookingCaptureWindow,
+  getBookingCaptureEarlyMinutes,
+  getBookingCaptureGraceMinutes,
+} from '../bookings/booking-capture-window.util';
 import { StorageService } from '../storage/storage.service';
 import { GifsService } from './gifs.service';
 import { CreateGifDto } from './dto/create-gif.dto';
@@ -23,9 +40,13 @@ export class GifsController {
   constructor(
     private readonly storageService: StorageService,
     private readonly gifsService: GifsService,
+    @InjectRepository(Booking)
+    private readonly bookingRepo: Repository<Booking>,
+    private readonly configService: ConfigService,
   ) {}
 
   @Post()
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Upload file GIF lên R2 và tạo record DB' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -33,23 +54,59 @@ export class GifsController {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
+        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
         gifType: { type: 'string', example: 'standard' },
         file: { type: 'string', format: 'binary' },
       },
-      required: ['accountId', 'file'],
+      required: ['file'],
     },
   })
   @UseInterceptors(FileInterceptor('file'))
   async create(
     @Body() dto: CreateGifDto,
     @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() currentUser?: Account | null,
   ) {
     if (!file) {
       throw new BadRequestException('Vui lòng upload file GIF');
     }
 
+    let folderPrefix = `gifs/${dto.accountId}`;
+    if (dto.bookingId) {
+      if (!currentUser) {
+        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu GIF cho booking');
+      }
+      if (currentUser.role !== Role.ADMIN) {
+        throw new ForbiddenException('Chỉ Admin mới có quyền lưu GIF vào ca booking');
+      }
+      const booking = await this.bookingRepo.findOne({ where: { id: dto.bookingId } });
+      if (!booking) {
+        throw new NotFoundException('Không tìm thấy đơn đặt lịch');
+      }
+      if (
+        booking.status !== BookingStatus.CONFIRMED &&
+        booking.status !== BookingStatus.IN_PROGRESS
+      ) {
+        throw new BadRequestException(`Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu GIF`);
+      }
+      const captureWindow = evaluateBookingCaptureWindow(
+        booking,
+        new Date(),
+        getBookingCaptureEarlyMinutes(this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES')),
+        getBookingCaptureGraceMinutes(this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES')),
+      );
+      if (!captureWindow.isWithinWindow) {
+        throw new BadRequestException(
+          captureWindow.reason || 'Chưa đến khung giờ chụp của đơn đặt lịch này',
+        );
+      }
+      folderPrefix = `bookings/${booking.id}/gifs`;
+    } else if (!dto.accountId) {
+      throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+    }
+
     const gifUrl = await this.storageService.uploadFile(
-      `gifs/${dto.accountId}`,
+      folderPrefix,
       file.buffer,
       this.extractExt(file.originalname),
     );

@@ -75,6 +75,10 @@ export class Frame {
   @Column({ default: false })
   is_active: boolean;
 
+  /** Frame thiết kế riêng cho đơn đặt lịch sự kiện (ẩn khỏi danh sách chụp công cộng) */
+  @Column({ default: false })
+  is_booking_only: boolean;
+
   /** Hạng thuê bao tối thiểu cần để sử dụng frame: free | plus | pro */
   @Column({ type: 'enum', enum: SubscriptionTier, default: SubscriptionTier.FREE })
   required_tier: SubscriptionTier;

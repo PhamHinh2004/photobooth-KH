@@ -1,5 +1,6 @@
 import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 import { BookingStatus } from '../entities/booking.entity';
+import { DriveShareMode } from '../../drive-exports/entities/drive-export.entity';
 
 export class UpdateBookingStatusDto {
   @IsOptional()
@@ -9,6 +10,14 @@ export class UpdateBookingStatusDto {
   @IsOptional()
   @IsBoolean()
   album_delivered?: boolean;
+
+  @IsOptional()
+  @IsEnum(DriveShareMode, { message: 'Chế độ chia sẻ Google Drive không hợp lệ' })
+  share_mode?: DriveShareMode;
+
+  @IsOptional()
+  @IsBoolean()
+  auto_export_drive?: boolean;
 
   @IsOptional()
   @IsString()

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
   Aperture,
   CalendarClock,
+  Clock,
   Command,
   Crown,
   Flame,
@@ -26,10 +27,11 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { ConfigProvider, Dropdown, Modal, theme as antdTheme } from 'antd'
+import { ConfigProvider, Dropdown, Modal, notification as antdNotification, theme as antdTheme } from 'antd'
 import NotificationButton from '@/components/notifications/NotificationButton'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAdminThemeStore } from '@/stores/admin-theme.store'
+import { useNotificationStore } from '@/stores/notification.store'
 import { bookingApi } from '@/api/booking.api'
 import { reviewsAdminApi } from '@/api/reviews.admin.api'
 import { driveExportsAdminApi } from '@/api/driveExports.admin.api'
@@ -52,6 +54,37 @@ const AdminLayout = () => {
   const location = useLocation()
   const { user, logout } = useAuthStore()
   const { mode, toggleMode } = useAdminThemeStore()
+  const lastAdminAlertIdRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    const unsubscribe = useNotificationStore.subscribe((state) => {
+      const alert = state.latestAdminAlert
+      if (!alert || alert.id === lastAdminAlertIdRef.current) return
+      lastAdminAlertIdRef.current = alert.id
+
+      const isPrestartReminder = alert.type === 'BOOKING_PRESTART_REMINDER'
+      antdNotification.open({
+        message: isPrestartReminder
+          ? 'Sắp tới giờ chụp Booking (còn <= 15 phút)!'
+          : alert.type === 'BOOKING_CONFIRMED'
+            ? 'Có đơn đặt lịch mới vừa thanh toán!'
+            : alert.type === 'BOOKING_CANCELLED'
+              ? 'Có khách vừa hủy lịch đặt!'
+              : 'Thông báo điều phối Booking',
+        description:
+          alert.message ||
+          `${alert.event_type || 'Sự kiện'} • ${alert.contact_name || ''}`.trim(),
+        icon: isPrestartReminder ? <Clock className="w-5 h-5 text-amber-500" /> : undefined,
+        duration: isPrestartReminder ? 12 : 6,
+        placement: 'topRight',
+        onClick: () => {
+          navigate('/admin/bookings')
+        },
+      })
+      state.dismissAdminAlert()
+    })
+    return unsubscribe
+  }, [navigate])
 
   useEffect(() => {
     if (!user || user.role?.toLowerCase() !== 'admin') {

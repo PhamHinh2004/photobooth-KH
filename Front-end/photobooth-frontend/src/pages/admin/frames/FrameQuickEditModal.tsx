@@ -45,6 +45,7 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
         aspect_ratio: frame.aspect_ratio || undefined,
         sort_order: frame.sort_order ?? 0,
         is_active: Boolean(frame.is_active),
+        is_booking_only: Boolean(frame.is_booking_only),
       });
     }
   }, [frame, open, form]);
@@ -73,6 +74,7 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
       aspect_ratio: values.aspect_ratio,
       sort_order: Number(values.sort_order) || 0,
       is_active: Boolean(values.is_active),
+      is_booking_only: Boolean(values.is_booking_only),
     });
   };
 
@@ -200,6 +202,18 @@ export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
           </div>
           <Form.Item name="is_active" valuePropName="checked" noStyle>
             <Switch checkedChildren="Kích hoạt" unCheckedChildren="Tắt" />
+          </Form.Item>
+        </div>
+
+        <div className="flex items-center justify-between p-3.5 bg-purple-50/70 rounded-xl border border-purple-100 mt-2.5">
+          <div>
+            <div className="text-xs font-bold text-purple-900">Frame thiết kế riêng cho Booking</div>
+            <div className="text-xs text-purple-700/80 mt-0.5">
+              Ẩn khỏi kho chụp công cộng của khách, chỉ dùng khi Admin gắn vào đơn đặt lịch.
+            </div>
+          </div>
+          <Form.Item name="is_booking_only" valuePropName="checked" noStyle>
+            <Switch checkedChildren="Riêng Booking" unCheckedChildren="Công cộng" />
           </Form.Item>
         </div>
       </Form>

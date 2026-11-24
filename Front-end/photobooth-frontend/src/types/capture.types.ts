@@ -25,6 +25,7 @@ export interface Frame {
   layout_config: LayoutConfig
   sort_order: number
   is_active: boolean
+  is_booking_only?: boolean
   category?: string
   tags?: string[]
   rating?: number
@@ -33,7 +34,9 @@ export interface Frame {
 
 export interface PhotoRecord {
   id: string
-  customer_id: string
+  customer_id?: string
+  account_id?: string
+  booking_id?: string | null
   frame_id: string | null
   media_type: string
   session_type: string
