@@ -14,6 +14,7 @@ import {
 import { socialApi } from '@/api/social.api'
 import { authApi } from '@/api/auth.api'
 import { sharePostToFacebook } from '@/utils/facebookShare'
+import { createEmptyPhotoEditorDraft, usePostProductionStore } from '@/stores/post-production.store'
 
 import PackageSelector, { PACKAGE_OPTIONS } from '@/components/capture/step1/PackageSelector'
 import FrameSelector from '@/components/capture/step2/FrameSelector'
@@ -28,34 +29,50 @@ export default function CapturePage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, isAuthenticated } = useAuthStore()
+  const postProductionSession = usePostProductionStore((state) => state.session)
+  const startPostProductionSession = usePostProductionStore((state) => state.startSession)
+  const updateSoloCapture = usePostProductionStore((state) => state.updateSoloCapture)
+  const updateEditorDraft = usePostProductionStore((state) => state.updateDraft)
+  const clearSoloSession = usePostProductionStore((state) => state.clearSoloSession)
+  const resumePostProductionSession = usePostProductionStore((state) => state.resumeSession)
+  const isPostProductionHydrated = usePostProductionStore((state) =>
+    state.isHydrated && state.hydratedOwnerAccountId === String(user?.id))
 
   const queryFrameId = new URLSearchParams(location.search).get('frameId');
   const initialFrameId = location.state?.initialFrameId as string | undefined;
   const targetFrameId = queryFrameId || initialFrameId;
   const initialFrame = location.state?.initialFrame as Frame | undefined;
   const sourcePostId = location.state?.sourcePostId as string | undefined;
+  const resumeSoloSession = !initialFrame && !targetFrameId
+    && postProductionSession?.kind === 'solo'
+    && postProductionSession.ownerAccountId === String(user?.id)
+    ? postProductionSession
+    : null
+  const startingFrame = initialFrame || resumeSoloSession?.frame || null
   const [frameLoading, setFrameLoading] = useState(false);
+  const [postProductionRestoreComplete, setPostProductionRestoreComplete] = useState(false)
+  const restoredAccountIdRef = useRef<string | null>(null)
 
   const [step, setStep] = useState<'package-select' | 'frame-select' | 'capturing' | 'review' | 'filter' | 'result'>(
-    initialFrameId ? 'frame-select' : initialFrame ? 'capturing' : 'package-select'
+    resumeSoloSession ? 'filter' : initialFrameId ? 'frame-select' : initialFrame ? 'capturing' : 'package-select'
   )
   
   const [selectedPackage, setSelectedPackage] = useState<PackageOption | null>(() => {
-    if (initialFrame) {
-      if (initialFrame.aspect_ratio) {
-        const exactMatch = PACKAGE_OPTIONS.find(p => p.id === initialFrame.aspect_ratio);
+    if (startingFrame) {
+      if (startingFrame.aspect_ratio) {
+        const exactMatch = PACKAGE_OPTIONS.find(p => p.id === startingFrame.aspect_ratio);
         if (exactMatch) return exactMatch;
       }
-      const slotsCount = initialFrame.layout_config?.slots?.length || 4;
+      const slotsCount = startingFrame.layout_config?.slots?.length || 4;
       const found = PACKAGE_OPTIONS.find(p => p.slotsCount === slotsCount);
       return found || PACKAGE_OPTIONS[0];
     }
     return null;
   })
   
-  const [selectedFrame, setSelectedFrame] = useState<Frame | null>(initialFrame || null)
+  const [selectedFrame, setSelectedFrame] = useState<Frame | null>(startingFrame)
 
-  const [capturedPhotos, setCapturedPhotos] = useState<string[]>([])
+  const [capturedPhotos, setCapturedPhotos] = useState<string[]>(() => resumeSoloSession?.photos ?? [])
 
   // Media Blobs
   const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null)
@@ -94,6 +111,39 @@ export default function CapturePage() {
   const historyPushedRef = useRef(false)
   // Track whether upload has started to prevent multiple uploads
   const uploadStartedRef = useRef(false)
+
+  useEffect(() => {
+    if (!user?.id) {
+      setPostProductionRestoreComplete(true)
+      return
+    }
+    if (!isPostProductionHydrated || restoredAccountIdRef.current === String(user.id)) return
+
+    restoredAccountIdRef.current = String(user.id)
+    const savedSession = usePostProductionStore.getState().session
+    if (
+      savedSession?.kind === 'solo'
+      && savedSession.ownerAccountId === String(user.id)
+      && !initialFrame
+      && !targetFrameId
+    ) {
+      setSelectedFrame(savedSession.frame)
+      const restoredPackage = PACKAGE_OPTIONS.find((option) => option.id === savedSession.frame.aspect_ratio)
+        || PACKAGE_OPTIONS.find((option) => option.slotsCount === (savedSession.frame.layout_config?.slots?.length || 4))
+        || PACKAGE_OPTIONS[0]
+      setSelectedPackage(restoredPackage)
+      setCapturedPhotos(savedSession.photos)
+      setStep('filter')
+      resumePostProductionSession()
+    }
+    setPostProductionRestoreComplete(true)
+  }, [
+    initialFrame,
+    isPostProductionHydrated,
+    resumePostProductionSession,
+    targetFrameId,
+    user?.id,
+  ])
 
   // Steps ordered list for navigation
   const STEP_KEYS = ['package-select', 'frame-select', 'capturing', 'review', 'filter', 'result'] as const
@@ -245,6 +295,7 @@ export default function CapturePage() {
   }
 
   function handleCaptureComplete(photos: string[], videoBlob?: Blob, gifDataBlob?: Blob) {
+    clearSoloSession(String(user?.id))
     setCapturedPhotos(photos)
     if (videoBlob) setRecordingBlob(videoBlob)
     if (gifDataBlob) setGifBlob(gifDataBlob)
@@ -252,6 +303,18 @@ export default function CapturePage() {
   }
 
   function handleReviewComplete() {
+    if (!selectedFrame) return
+    if (resumeSoloSession) {
+      updateSoloCapture(capturedPhotos, selectedFrame)
+    } else {
+      startPostProductionSession({
+        kind: 'solo',
+        ownerAccountId: String(user?.id),
+        photos: capturedPhotos,
+        frame: selectedFrame,
+        draft: createEmptyPhotoEditorDraft(capturedPhotos.length),
+      })
+    }
     setStep('filter')
   }
 
@@ -344,6 +407,7 @@ export default function CapturePage() {
           }
 
           setUploadSuccess(true)
+          clearSoloSession(String(user.id))
         } catch (err: any) {
           console.error('Lỗi khi tải kết quả lên:', err)
           setUploadError(err.message || 'Lưu kết quả thất bại')
@@ -354,7 +418,7 @@ export default function CapturePage() {
 
       performUpload()
     }
-  }, [step, customerId, user, processedPhotoBlob, originalPhotoBlob, recordingBlob, gifBlob, selectedFrame])
+  }, [step, customerId, user, processedPhotoBlob, originalPhotoBlob, recordingBlob, gifBlob, selectedFrame, clearSoloSession])
 
   const steps = stepsData
   const currentStepIdx = steps.findIndex(s => s.key === step)
@@ -392,6 +456,14 @@ export default function CapturePage() {
     } finally {
       setIsSharing(false)
     }
+  }
+
+  if (!postProductionRestoreComplete) {
+    return (
+      <div className="flex min-h-screen items-center justify-center pt-24">
+        <Spin size="large" tip="Đang khôi phục tiến trình hậu kỳ..." />
+      </div>
+    )
   }
 
   return (
@@ -534,7 +606,12 @@ export default function CapturePage() {
                 photos={capturedPhotos}
                 frame={selectedFrame}
                 enableBackgroundRemoval
-                onBack={() => setStep('review')}
+                initialDraft={resumeSoloSession?.draft}
+                onDraftChange={updateEditorDraft}
+                onBack={() => {
+                  clearSoloSession(String(user?.id))
+                  setStep('review')
+                }}
                 onNext={handleFilterComplete}
               />
             )}
@@ -563,7 +640,11 @@ export default function CapturePage() {
                   <>
                     <div className="text-6xl mb-4">🎉</div>
                     <h2 className="text-3xl font-black mb-4 text-gray-900">KẾT QUẢ ĐÃ SẴN SÀNG!</h2>
-                    <p className="text-gray-500 mb-6">Ảnh, GIF và video hậu trường đã được lưu thành công.</p>
+                    <p className="text-gray-500 mb-6">
+                      {uploadedResults.recording?.file_url
+                        ? 'Ảnh, GIF và video hậu trường đã được lưu thành công.'
+                        : 'Ảnh và GIF đã được lưu. Trình duyệt không tạo được video hậu trường.'}
+                    </p>
                     <div className="grid w-full gap-3 text-left sm:grid-cols-3">
                       {uploadedResults.photo?.processed_file_url && (
                         <a href={uploadedResults.photo.processed_file_url} target="_blank" rel="noreferrer" className="rounded-2xl border border-slate-200 bg-slate-50 p-3 hover:border-fuchsia-400">

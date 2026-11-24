@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
-import type { Frame, FilterPreset, PhotoSticker } from '@/types/capture.types'
+import type { Frame, FilterPreset, PhotoEditorDraft, PhotoSticker } from '@/types/capture.types'
 import { removeBackground } from '@imgly/background-removal'
 import PhotoComposer from '../PhotoComposer'
 import filtersData from '@/data/filters.json'
@@ -266,36 +266,47 @@ interface FilterScreenProps {
   frame: Frame
   precomposed?: boolean
   enableBackgroundRemoval?: boolean
+  initialDraft?: PhotoEditorDraft
+  onDraftChange?: (draft: PhotoEditorDraft, urls: string[]) => void
   onBack: () => void
   onNext: (processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, filter: FilterPreset) => void
 }
+
+type BackgroundRemovalWorkerResponse =
+  | { type: 'progress'; key: string; current: number; total: number }
+  | { type: 'success'; image: Blob }
+  | { type: 'error'; message: string }
 
 export default function FilterScreen({
   photos,
   frame,
   precomposed = false,
   enableBackgroundRemoval = false,
+  initialDraft,
+  onDraftChange,
   onBack,
   onNext,
 }: FilterScreenProps) {
-  const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(FILTER_PRESETS[0])
+  const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(initialDraft?.selectedFilter ?? FILTER_PRESETS[0])
   const [canvases, setCanvases] = useState<{ processed: HTMLCanvasElement | null, original: HTMLCanvasElement | null }>({ processed: null, original: null })
-  const [backgroundRemovedPhotos, setBackgroundRemovedPhotos] = useState<(string | null)[]>(() => photos.map(() => null))
-  const [slotBackgrounds, setSlotBackgrounds] = useState<string[]>(() => photos.map(() => '#ffffff'))
-  const [slotBackgroundImages, setSlotBackgroundImages] = useState<(string | null)[]>(() => photos.map(() => null))
-  const [backgroundColor, setBackgroundColor] = useState('#ffffff')
+  const [backgroundRemovedPhotos, setBackgroundRemovedPhotos] = useState<(string | null)[]>(() => initialDraft?.backgroundRemovedPhotos ?? photos.map(() => null))
+  const [slotBackgrounds, setSlotBackgrounds] = useState<string[]>(() => initialDraft?.slotBackgrounds ?? photos.map(() => '#ffffff'))
+  const [slotBackgroundImages, setSlotBackgroundImages] = useState<(string | null)[]>(() => initialDraft?.slotBackgroundImages ?? photos.map(() => null))
+  const [backgroundColor, setBackgroundColor] = useState(initialDraft?.backgroundColor ?? '#ffffff')
   const [processingSlots, setProcessingSlots] = useState<boolean[]>(() => photos.map(() => false))
   const [backgroundErrors, setBackgroundErrors] = useState<(string | null)[]>(() => photos.map(() => null))
   const [isRemovingAll, setIsRemovingAll] = useState(false)
+  const [removeAllProgress, setRemoveAllProgress] = useState<{ current: number; total: number; percent: number } | null>(null)
   const temporaryBackgroundUrlsRef = useRef<string[]>([])
   const backgroundRemovalLockRef = useRef(false)
-  const [stickers, setStickers] = useState<PhotoSticker[]>([])
-  const [textSticker, setTextSticker] = useState('')
-  const [textColor, setTextColor] = useState('#d946ef')
-  const [selectedFont, setSelectedFont] = useState('Dancing Script')
+  const backgroundRemovalWorkerRef = useRef<Worker | null>(null)
+  const [stickers, setStickers] = useState<PhotoSticker[]>(() => initialDraft?.stickers ?? [])
+  const [textSticker, setTextSticker] = useState(initialDraft?.textSticker ?? '')
+  const [textColor, setTextColor] = useState(initialDraft?.textColor ?? '#d946ef')
+  const [selectedFont, setSelectedFont] = useState(initialDraft?.selectedFont ?? 'Dancing Script')
   const [fontQuery, setFontQuery] = useState('')
   const [fontCategory, setFontCategory] = useState<FontCategoryFilter>('Tất cả')
-  const [fontWeight, setFontWeight] = useState(700)
+  const [fontWeight, setFontWeight] = useState(initialDraft?.fontWeight ?? 700)
   const [fontLoading, setFontLoading] = useState(false)
   const [fontError, setFontError] = useState<string | null>(null)
 
@@ -309,14 +320,14 @@ export default function FilterScreen({
   const [iconRetryCount, setIconRetryCount] = useState(0)
 
   /* ─── Selected Sticker State ─── */
-  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(null)
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(initialDraft?.selectedStickerId ?? null)
 
   /* ─── Custom Icon Creator ─── */
   const [customBusy, setCustomBusy] = useState(false)
   const [customProgress, setCustomProgress] = useState(0)
-  const [customPreview, setCustomPreview] = useState<string | null>(null)
-  const [customOutlineColor, setCustomOutlineColor] = useState('#ffffff')
-  const [customOutlineWidth, setCustomOutlineWidth] = useState(3)
+  const [customPreview, setCustomPreview] = useState<string | null>(initialDraft?.customPreview ?? null)
+  const [customOutlineColor, setCustomOutlineColor] = useState(initialDraft?.customOutlineColor ?? '#ffffff')
+  const [customOutlineWidth, setCustomOutlineWidth] = useState(initialDraft?.customOutlineWidth ?? 3)
   const customCanvasRef = useRef<HTMLCanvasElement>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
 
@@ -333,8 +344,11 @@ export default function FilterScreen({
     : 418 / 537
 
   useEffect(() => () => {
-    temporaryBackgroundUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
-  }, [])
+    if (!onDraftChange) {
+      temporaryBackgroundUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    }
+    backgroundRemovalWorkerRef.current?.terminate()
+  }, [onDraftChange])
 
   useEffect(() => {
     const viewport = previewViewportRef.current
@@ -364,7 +378,97 @@ export default function FilterScreen({
     })
   }, [])
 
-  async function processPhotoBackground(index: number) {
+  useEffect(() => {
+    if (!onDraftChange) return
+    onDraftChange({
+      selectedFilter,
+      backgroundRemovedPhotos,
+      slotBackgrounds,
+      slotBackgroundImages,
+      backgroundColor,
+      stickers,
+      textSticker,
+      textColor,
+      selectedFont,
+      fontWeight,
+      customPreview,
+      customOutlineColor,
+      customOutlineWidth,
+      selectedStickerId,
+    }, [
+      ...temporaryBackgroundUrlsRef.current,
+      ...(customPreview ? [customPreview] : []),
+      ...stickers.map((sticker) => sticker.src),
+    ])
+  }, [
+    backgroundColor,
+    backgroundRemovedPhotos,
+    customOutlineColor,
+    customOutlineWidth,
+    customPreview,
+    fontWeight,
+    onDraftChange,
+    selectedFilter,
+    selectedFont,
+    selectedStickerId,
+    slotBackgroundImages,
+    slotBackgrounds,
+    stickers,
+    textColor,
+    textSticker,
+  ])
+
+  function removeBackgroundInWorker(
+    image: Blob,
+    onProgress?: (key: string, current: number, total: number) => void
+  ): Promise<Blob> {
+    const worker = backgroundRemovalWorkerRef.current ?? new Worker(
+      new URL('./backgroundRemoval.worker.ts', import.meta.url),
+      { type: 'module' }
+    )
+    backgroundRemovalWorkerRef.current = worker
+
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        worker.removeEventListener('message', handleMessage)
+        worker.removeEventListener('error', handleError)
+      }
+      const handleMessage = (event: MessageEvent<BackgroundRemovalWorkerResponse>) => {
+        const response = event.data
+        if (response.type === 'progress') {
+          onProgress?.(response.key, response.current, response.total)
+          return
+        }
+
+        cleanup()
+        if (response.type === 'success') {
+          resolve(response.image)
+        } else {
+          reject(new Error(response.message))
+        }
+      }
+      const handleError = (event: ErrorEvent) => {
+        cleanup()
+        worker.terminate()
+        backgroundRemovalWorkerRef.current = null
+        reject(new Error(event.message || 'Không thể khởi động xử lý tách nền.'))
+      }
+
+      worker.addEventListener('message', handleMessage)
+      worker.addEventListener('error', handleError)
+      try {
+        worker.postMessage({ type: 'remove-background', image })
+      } catch (error) {
+        cleanup()
+        reject(error)
+      }
+    })
+  }
+
+  async function processPhotoBackground(
+    index: number,
+    onProgress?: (key: string, current: number, total: number) => void
+  ) {
     setProcessingSlots((current) => current.map((_, slotIndex) => slotIndex === index))
     setBackgroundErrors((current) => current.map((error, slotIndex) => slotIndex === index ? null : error))
 
@@ -375,7 +479,7 @@ export default function FilterScreen({
       }
 
       const sourceBlob = await response.blob()
-      const cutoutBlob = await removeBackground(sourceBlob)
+      const cutoutBlob = await removeBackgroundInWorker(sourceBlob, onProgress)
       const cutoutUrl = URL.createObjectURL(cutoutBlob)
       temporaryBackgroundUrlsRef.current.push(cutoutUrl)
       setBackgroundRemovedPhotos((current) => current.map((photo, slotIndex) => slotIndex === index ? cutoutUrl : photo))
@@ -422,16 +526,37 @@ export default function FilterScreen({
 
   async function handleRemoveAllBackgrounds() {
     if (backgroundRemovalLockRef.current) return
+    const pendingIndexes = photos
+      .map((_, index) => index)
+      .filter((index) => !backgroundRemovedPhotos[index])
+    if (pendingIndexes.length === 0) return
+
     backgroundRemovalLockRef.current = true
     setIsRemovingAll(true)
+    setRemoveAllProgress({ current: 1, total: pendingIndexes.length, percent: 0 })
     try {
-      for (let index = 0; index < photos.length; index += 1) {
-        if (!backgroundRemovedPhotos[index]) {
-          await processPhotoBackground(index)
-        }
+      let completed = 0
+      for (const index of pendingIndexes) {
+        await processPhotoBackground(index, (key, current, total) => {
+          const fraction = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0
+          const imageProgress = key.startsWith('fetch:')
+            ? fraction * 0.25
+            : 0.25 + fraction * 0.75
+          const percent = Math.round(((completed + imageProgress) / pendingIndexes.length) * 100)
+          setRemoveAllProgress((progress) => progress
+            ? { ...progress, percent: Math.max(progress.percent, percent) }
+            : progress)
+        })
+        completed += 1
+        setRemoveAllProgress({
+          current: Math.min(completed + 1, pendingIndexes.length),
+          total: pendingIndexes.length,
+          percent: Math.round((completed / pendingIndexes.length) * 100),
+        })
       }
     } finally {
       setIsRemovingAll(false)
+      setRemoveAllProgress(null)
       backgroundRemovalLockRef.current = false
     }
   }
@@ -1135,8 +1260,29 @@ export default function FilterScreen({
                       disabled={isRemovingAll || processingSlots.some(Boolean) || backgroundRemovedPhotos.every(Boolean)}
                       className="ml-auto rounded-lg bg-gradient-to-r from-sky-600 to-cyan-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isRemovingAll ? 'Đang tách nền...' : 'Tách nền tất cả'}
+                      {isRemovingAll ? `Đang tách nền ${removeAllProgress?.percent ?? 0}%` : 'Tách nền tất cả'}
                     </button>
+                    {isRemovingAll && removeAllProgress && (
+                      <div className="w-full space-y-1.5" role="status" aria-live="polite">
+                        <div className="flex items-center justify-between text-[10px] font-semibold text-sky-700">
+                          <span>Đang xử lý ảnh {removeAllProgress.current}/{removeAllProgress.total}</span>
+                          <span>{removeAllProgress.percent}%</span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label="Tiến độ tách nền tất cả"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={removeAllProgress.percent}
+                          className="h-2 overflow-hidden rounded-full bg-sky-100"
+                        >
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 transition-[width] duration-300"
+                            style={{ width: `${removeAllProgress.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-2">

@@ -135,6 +135,9 @@ export const roomsApi = {
 
   ready: (id: string) => req(`/rooms/${id}/participants/me/ready`, { method: 'PATCH' }),
 
+  leaveLobby: (id: string, keepalive = false) =>
+    req(`/rooms/${id}/participants/me/leave`, { method: 'PATCH', keepalive }),
+
   openStudio: (id: string) => req(`/rooms/${id}/open-studio`, json({})),
 
   setEditPolicy: (id: string, policy: RoomEditPolicy) =>

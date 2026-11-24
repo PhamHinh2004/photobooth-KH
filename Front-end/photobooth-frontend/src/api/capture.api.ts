@@ -51,7 +51,9 @@ export async function saveRecording(params: {
 }): Promise<RecordingRecord> {
   const formData = new FormData()
   formData.append('accountId', params.accountId)
-  formData.append('file', params.videoBlob, 'recording.webm')
+  const mimeType = params.videoBlob.type.split(';')[0].toLowerCase()
+  const extension = mimeType === 'video/mp4' ? 'mp4' : 'webm'
+  formData.append('file', params.videoBlob, `recording.${extension}`)
 
   const res = await axiosInstance.post<RecordingRecord>('/recordings', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },

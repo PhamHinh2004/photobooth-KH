@@ -77,6 +77,7 @@ export default function CameraCapture({
   const [countdown, setCountdown] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
+  const [recordingWarning, setRecordingWarning] = useState<string | null>(null)
 
   const [photos, setPhotos] = useState<string[]>([])
   const shotsRequired = selectedPackage.shotsCount || 4
@@ -167,55 +168,92 @@ export default function CameraCapture({
     }
   }, [])
 
+  const stopRecording = useCallback(async () => {
+    const recorder = mediaRecorderRef.current
+    if (!recorder) return undefined
+
+    const createVideoBlob = () => {
+      if (recordedChunksRef.current.length === 0) return undefined
+      const firstBlob = recordedChunksRef.current.find((chunk) => chunk instanceof Blob)
+      const mimeType = recorder.mimeType || (firstBlob instanceof Blob ? firstBlob.type : '') || 'video/webm'
+      return new Blob(recordedChunksRef.current, { type: mimeType })
+    }
+
+    if (recorder.state === 'inactive') return createVideoBlob()
+
+    await new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        recorder.removeEventListener('stop', handleStop)
+        recorder.removeEventListener('error', handleError)
+      }
+      const handleStop = () => {
+        cleanup()
+        resolve()
+      }
+      const handleError = () => {
+        cleanup()
+        reject(new Error('MediaRecorder could not finish recording.'))
+      }
+
+      recorder.addEventListener('stop', handleStop, { once: true })
+      recorder.addEventListener('error', handleError, { once: true })
+      try {
+        recorder.stop()
+      } catch (error) {
+        cleanup()
+        reject(error)
+      }
+    })
+
+    return createVideoBlob()
+  }, [])
+
   // Finish capture sequence: stop video, create GIF, navigate to Review
-  const finishCaptureSequence = useCallback(() => {
+  const finishCaptureSequence = useCallback(async () => {
     setIsCapturing(false)
     setPhase('finishing')
     setIsProcessing(true)
 
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop()
+    let videoBlob: Blob | undefined
+    try {
+      videoBlob = await stopRecording()
+    } catch (error) {
+      console.error('Không thể hoàn tất video hậu trường:', error)
+      setRecordingWarning('Không thể hoàn tất video hậu trường. Ảnh và GIF vẫn được lưu.')
     }
 
-    setTimeout(() => {
-      setPhotos((currentPhotos) => {
-        const videoBlob =
-          recordedChunksRef.current.length > 0
-            ? new Blob(recordedChunksRef.current, { type: 'video/webm' })
-            : undefined
-
-        gifshot.createGIF(
-          {
-            images: currentPhotos,
-            gifWidth: 400,
-            gifHeight: Math.round(400 / slotRatio),
-            interval: 0.5,
-            numFrames: shotsRequired,
-          },
-          (obj) => {
-            let gifBlob: Blob | undefined = undefined
-            if (!obj.error) {
-              const byteString = atob(obj.image.split(',')[1])
-              const mimeString = obj.image.split(',')[0].split(':')[1].split(';')[0]
-              const ab = new ArrayBuffer(byteString.length)
-              const ia = new Uint8Array(ab)
-              for (let i = 0; i < byteString.length; i++) {
-                ia[i] = byteString.charCodeAt(i)
-              }
-              gifBlob = new Blob([ab], { type: mimeString })
-            } else {
-              console.error('Tạo GIF lỗi:', obj.errorMsg)
+    setPhotos((currentPhotos) => {
+      gifshot.createGIF(
+        {
+          images: currentPhotos,
+          gifWidth: 400,
+          gifHeight: Math.round(400 / slotRatio),
+          interval: 0.5,
+          numFrames: shotsRequired,
+        },
+        (obj) => {
+          let gifBlob: Blob | undefined = undefined
+          if (!obj.error) {
+            const byteString = atob(obj.image.split(',')[1])
+            const mimeString = obj.image.split(',')[0].split(':')[1].split(';')[0]
+            const ab = new ArrayBuffer(byteString.length)
+            const ia = new Uint8Array(ab)
+            for (let i = 0; i < byteString.length; i++) {
+              ia[i] = byteString.charCodeAt(i)
             }
-
-            setIsProcessing(false)
-            onComplete(currentPhotos, videoBlob, gifBlob)
+            gifBlob = new Blob([ab], { type: mimeString })
+          } else {
+            console.error('Tạo GIF lỗi:', obj.errorMsg)
           }
-        )
 
-        return currentPhotos
-      })
-    }, 500)
-  }, [onComplete, shotsRequired, slotRatio])
+          setIsProcessing(false)
+          onComplete(currentPhotos, videoBlob, gifBlob)
+        }
+      )
+
+      return currentPhotos
+    })
+  }, [onComplete, shotsRequired, slotRatio, stopRecording])
 
   // Countdown timer for taking a shot (5 seconds)
   const runShotCountdown = useCallback(
@@ -285,24 +323,38 @@ export default function CameraCapture({
     if (isCapturing || photos.length >= shotsRequired || !stream) return
     setIsCapturing(true)
     setPhotos([])
+    setRecordingWarning(null)
 
     recordedChunksRef.current = []
-    const options = { mimeType: 'video/webm; codecs=vp9' }
-    try {
-      const recorder = new MediaRecorder(
-        stream,
-        MediaRecorder.isTypeSupported(options.mimeType) ? options : undefined
-      )
-      mediaRecorderRef.current = recorder
+    if (typeof MediaRecorder === 'undefined') {
+      setRecordingWarning('Trình duyệt này không hỗ trợ ghi video hậu trường.')
+    } else {
+      const mimeTypes = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+        'video/mp4',
+      ]
+      const mimeType = typeof MediaRecorder.isTypeSupported === 'function'
+        ? mimeTypes.find((type) => MediaRecorder.isTypeSupported(type))
+        : undefined
+      try {
+        const recorder = mimeType
+          ? new MediaRecorder(stream, { mimeType })
+          : new MediaRecorder(stream)
+        mediaRecorderRef.current = recorder
 
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          recordedChunksRef.current.push(e.data)
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) {
+            recordedChunksRef.current.push(e.data)
+          }
         }
+        recorder.start()
+      } catch (error) {
+        mediaRecorderRef.current = null
+        console.warn('MediaRecorder error:', error)
+        setRecordingWarning('Không thể bắt đầu quay video trên trình duyệt này.')
       }
-      recorder.start()
-    } catch (e) {
-      console.warn('MediaRecorder error:', e)
     }
 
     // Begin first shot with 5s countdown
@@ -369,7 +421,9 @@ export default function CameraCapture({
                 <div className="absolute inset-x-3 top-3 z-20 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="inline-flex max-w-full items-center gap-2 self-start rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[10px] font-semibold text-emerald-600 shadow-sm backdrop-blur-md sm:text-[11px]">
                     <span aria-hidden="true" className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500 animate-ping" />
-                    <span className="whitespace-nowrap">REC BTS (HẬU TRƯỜNG ĐANG QUAY)</span>
+                    <span className="whitespace-nowrap">
+                      {recordingWarning || 'REC BTS (HẬU TRƯỜNG ĐANG QUAY)'}
+                    </span>
                   </div>
                   <div className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-[#FF00FF] to-[#9333ea] px-3 py-1.5 text-[10px] font-semibold text-white shadow-md sm:self-auto sm:text-[11px]">
                     <span className="whitespace-nowrap">
