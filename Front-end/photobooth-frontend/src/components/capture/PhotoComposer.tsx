@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react"
 import { Spin } from "antd"
 import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
+import { loadCorsImage } from "@/utils/imageUrl"
 
 const EMPTY_BACKGROUND_REMOVALS: (string | null)[] = []
 const EMPTY_SLOT_BACKGROUNDS: string[] = []
@@ -168,22 +169,7 @@ function drawFilteredImage(
 }
 
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    // Proxy R2 public URL để bypass CORS khi vẽ lên canvas
-    const proxiedUrl = url.replace('https://pub-4eb303709ef24609a3b420990203812a.r2.dev', '/r2-proxy')
-
-    const img = new Image()
-    img.crossOrigin = "anonymous"
-    const onLoad = () => { cleanup(); resolve(img) }
-    const onError = () => { cleanup(); reject(new Error("Lỗi tải ảnh")) }
-    const cleanup = () => { img.removeEventListener("load", onLoad); img.removeEventListener("error", onError) }
-    
-    img.addEventListener("load", onLoad)
-    img.addEventListener("error", onError)
-    img.src = proxiedUrl
-    
-    setTimeout(() => { cleanup(); reject(new Error("Timeout chờ ảnh")) }, 5000)
-  })
+  return loadCorsImage(url, { timeoutMs: 15000 })
 }
 
 export default function PhotoComposer({

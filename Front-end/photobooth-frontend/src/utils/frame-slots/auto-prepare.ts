@@ -1,5 +1,6 @@
 import { detectRegions, sortReadingOrder, type Slot, type Region } from './detect-slots';
 import { openMask, expandMaskToEdges } from './refine-mask';
+import { loadCorsImage } from '../imageUrl';
 
 export interface AutoResult {
   mode: 'alpha' | 'color' | 'none';
@@ -42,16 +43,8 @@ export async function loadFramePixelsFromUrl(url: string): Promise<{
   width: number;
   height: number;
 }> {
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-
-  // Proxy R2 public URL nếu cần tránh tainted canvas
-  const proxiedUrl = url.replace('https://pub-4eb303709ef24609a3b420990203812a.r2.dev', '/r2-proxy');
-
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error('Không thể tải hình ảnh từ URL: ' + url));
-    img.src = proxiedUrl;
+  const img = await loadCorsImage(url, { timeoutMs: 15000 }).catch(() => {
+    throw new Error('Không thể tải hình ảnh từ URL: ' + url);
   });
 
   const canvas = document.createElement('canvas');
