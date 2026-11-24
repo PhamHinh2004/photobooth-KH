@@ -109,3 +109,20 @@ export interface PhotoSticker {
   fontWeight?: number
   textColor?: string
 }
+
+export interface PhotoEditorDraft {
+  selectedFilter: FilterPreset
+  backgroundRemovedPhotos: (string | null)[]
+  slotBackgrounds: string[]
+  slotBackgroundImages: (string | null)[]
+  backgroundColor: string
+  stickers: PhotoSticker[]
+  textSticker: string
+  textColor: string
+  selectedFont: string
+  fontWeight: number
+  customPreview: string | null
+  customOutlineColor: string
+  customOutlineWidth: number
+  selectedStickerId: string | null
+}

@@ -65,6 +65,7 @@ export default function GroupLobbyPage() {
   const [livekitRoom, setLivekitRoom] = useState<LiveKitRoomClient | null>(null);
   const [savingEditPolicy, setSavingEditPolicy] = useState(false);
   const [openingStudio, setOpeningStudio] = useState(false);
+  const [leavingLobby, setLeavingLobby] = useState(false);
   const [lobbyRemainingSeconds, setLobbyRemainingSeconds] = useState<number | null>(null);
   const [isLobbyExpired, setIsLobbyExpired] = useState(false);
   const expirationRedirectRef = useRef<number | null>(null);
@@ -129,8 +130,19 @@ export default function GroupLobbyPage() {
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [shouldWarnBeforeLeaving]);
+    const leaveLobbyOnPageExit = () => {
+      if (currentRoom && currentRoom.room_code === code) {
+        void roomsApi.leaveLobby(currentRoom.id, true).catch((error: unknown) => {
+          console.error('Không thể cập nhật trạng thái thành viên khi rời phòng chờ:', error);
+        });
+      }
+    };
+    window.addEventListener('pagehide', leaveLobbyOnPageExit);
+    return () => {
+      window.removeEventListener('beforeunload', warnBeforeUnload);
+      window.removeEventListener('pagehide', leaveLobbyOnPageExit);
+    };
+  }, [code, currentRoom, shouldWarnBeforeLeaving]);
 
   useEffect(() => {
     let sk: Socket | null = null;
@@ -162,6 +174,14 @@ export default function GroupLobbyPage() {
 
         // socket events
         sk.on('room:participant_joined', () => {
+          if (!isCancelled) {
+            roomsApi.getByCode(code).then((r) => {
+              if (!isCancelled) setCurrentRoom(r);
+            });
+          }
+        });
+
+        sk.on('room:participant_left', () => {
           if (!isCancelled) {
             roomsApi.getByCode(code).then((r) => {
               if (!isCancelled) setCurrentRoom(r);
@@ -257,6 +277,18 @@ export default function GroupLobbyPage() {
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể mở buồng chụp');
       setOpeningStudio(false);
+    }
+  };
+
+  const handleLeaveLobby = async () => {
+    if (!currentRoom || leavingLobby) return;
+    setLeavingLobby(true);
+    try {
+      await roomsApi.leaveLobby(currentRoom.id);
+      blocker.proceed?.();
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể cập nhật trạng thái phòng chờ');
+      setLeavingLobby(false);
     }
   };
 
@@ -490,15 +522,17 @@ export default function GroupLobbyPage() {
           <div className="flex w-full gap-3">
             <button
               onClick={() => blocker.reset?.()}
-              className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
+              disabled={leavingLobby}
+              className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent disabled:cursor-wait disabled:opacity-60"
             >
               Ở lại phòng
             </button>
             <button
-              onClick={() => blocker.proceed?.()}
-              className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
+              onClick={() => void handleLeaveLobby()}
+              disabled={leavingLobby}
+              className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0 disabled:cursor-wait disabled:opacity-60"
             >
-              Rời phòng
+              {leavingLobby ? 'Đang rời...' : 'Rời phòng'}
             </button>
           </div>
         </div>

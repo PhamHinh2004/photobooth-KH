@@ -247,6 +247,11 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.server.to(`room:${payload.roomId}`).emit('room:participant_joined', payload.participant);
   }
 
+  @OnEvent('room.participant_left')
+  onParticipantLeft(payload: { roomId: string; participant: any }) {
+    this.server.to(`room:${payload.roomId}`).emit('room:participant_left', payload.participant);
+  }
+
   @OnEvent('room.expired')
   onRoomExpired(payload: { roomId: string }) {
     this.server.to(`room:${payload.roomId}`).emit('room:expired', payload);
