@@ -4,6 +4,7 @@ import { message } from 'antd';
 import { Group, Image as KonvaImage, Layer, Rect, Shape, Stage, Text, Transformer } from 'react-konva';
 import { useEditorStore } from './editor.store';
 import type { CanvasBackground, EditorObject, ImageObject, ShapeObject, SlotObject, TextObject } from './types';
+import { getBackendProxyImageUrl } from '@/utils/imageUrl';
 
 const FIT_EVENT = 'frame-editor:fit';
 export const requestFitZoom = () => window.dispatchEvent(new Event(FIT_EVENT));
@@ -24,7 +25,7 @@ export function getSafeImageSrc(src: string): string {
   if (src.startsWith('http://') || src.startsWith('https://')) {
     if (src.includes('/photos/proxy-image')) return src;
     // Đi qua proxy backend để đảm bảo headers CORS (tránh lỗi Canvas bị Tainted khi export PNG)
-    return `/api/v1/photos/proxy-image?url=${encodeURIComponent(src)}`;
+    return getBackendProxyImageUrl(src);
   }
   return src;
 }
