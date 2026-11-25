@@ -397,3 +397,209 @@ describe('RoomsService lobby timeout', () => {
     );
   });
 });
+
+describe('RoomsService all_participants media sync', () => {
+  const createMediaService = (overrides: {
+    roomRepository?: Record<string, any>;
+    participantRepository?: Record<string, any>;
+    recordingRepository?: Record<string, any>;
+    gifRepository?: Record<string, any>;
+    frameRepository?: Record<string, any>;
+    photoRepository?: Record<string, any>;
+    sessionResultRepository?: Record<string, any>;
+    storageService?: Record<string, any>;
+    frameSelectionStore?: Record<string, any>;
+    captureStore?: Record<string, any>;
+    eventEmitter?: Record<string, any>;
+    customersService?: Record<string, any>;
+  }) =>
+    new RoomsService(
+      (overrides.roomRepository ?? {}) as unknown as Repository<Room>,
+      (overrides.participantRepository ?? {}) as unknown as Repository<RoomParticipant>,
+      {} as never,
+      (overrides.recordingRepository ?? {}) as never,
+      (overrides.gifRepository ?? {}) as never,
+      (overrides.frameRepository ?? {}) as never,
+      (overrides.photoRepository ?? {}) as never,
+      (overrides.sessionResultRepository ?? {}) as never,
+      (overrides.storageService ?? {}) as never,
+      (overrides.frameSelectionStore ?? {}) as never,
+      (overrides.captureStore ?? {}) as never,
+      (overrides.eventEmitter ?? { emit: jest.fn() }) as unknown as EventEmitter2,
+      (overrides.customersService ?? { ensurePhotoSession: jest.fn().mockResolvedValue(undefined) }) as never,
+      {} as never,
+    );
+
+  it('merges partial media updates from host and attaches them when a participant saves without media ids', async () => {
+    const room = {
+      id: 'room-media-1',
+      room_code: 'MEDIA1',
+      host_account_id: 'host-1',
+      max_participants: 2,
+      status: RoomStatus.CAPTURING,
+      expires_at: new Date(Date.now() + 3600_000),
+    };
+    let storedMedia: { recordingId?: string; gifId?: string } | null = null;
+    const savedResults: any[] = [];
+
+    const roomRepository = {
+      findOne: jest.fn().mockResolvedValue(room),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const participantRepository = {
+      find: jest.fn().mockResolvedValue([
+        { account_id: 'host-1', slot_index: 0, account: { username: 'host' } },
+        { account_id: 'guest-1', slot_index: 1, account: { username: 'guest' } },
+      ]),
+      findOne: jest.fn().mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.account_id === 'guest-1'
+            ? { account_id: 'guest-1', slot_index: 1 }
+            : { account_id: 'host-1', slot_index: 0 },
+        ),
+      ),
+    };
+    const photoRepository = {
+      save: jest.fn().mockResolvedValue({ id: 'photo-1', processed_file_url: 'https://cdn/p.png' }),
+    };
+    const sessionResultRepository = {
+      findOne: jest.fn().mockResolvedValue(null),
+      find: jest.fn().mockImplementation(() => Promise.resolve(savedResults)),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      save: jest.fn().mockImplementation((payload: any) => {
+        const created = { id: `sr-${savedResults.length + 1}`, ...payload };
+        savedResults.push(created);
+        return Promise.resolve(created);
+      }),
+      count: jest.fn().mockImplementation(() => Promise.resolve(savedResults.length)),
+    };
+    const captureStore = {
+      getEditPolicy: jest.fn().mockResolvedValue('all_participants'),
+      getRoomMedia: jest.fn().mockImplementation(() => Promise.resolve(storedMedia)),
+      setRoomMedia: jest.fn().mockImplementation((_code: string, media: any) => {
+        storedMedia = { ...(storedMedia ?? {}), ...media };
+        return Promise.resolve(storedMedia);
+      }),
+      key: jest.fn().mockReturnValue('k'),
+      deleteMany: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = createMediaService({
+      roomRepository,
+      participantRepository,
+      photoRepository,
+      sessionResultRepository,
+      storageService: { uploadFile: jest.fn().mockResolvedValue('https://cdn/file.png') },
+      frameSelectionStore: { get: jest.fn().mockReturnValue('frame-1'), clear: jest.fn() },
+      captureStore,
+    });
+
+    (service as any).captureSequences.set(room.id, {
+      currentRound: 0,
+      totalRounds: 1,
+      totalSlots: 2,
+      complete: true,
+      capturesByRound: new Map(),
+      pendingByRound: new Map(),
+      timer: null,
+    });
+
+    const first = await service.markParticipantPreparedForEditing(room.id, 'host-1', 'rec-1', undefined);
+    const second = await service.markParticipantPreparedForEditing(room.id, 'host-1', undefined, 'gif-1');
+
+    expect(first).toEqual(expect.objectContaining({ recordingId: 'rec-1', allReady: false }));
+    expect(second).toEqual(expect.objectContaining({ recordingId: 'rec-1', gifId: 'gif-1', allReady: false }));
+
+    const memberProgress = await service.markParticipantPreparedForEditing(room.id, 'guest-1');
+    expect(memberProgress).toEqual(
+      expect.objectContaining({ allReady: true, recordingId: 'rec-1', gifId: 'gif-1' }),
+    );
+
+    const memberResult = await service.createParticipantResult(
+      room.id,
+      'guest-1',
+      Buffer.from('orig'),
+      Buffer.from('proc'),
+      undefined,
+      undefined,
+    );
+
+    expect(memberResult.recording_id).toBe('rec-1');
+    expect(memberResult.gif_id).toBe('gif-1');
+  });
+
+  it('backfills existing participant session results when host media arrives later and resolves media in getResult', async () => {
+    const room = {
+      id: 'room-media-2',
+      room_code: 'MEDIA2',
+      host_account_id: 'host-1',
+      max_participants: 2,
+      status: RoomStatus.CAPTURING,
+      expires_at: new Date(Date.now() + 3600_000),
+    };
+    const guestResult: any = {
+      id: 'sr-guest',
+      room_id: room.id,
+      account_id: 'guest-1',
+      photo_id: 'photo-guest',
+      photo: { id: 'photo-guest', processed_file_url: 'https://cdn/guest.png' },
+      recording_id: null,
+      gif_id: null,
+      recording: null,
+      gif: null,
+    };
+
+    const sessionResultRepository = {
+      findOne: jest.fn().mockImplementation(({ where }: any) => {
+        if (where.account_id === 'guest-1') return Promise.resolve(guestResult);
+        return Promise.resolve(null);
+      }),
+      find: jest.fn().mockResolvedValue([guestResult]),
+      update: jest.fn().mockImplementation((id: string, patch: any) => {
+        if (id === guestResult.id) Object.assign(guestResult, patch);
+        return Promise.resolve({ affected: 1 });
+      }),
+    };
+    const recordingRepository = {
+      findOne: jest.fn().mockResolvedValue({ id: 'rec-2', file_url: 'https://cdn/video.webm' }),
+    };
+    const gifRepository = {
+      findOne: jest.fn().mockResolvedValue({ id: 'gif-2', image_url: 'https://cdn/anim.gif' }),
+    };
+
+    const service = createMediaService({
+      roomRepository: { findOne: jest.fn().mockResolvedValue(room) },
+      participantRepository: {
+        find: jest.fn().mockResolvedValue([{ account_id: 'host-1' }, { account_id: 'guest-1' }]),
+      },
+      recordingRepository,
+      gifRepository,
+      sessionResultRepository,
+      captureStore: {
+        getEditPolicy: jest.fn().mockResolvedValue('all_participants'),
+        getRoomMedia: jest.fn().mockResolvedValue(null),
+        setRoomMedia: jest.fn().mockResolvedValue({ recordingId: 'rec-2', gifId: 'gif-2' }),
+      },
+    });
+
+    (service as any).captureSequences.set(room.id, {
+      currentRound: 0,
+      totalRounds: 1,
+      totalSlots: 2,
+      complete: true,
+      capturesByRound: new Map(),
+      pendingByRound: new Map(),
+      timer: null,
+    });
+
+    await service.markParticipantPreparedForEditing(room.id, 'host-1', 'rec-2', 'gif-2');
+
+    expect(sessionResultRepository.update).toHaveBeenCalledWith('sr-guest', {
+      recording_id: 'rec-2',
+      gif_id: 'gif-2',
+    });
+
+    const resultPayload = await service.getResult(room.id, 'guest-1');
+    expect(resultPayload.recording).toEqual({ id: 'rec-2', file_url: 'https://cdn/video.webm' });
+    expect(resultPayload.gif).toEqual({ id: 'gif-2', image_url: 'https://cdn/anim.gif' });
+  });
+});

@@ -81,7 +81,8 @@ export default function GroupLobbyPage() {
     (currentRoom.status === 'setup' || currentRoom.status === 'waiting') &&
     !isLobbyExpired,
   );
-  const blocker = useBlocker(({ nextLocation }) => {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+    if (nextLocation.pathname === currentLocation.pathname) return false;
     const isProgressingToCapture = [
       `/group/${code}/studio`,
       `/group/${code}/shared-edit`,
