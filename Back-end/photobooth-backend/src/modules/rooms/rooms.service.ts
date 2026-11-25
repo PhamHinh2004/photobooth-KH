@@ -19,7 +19,7 @@ import {
 import { Frame } from '../frames/entities/frame.entity';
 import { CreateRoomDto } from './dto/create-room.dto';
 import { RoomFrameSelectionStore } from './room-frame-selection.store';
-import { RoomCaptureStore, RoomEditPolicy } from './room-capture.store';
+import { RoomCaptureStore, RoomEditPolicy, RoomMediaIds } from './room-capture.store';
 import { StorageService } from '../storage/storage.service';
 import { Photo, MediaType, PhotoStatus } from '../photos/entities/photo.entity';
 import { SessionResult, SessionResultStatus, SessionType } from '../session-results/entities/session-result.entity';
@@ -231,6 +231,63 @@ export class RoomsService {
     return { room, policy };
   }
 
+  private async getRoomEditMedia(room: Pick<Room, 'id' | 'room_code'>): Promise<RoomMediaIds> {
+    const memoryMedia = this.editMediaByRoom.get(room.id) ?? {};
+    const storeMedia =
+      typeof this.captureStore?.getRoomMedia === 'function'
+        ? (await this.captureStore.getRoomMedia(room.room_code)) ?? {}
+        : {};
+    const merged: RoomMediaIds = {
+      ...storeMedia,
+      ...memoryMedia,
+    };
+    if (merged.recordingId || merged.gifId) {
+      this.editMediaByRoom.set(room.id, merged);
+    }
+    return merged;
+  }
+
+  private async saveRoomEditMedia(
+    room: Pick<Room, 'id' | 'room_code' | 'expires_at'>,
+    media: RoomMediaIds,
+  ): Promise<RoomMediaIds> {
+    const existing = await this.getRoomEditMedia(room);
+    const merged: RoomMediaIds = {
+      ...existing,
+      ...(media.recordingId ? { recordingId: media.recordingId } : {}),
+      ...(media.gifId ? { gifId: media.gifId } : {}),
+    };
+    if (!merged.recordingId && !merged.gifId) return merged;
+
+    this.editMediaByRoom.set(room.id, merged);
+    if (typeof this.captureStore?.setRoomMedia === 'function') {
+      const ttlSeconds = Math.max(
+        600,
+        room.expires_at ? Math.ceil((room.expires_at.getTime() - Date.now()) / 1000) : 3600,
+      );
+      await this.captureStore.setRoomMedia(room.room_code, merged, ttlSeconds);
+    }
+
+    if (
+      typeof this.sessionResultRepository?.find === 'function' &&
+      typeof this.sessionResultRepository?.update === 'function'
+    ) {
+      const existingResults = await this.sessionResultRepository.find({
+        where: { room_id: room.id, session_type: SessionType.GROUP },
+      });
+      for (const result of existingResults) {
+        const patch: Partial<SessionResult> = {};
+        if (!result.recording_id && merged.recordingId) patch.recording_id = merged.recordingId;
+        if (!result.gif_id && merged.gifId) patch.gif_id = merged.gifId;
+        if (Object.keys(patch).length > 0) {
+          await this.sessionResultRepository.update(result.id, patch);
+        }
+      }
+    }
+
+    return merged;
+  }
+
   async markParticipantPreparedForEditing(
     roomId: string,
     accountId: string,
@@ -246,8 +303,6 @@ export class RoomsService {
     }
 
     const sequence = this.captureSequences.get(roomId);
-    if (!sequence?.complete) throw new BadRequestException('Buổi chụp chưa hoàn tất');
-
     const participants = await this.participantRepository.find({
       where: { room_id: roomId },
     });
@@ -255,11 +310,28 @@ export class RoomsService {
       throw new ForbiddenException('Bạn không ở trong phòng này');
     }
 
-    if (room.host_account_id === accountId && (recordingId !== undefined || gifId !== undefined)) {
-      this.editMediaByRoom.set(roomId, {
-        ...(recordingId ? { recordingId } : {}),
-        ...(gifId ? { gifId } : {}),
-      });
+    if (!sequence?.complete) {
+      // Cho phép host bổ sung/backfill media nếu phòng vừa hoàn tất trước khi thông điệp media tới nơi.
+      if (
+        room.status === RoomStatus.COMPLETED &&
+        room.host_account_id === accountId &&
+        (recordingId || gifId)
+      ) {
+        const mergedMedia = await this.saveRoomEditMedia(room, { recordingId, gifId });
+        return {
+          roomId,
+          readyCount: participants.length,
+          totalCount: participants.length,
+          allReady: participants.length > 0,
+          ...mergedMedia,
+        };
+      }
+      throw new BadRequestException('Buổi chụp chưa hoàn tất');
+    }
+
+    let currentMedia = await this.getRoomEditMedia(room);
+    if (room.host_account_id === accountId && (recordingId || gifId)) {
+      currentMedia = await this.saveRoomEditMedia(room, { recordingId, gifId });
     }
 
     let preparedAccounts = this.editPreparationByRoom.get(roomId);
@@ -278,7 +350,7 @@ export class RoomsService {
       readyCount,
       totalCount,
       allReady: totalCount > 0 && readyCount === totalCount,
-      ...this.editMediaByRoom.get(roomId),
+      ...currentMedia,
     };
   }
 
@@ -1078,8 +1150,29 @@ export class RoomsService {
     const sequence = this.captureSequences.get(roomId);
     if (!sequence?.complete) throw new BadRequestException('Buổi chụp chưa hoàn tất');
 
+    const roomMedia = await this.getRoomEditMedia(room);
+    const effectiveRecordingId = recordingId || roomMedia.recordingId;
+    const effectiveGifId = gifId || roomMedia.gifId;
+    if (
+      room.host_account_id === accountId &&
+      ((effectiveRecordingId && effectiveRecordingId !== roomMedia.recordingId) ||
+        (effectiveGifId && effectiveGifId !== roomMedia.gifId))
+    ) {
+      await this.saveRoomEditMedia(room, {
+        recordingId: effectiveRecordingId,
+        gifId: effectiveGifId,
+      });
+    }
+
     const existing = await this.sessionResultRepository.findOne({ where: { room_id: roomId, account_id: accountId } });
     if (existing) {
+      const mediaPatch: Partial<SessionResult> = {};
+      if (!existing.recording_id && effectiveRecordingId) mediaPatch.recording_id = effectiveRecordingId;
+      if (!existing.gif_id && effectiveGifId) mediaPatch.gif_id = effectiveGifId;
+      if (Object.keys(mediaPatch).length > 0 && typeof this.sessionResultRepository.update === 'function') {
+        await this.sessionResultRepository.update(existing.id, mediaPatch);
+        Object.assign(existing, mediaPatch);
+      }
       const existingPhoto = await this.photoRepository.findOne({ where: { id: existing.photo_id } });
       if (existingPhoto?.processed_file_url) {
         await this.customersService.ensurePhotoSession(accountId, {
@@ -1110,8 +1203,8 @@ export class RoomsService {
       session_type: SessionType.GROUP,
       room_id: roomId,
       photo_id: photo.id,
-      recording_id: recordingId,
-      gif_id: gifId,
+      recording_id: effectiveRecordingId,
+      gif_id: effectiveGifId,
       status: SessionResultStatus.READY,
     });
     await this.customersService.ensurePhotoSession(accountId, {
@@ -1284,13 +1377,32 @@ export class RoomsService {
     if (!sessionResult) throw new NotFoundException('Chưa có kết quả');
     let recording: Recording | null | undefined = sessionResult.recording;
     let gif: Gif | null | undefined = sessionResult.gif;
-    if (policy === 'all_participants' && resultOwnerId !== room.host_account_id) {
-      const hostResult = await this.sessionResultRepository.findOne({
-        where: { room_id: roomId, account_id: room.host_account_id, session_type: SessionType.GROUP },
-        relations: { recording: true, gif: true },
-      });
-      recording ??= hostResult?.recording ?? null;
-      gif ??= hostResult?.gif ?? null;
+    if (policy === 'all_participants' && (!recording || !gif)) {
+      if (resultOwnerId !== room.host_account_id) {
+        const hostResult = await this.sessionResultRepository.findOne({
+          where: { room_id: roomId, account_id: room.host_account_id, session_type: SessionType.GROUP },
+          relations: { recording: true, gif: true },
+        });
+        recording ??= hostResult?.recording ?? null;
+        gif ??= hostResult?.gif ?? null;
+      }
+      if ((!recording || !gif) && typeof this.sessionResultRepository.find === 'function') {
+        const roomResults = await this.sessionResultRepository.find({
+          where: { room_id: roomId, session_type: SessionType.GROUP },
+          relations: { recording: true, gif: true },
+        });
+        recording ??= roomResults.find((item) => item.recording?.file_url)?.recording ?? null;
+        gif ??= roomResults.find((item) => item.gif?.image_url)?.gif ?? null;
+      }
+      if (!recording || !gif) {
+        const roomMedia = await this.getRoomEditMedia(room);
+        if (!recording && roomMedia.recordingId && typeof this.recordingRepository?.findOne === 'function') {
+          recording = await this.recordingRepository.findOne({ where: { id: roomMedia.recordingId } });
+        }
+        if (!gif && roomMedia.gifId && typeof this.gifRepository?.findOne === 'function') {
+          gif = await this.gifRepository.findOne({ where: { id: roomMedia.gifId } });
+        }
+      }
     }
     return {
       photo: sessionResult.photo,
