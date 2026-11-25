@@ -77,8 +77,18 @@ jobs:
           EC2_HOST: ${{ secrets.EC2_HOST }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
+          RAW_KEY="$(printf '%s' "$EC2_SSH_KEY" | tr -d '\r')"
+          if [ -z "$RAW_KEY" ]; then
+            echo "ERROR: EC2_SSH_KEY secret is empty!"
+            exit 1
+          fi
+          if [[ "$RAW_KEY" == *"-----BEGIN "* ]]; then
+            printf '%s\n' "$RAW_KEY" > ~/.ssh/id_deploy
+          else
+            printf '%s' "$RAW_KEY" | tr -d '[:space:]' | base64 -d > ~/.ssh/id_deploy
+          fi
           chmod 600 ~/.ssh/id_deploy
+          echo "Key check: lines=$(wc -l < ~/.ssh/id_deploy) bytes=$(wc -c < ~/.ssh/id_deploy) begin=$(grep -c 'BEGIN ' ~/.ssh/id_deploy || true) end=$(grep -c 'END ' ~/.ssh/id_deploy || true)"
           ssh-keygen -y -f ~/.ssh/id_deploy >/dev/null
           ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
 
