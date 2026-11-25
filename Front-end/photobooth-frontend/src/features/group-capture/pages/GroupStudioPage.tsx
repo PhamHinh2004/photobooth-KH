@@ -330,7 +330,7 @@ export default function GroupStudioPage() {
             try {
               const stream = canvasRef.current.captureStream(30);
               recordingStream = stream;
-              const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+              const mimeType = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
                 .find((type) => MediaRecorder.isTypeSupported(type));
               const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
               recorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.current.push(e.data); };
@@ -593,6 +593,17 @@ export default function GroupStudioPage() {
 
         if (!isCancelled) setPhase('composing');
         try {
+          if (canCreateGroupMedia) {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+              mediaRecorderRef.current.stop();
+            }
+            if (drawIntervalRef.current) {
+              clearInterval(drawIntervalRef.current);
+              drawIntervalRef.current = null;
+            }
+            isRecording.current = false;
+            gifSamplingRef.current = false;
+          }
           await recordingStoppedRef.current;
           const frames = await getFrames();
           const frameId = captureRoom.frame_id || selectedFrameId;
@@ -620,7 +631,8 @@ export default function GroupStudioPage() {
           };
           postProductionRef.current = composedPostProduction;
           setPostProduction(composedPostProduction);
-          if (captureRoom.edit_policy === 'all_participants') {
+          // Thành viên thường báo sẵn sàng ngay; host đợi upload xong Video & GIF rồi mới mở barrier chỉnh sửa.
+          if (captureRoom.edit_policy === 'all_participants' && !canCreateGroupMedia) {
             setIsLocallyPreparedForEditing(true);
             sk?.emit(
               'room:editing_prepared',
@@ -632,103 +644,111 @@ export default function GroupStudioPage() {
             );
           }
 
-          // Upload Video and GIF
+          // Upload Video and GIF (chạy song song để giảm thời gian chờ)
           let videoId: string | undefined, gifId: string | undefined;
           const userToken = useAuthStore.getState().token || localStorage.getItem('accessToken');
-          
-          if (canCreateGroupMedia && user?.id && recordedChunks.current.length > 0) {
-            const videoBlob = new Blob(recordedChunks.current, {
-              type: mediaRecorderRef.current?.mimeType || 'video/webm',
-            });
+
+          const uploadVideoTask = (async () => {
+            if (!canCreateGroupMedia || !user?.id || recordedChunks.current.length === 0) return;
+            const recordedMime = mediaRecorderRef.current?.mimeType || recordedChunks.current[0]?.type || 'video/webm';
+            const videoExt = recordedMime.includes('mp4') ? 'mp4' : 'webm';
+            const videoBlob = new Blob(recordedChunks.current, { type: recordedMime });
             const vf = new FormData();
             vf.append('accountId', String(user.id));
-            vf.append('file', videoBlob, 'recording.webm');
+            vf.append('file', videoBlob, `recording.${videoExt}`);
             try {
-              const vr = await axios.post(`${API}/recordings`, vf, { headers: { Authorization: `Bearer ${userToken}` } });
-              videoId = vr.data.id;
-            } catch { message.warning('Không lưu được video hậu trường; ảnh nhóm vẫn sẽ được lưu.'); }
-          }
-
-          const activeLayout = frame.layout_config;
-          const activeFrame = frameImageRef.current || await loadFrameImage(frame.image_url || frame.thumbnail_url);
-          const gifCanvas = gifCanvasRef.current || document.createElement('canvas');
-          const gifCtx = gifCanvas.getContext('2d');
-          const hasSlotFrames = Array.from(slotFramesRef.current.values()).some((f) => f.length > 0);
-
-          if (canCreateGroupMedia && user?.id && gifCtx && activeLayout && activeFrame && (hasSlotFrames || images.length > 0)) {
-            const scale = Math.min(
-              1,
-              GROUP_MEDIA_MAX_WIDTH / activeLayout.canvas_width,
-              GROUP_MEDIA_MAX_HEIGHT / activeLayout.canvas_height,
-            );
-            const outputWidth = Math.round(activeLayout.canvas_width * scale);
-            const outputHeight = Math.round(activeLayout.canvas_height * scale);
-            gifCanvas.width = outputWidth;
-            gifCanvas.height = outputHeight;
-
-            let maxFrames = 0;
-            for (let s = 0; s < activeLayout.slots.length; s++) {
-              const count = slotFramesRef.current.get(s)?.length || 0;
-              if (count > maxFrames) maxFrames = count;
-            }
-            const numFrames = Math.max(maxFrames, 1);
-
-            const finalGifFrames: string[] = [];
-            for (let f = 0; f < numFrames; f++) {
-              drawComposedGifFrame(
-                gifCtx,
-                activeLayout,
-                activeFrame,
-                slotFramesRef.current,
-                images,
-                f,
-                outputWidth,
-                outputHeight,
-              );
-              finalGifFrames.push(gifCanvas.toDataURL('image/jpeg', 0.8));
-            }
-
-            await new Promise<void>((resolve) => {
-              gifshot.createGIF({
-                images: finalGifFrames,
-                gifWidth: outputWidth,
-                gifHeight: outputHeight,
-                interval: GROUP_GIF_FRAME_INTERVAL,
-                numFrames: finalGifFrames.length,
-              }, async (obj: any) => {
-                if (!obj.error) {
-                  try {
-                    const res = await fetch(obj.image);
-                    const gifBlob = await res.blob();
-                    const gf = new FormData();
-                    gf.append('accountId', String(user.id));
-                    gf.append('gifType', 'standard');
-                    gf.append('file', gifBlob, 'animated.gif');
-                    const gr = await axios.post(`${API}/gifs`, gf, { headers: { Authorization: `Bearer ${userToken}` } });
-                    gifId = gr.data.id;
-                  } catch { message.warning('Không lưu được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.'); }
-                } else {
-                  message.warning('Không tạo được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
-                }
-                resolve();
+              const vr = await axios.post(`${API}/recordings`, vf, {
+                headers: { Authorization: `Bearer ${userToken}` },
+                timeout: 120000,
               });
-            });
-            slotFramesRef.current.clear();
-          } else if (canCreateGroupMedia) {
-            message.warning('Không ghi nhận được khung hình trong countdown để tạo GIF nhóm.');
-          }
+              videoId = vr.data.id;
+            } catch (err) {
+              console.error('Upload video hậu trường nhóm thất bại:', err);
+              message.warning('Không lưu được video hậu trường; ảnh nhóm vẫn sẽ được lưu.');
+            }
+          })();
+
+          const uploadGifTask = (async () => {
+            const activeLayout = frame.layout_config;
+            const activeFrame = frameImageRef.current || await loadFrameImage(frame.image_url || frame.thumbnail_url);
+            const gifCanvas = gifCanvasRef.current || document.createElement('canvas');
+            const gifCtx = gifCanvas.getContext('2d');
+            const hasSlotFrames = Array.from(slotFramesRef.current.values()).some((f) => f.length > 0);
+
+            if (canCreateGroupMedia && user?.id && gifCtx && activeLayout && activeFrame && (hasSlotFrames || images.length > 0)) {
+              const scale = Math.min(
+                1,
+                GROUP_MEDIA_MAX_WIDTH / activeLayout.canvas_width,
+                GROUP_MEDIA_MAX_HEIGHT / activeLayout.canvas_height,
+              );
+              const outputWidth = Math.round(activeLayout.canvas_width * scale);
+              const outputHeight = Math.round(activeLayout.canvas_height * scale);
+              gifCanvas.width = outputWidth;
+              gifCanvas.height = outputHeight;
+
+              let maxFrames = 0;
+              for (let s = 0; s < activeLayout.slots.length; s++) {
+                const count = slotFramesRef.current.get(s)?.length || 0;
+                if (count > maxFrames) maxFrames = count;
+              }
+              const numFrames = Math.max(maxFrames, 1);
+
+              const finalGifFrames: string[] = [];
+              for (let f = 0; f < numFrames; f++) {
+                drawComposedGifFrame(
+                  gifCtx,
+                  activeLayout,
+                  activeFrame,
+                  slotFramesRef.current,
+                  images,
+                  f,
+                  outputWidth,
+                  outputHeight,
+                );
+                finalGifFrames.push(gifCanvas.toDataURL('image/jpeg', 0.8));
+              }
+
+              await new Promise<void>((resolve) => {
+                gifshot.createGIF({
+                  images: finalGifFrames,
+                  gifWidth: outputWidth,
+                  gifHeight: outputHeight,
+                  interval: GROUP_GIF_FRAME_INTERVAL,
+                  numFrames: finalGifFrames.length,
+                }, async (obj: any) => {
+                  if (!obj.error) {
+                    try {
+                      const res = await fetch(obj.image);
+                      const gifBlob = await res.blob();
+                      const gf = new FormData();
+                      gf.append('accountId', String(user.id));
+                      gf.append('gifType', 'standard');
+                      gf.append('file', gifBlob, 'animated.gif');
+                      const gr = await axios.post(`${API}/gifs`, gf, {
+                        headers: { Authorization: `Bearer ${userToken}` },
+                        timeout: 120000,
+                      });
+                      gifId = gr.data.id;
+                    } catch (err) {
+                      console.error('Upload GIF nhóm thất bại:', err);
+                      message.warning('Không lưu được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
+                    }
+                  } else {
+                    console.error('Tạo GIF nhóm thất bại:', obj.errorMsg || obj.error);
+                    message.warning('Không tạo được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
+                  }
+                  resolve();
+                });
+              });
+              slotFramesRef.current.clear();
+            } else if (canCreateGroupMedia) {
+              message.warning('Không ghi nhận được khung hình trong countdown để tạo GIF nhóm.');
+            }
+          })();
+
+          await Promise.all([uploadVideoTask, uploadGifTask]);
 
           if (isCancelled) return;
-          if (captureRoom.edit_policy === 'all_participants' && isHost && (videoId || gifId)) {
-            sk?.emit(
-              'room:editing_prepared',
-              {
-                roomId,
-                ...(videoId ? { recordingId: videoId } : {}),
-                ...(gifId ? { gifId } : {}),
-              },
-            );
-          }
           if (videoId || gifId) {
             const current = postProductionRef.current;
             if (current) {
@@ -737,6 +757,21 @@ export default function GroupStudioPage() {
               setPostProduction(updated);
             }
             updateGroupMedia(roomId, videoId, gifId);
+          }
+          if (captureRoom.edit_policy === 'all_participants' && canCreateGroupMedia) {
+            setIsLocallyPreparedForEditing(true);
+            sk?.emit(
+              'room:editing_prepared',
+              {
+                roomId,
+                ...(videoId ? { recordingId: videoId } : {}),
+                ...(gifId ? { gifId } : {}),
+              },
+              (progress: { readyCount?: number; totalCount?: number; message?: string } | undefined) => {
+                if (!progress?.message) return;
+                message.error(progress.message);
+              },
+            );
           }
           if (captureRoom.edit_policy === 'collaborative') {
             await roomsApi.startSharedEditing(roomId, originalBlob, videoId, gifId);
@@ -874,12 +909,13 @@ export default function GroupStudioPage() {
                 canvasToPngBlob(originalCanvas),
                 canvasToPngBlob(processedCanvas),
               ]);
+              const latestPostProduction = postProductionRef.current;
               await roomsApi.compose(
                 currentRoom.id,
                 originalBlob,
                 processedBlob,
-                postProduction.recordingId,
-                postProduction.gifId,
+                latestPostProduction?.recordingId ?? postProduction.recordingId,
+                latestPostProduction?.gifId ?? postProduction.gifId,
               );
               if (currentRoom.edit_policy === 'all_participants') {
                 clearPostProductionSession(currentRoom.id);
