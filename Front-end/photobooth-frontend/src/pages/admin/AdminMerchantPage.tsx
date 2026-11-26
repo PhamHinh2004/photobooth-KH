@@ -127,7 +127,7 @@ const AdminMerchantPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Quản lý Merchant & Đối soát</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Thông tin kết nối cổng thanh toán ZaloPay Merchant, doanh thu thực nhận và xử lý hoàn tiền.
+            Thông tin kết nối cổng thanh toán SePay / VietQR (ACB), doanh thu thực nhận và xử lý hoàn tiền.
           </p>
         </div>
         <Button icon={<ReloadOutlined />} onClick={fetchData} loading={loading}>

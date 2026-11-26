@@ -1,6 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
+import {
+  CreatePaymentOrderParams,
+  PaymentOrderResult,
+  PaymentProvider,
+} from './payment-providers/payment-provider.interface';
 
 export interface CreateZaloPayOrderParams {
   bookingId?: string;
@@ -47,7 +52,8 @@ export interface VerifyCallbackResult {
 }
 
 @Injectable()
-export class ZaloPayService {
+export class ZaloPayService implements PaymentProvider {
+  readonly name = 'zalopay' as const;
   private readonly logger = new Logger(ZaloPayService.name);
 
   private readonly appId: number;
@@ -83,6 +89,19 @@ export class ZaloPayService {
       'zalopay.callbackUrl',
       'https://thicken-deduct-dime.ngrok-free.dev/api/v1/bookings/payment/zalopay-callback',
     );
+  }
+
+  async createOrder(params: CreatePaymentOrderParams): Promise<PaymentOrderResult> {
+    const res = await this.createPaymentUrl(params);
+    return {
+      provider: 'zalopay',
+      orderCode: res.appTransId,
+      orderUrl: res.orderUrl,
+      qrCodeUrl: res.qrCode || res.orderUrl,
+      qrType: 'raw_text',
+      zpTransToken: res.zpTransToken,
+      orderToken: res.orderToken,
+    };
   }
 
   /**

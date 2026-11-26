@@ -25,7 +25,7 @@ export const PaymentResultPage: React.FC = () => {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center font-body pt-20">
         <Spin size="large" />
-        <p className="mt-4 text-sm text-gray-500 font-medium">Đang kiểm tra kết quả thanh toán từ ZaloPay...</p>
+        <p className="mt-4 text-sm text-gray-500 font-medium">Đang kiểm tra kết quả thanh toán...</p>
       </div>
     )
   }
@@ -50,11 +50,11 @@ export const PaymentResultPage: React.FC = () => {
             <div className="bg-gray-50 rounded-2xl p-4 text-left text-xs space-y-2 mb-6 border border-gray-100">
               <div className="flex justify-between text-gray-600">
                 <span>Cổng thanh toán:</span>
-                <span className="font-bold text-[#0068FF]">ZaloPay / VietQR</span>
+                <span className="font-bold text-[#0068FF]">SePay / VietQR</span>
               </div>
               {orderId && (
                 <div className="flex justify-between text-gray-600">
-                  <span>Mã giao dịch ZaloPay:</span>
+                  <span>Mã giao dịch:</span>
                   <span className="font-mono font-medium text-gray-800">{orderId}</span>
                 </div>
               )}
