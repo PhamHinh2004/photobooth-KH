@@ -3,7 +3,7 @@ import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
-import { bookingApi, type BookingResponse } from '@/api/booking.api'
+import { bookingApi, type BankTransferInfo, type BookingResponse } from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
 import type { MySubscriptionOverview } from '@/api/subscription.api'
 import { useBookingSocket } from '@/hooks/useBookingSocket'
@@ -147,6 +147,15 @@ export const BookingPage: React.FC = () => {
   const [paymentUrl, setPaymentUrl] = useState<string>('')
   const [qrCodeUrl, setQrCodeUrl] = useState<string | undefined>()
   const [expiresAt, setExpiresAt] = useState<string>('')
+  const [paymentMeta, setPaymentMeta] = useState<{
+    qrType?: 'image_url' | 'raw_text'
+    paymentProvider?: 'sepay' | 'zalopay'
+    paymentAmount?: number
+    originalAmount?: number
+    isTestAmountOverride?: boolean
+    orderCode?: string
+    bankInfo?: BankTransferInfo | null
+  }>({})
 
   // State FAQ
   const [activeFaq, setActiveFaq] = useState<number | null>(0)
@@ -318,12 +327,21 @@ export const BookingPage: React.FC = () => {
         setPaymentUrl(res.payment_url)
         setQrCodeUrl(res.qr_code_url)
         setExpiresAt(res.expires_at)
+        setPaymentMeta({
+          qrType: res.qr_type,
+          paymentProvider: res.payment_provider,
+          paymentAmount: res.payment_amount,
+          originalAmount: res.original_amount,
+          isTestAmountOverride: res.is_test_amount_override,
+          orderCode: res.order_code,
+          bankInfo: res.bank_info || null,
+        })
         setModalOpen(true)
         refreshSlots()
         if (res.is_confirmed || res.booking.status === 'confirmed') {
-          message.success('Đã xác nhận đặt lịch Photobooth & thanh toán ZaloPay thành công!')
+          message.success('Đã xác nhận đặt lịch Photobooth & thanh toán thành công!')
         } else {
-          message.success('Đã tạo đơn thành công! Vui lòng thanh toán qua ZaloPay / VietQR để hoàn tất.')
+          message.success('Đã tạo đơn thành công! Vui lòng quét mã VietQR để hoàn tất thanh toán.')
         }
       }
     } catch (err: unknown) {
@@ -1086,13 +1104,20 @@ export const BookingPage: React.FC = () => {
         </div>
       </div>
 
-      {/* MODAL THANH TOÁN ZALOPAY / VIETQR */}
+      {/* MODAL THANH TOÁN SEPAY / VIETQR */}
       {currentBooking && (
         <ZaloPayPaymentModal
           open={modalOpen}
           booking={currentBooking}
           paymentUrl={paymentUrl}
           qrCodeUrl={qrCodeUrl}
+          qrType={paymentMeta.qrType}
+          paymentProvider={paymentMeta.paymentProvider}
+          paymentAmount={paymentMeta.paymentAmount}
+          originalAmount={paymentMeta.originalAmount}
+          isTestAmountOverride={paymentMeta.isTestAmountOverride}
+          orderCode={paymentMeta.orderCode}
+          bankInfo={paymentMeta.bankInfo}
           expiresAt={expiresAt}
           onClose={() => setModalOpen(false)}
           onSuccess={() => {

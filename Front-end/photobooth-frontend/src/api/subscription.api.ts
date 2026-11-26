@@ -1,4 +1,5 @@
 import axiosInstance from './axios';
+import type { BankTransferInfo } from './booking.api';
 
 export type SubscriptionTier = 'free' | 'plus' | 'pro';
 export type SubscriptionStatus =
@@ -70,6 +71,10 @@ export interface CheckoutSubscriptionResponse {
   payment_id: string;
   payment_url: string;
   qr_code_url: string;
+  qr_type?: 'image_url' | 'raw_text';
+  payment_provider?: 'sepay' | 'zalopay';
+  order_code?: string;
+  bank_info?: BankTransferInfo;
   app_trans_id: string;
   expires_at: string;
   pricing: {

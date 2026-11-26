@@ -128,7 +128,7 @@ export default function SubscriptionPlansPage() {
         )
       } else {
         delete idempotencyMapRef.current[selectedPlan.id]
-        message.error(err?.response?.data?.message || 'Khởi tạo giao dịch ZaloPay thất bại')
+        message.error(err?.response?.data?.message || 'Khởi tạo giao dịch thanh toán thất bại')
       }
     } finally {
       setCheckingOut(false)
@@ -546,7 +546,7 @@ export default function SubscriptionPlansPage() {
               onClick={handleProceedCheckout}
               className="!h-11 !rounded-xl !bg-gradient-to-r !from-fuchsia-600 !to-purple-600 !border-none !font-bold"
             >
-              Tiến hành thanh toán ZaloPay QR
+              Tiến hành thanh toán VietQR (SePay)
             </Button>
           </div>
         ) : null}
