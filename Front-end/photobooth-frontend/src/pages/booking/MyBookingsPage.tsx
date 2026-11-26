@@ -3,7 +3,7 @@ import { message, Modal, Input, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { Download, ExternalLink, Film, FolderOpen, Image as ImageIcon, Loader2, Video } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth.store'
-import { bookingApi, type BookingResponse, type BookingSessionItem } from '@/api/booking.api'
+import { bookingApi, type BankTransferInfo, type BookingResponse, type BookingSessionItem } from '@/api/booking.api'
 import { getBookingSessionResults } from '@/api/capture.api'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 
@@ -21,6 +21,15 @@ export const MyBookingsPage: React.FC = () => {
   const [paymentUrl, setPaymentUrl] = useState<string>('')
   const [qrCodeUrl, setQrCodeUrl] = useState<string | undefined>()
   const [expiresAt, setExpiresAt] = useState<string>('')
+  const [paymentMeta, setPaymentMeta] = useState<{
+    qrType?: 'image_url' | 'raw_text'
+    paymentProvider?: 'sepay' | 'zalopay'
+    paymentAmount?: number
+    originalAmount?: number
+    isTestAmountOverride?: boolean
+    orderCode?: string
+    bankInfo?: BankTransferInfo | null
+  }>({})
 
   // State cho Modal Hủy đơn
   const [cancelModalOpen, setCancelModalOpen] = useState<boolean>(false)
@@ -90,7 +99,7 @@ export const MyBookingsPage: React.FC = () => {
     return b.status === statusFilter
   })
 
-  // Mở thanh toán lại ZaloPay
+  // Mở thanh toán lại SePay / VietQR
   const handlePayNow = async (booking: BookingResponse) => {
     try {
       setSelectedBooking(booking)
@@ -98,9 +107,18 @@ export const MyBookingsPage: React.FC = () => {
       setPaymentUrl(res.payment_url)
       setQrCodeUrl(res.qr_code_url)
       setExpiresAt(res.expires_at)
+      setPaymentMeta({
+        qrType: res.qr_type,
+        paymentProvider: res.payment_provider,
+        paymentAmount: res.payment_amount,
+        originalAmount: res.original_amount,
+        isTestAmountOverride: res.is_test_amount_override,
+        orderCode: res.order_code,
+        bankInfo: res.bank_info || null,
+      })
       setPayModalOpen(true)
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Không thể tạo link thanh toán ZaloPay.')
+      message.error(err.response?.data?.message || 'Không thể tạo mã thanh toán VietQR.')
     }
   }
 
@@ -277,7 +295,7 @@ export const MyBookingsPage: React.FC = () => {
                       </div>
                       {b.payment && (
                         <div className="text-[11px]">
-                          Thanh toán: <b className="text-[#0068FF]">Cổng ZaloPay</b> ({b.payment.status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
+                          Thanh toán: <b className="text-[#0068FF]">SePay / VietQR</b> ({b.payment.status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
                         </div>
                       )}
                       {b.refund && (
@@ -336,7 +354,7 @@ export const MyBookingsPage: React.FC = () => {
                           onClick={() => handlePayNow(b)}
                           className="px-3.5 py-1.5 bg-[#0068FF] hover:bg-[#0052cc] text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
                         >
-                          <span>Thanh toán ZaloPay ngay</span>
+                          <span>Thanh toán VietQR ngay</span>
                           <span className="material-symbols-outlined text-sm">payments</span>
                         </button>
                       )}
@@ -468,7 +486,7 @@ export const MyBookingsPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Modal Thanh toán ZaloPay */}
+      {/* Modal Thanh toán SePay / VietQR */}
       <ZaloPayPaymentModal
         open={payModalOpen}
         onClose={() => {
@@ -478,6 +496,13 @@ export const MyBookingsPage: React.FC = () => {
         booking={selectedBooking}
         paymentUrl={paymentUrl}
         qrCodeUrl={qrCodeUrl}
+        qrType={paymentMeta.qrType}
+        paymentProvider={paymentMeta.paymentProvider}
+        paymentAmount={paymentMeta.paymentAmount}
+        originalAmount={paymentMeta.originalAmount}
+        isTestAmountOverride={paymentMeta.isTestAmountOverride}
+        orderCode={paymentMeta.orderCode}
+        bankInfo={paymentMeta.bankInfo}
         expiresAt={expiresAt}
       />
 

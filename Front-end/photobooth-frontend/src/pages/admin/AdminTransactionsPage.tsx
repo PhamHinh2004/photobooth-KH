@@ -66,7 +66,7 @@ const AdminTransactionsPage = () => {
 
   const columns = [
     {
-      title: 'Mã giao dịch (ZaloPay)',
+      title: 'Mã giao dịch (SePay / VietQR)',
       key: 'tx_id',
       render: (_: any, record: any) => (
         <div>
@@ -167,7 +167,7 @@ const AdminTransactionsPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Quản lý Giao dịch (Transactions)</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Theo dõi toàn bộ giao dịch thanh toán ZaloPay / VietQR và trạng thái đối soát.
+            Theo dõi toàn bộ giao dịch thanh toán SePay / VietQR và trạng thái đối soát.
           </p>
         </div>
         <Button icon={<ReloadOutlined />} onClick={() => fetchTransactions(page)}>

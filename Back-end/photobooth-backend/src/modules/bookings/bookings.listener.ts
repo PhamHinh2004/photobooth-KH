@@ -26,7 +26,7 @@ export class BookingsListener {
   @OnEvent('booking.confirmed')
   async handleBookingConfirmed(payload: { booking: Booking; payment: any }) {
     try {
-      const { booking } = payload;
+      const { booking, payment } = payload;
 
       // 1. Gửi thông báo cho khách hàng
       await this.notificationsService.create({
@@ -34,7 +34,7 @@ export class BookingsListener {
         actor_account_id: null,
         type: NotificationType.BOOKING_CONFIRMED,
         title: 'Đặt lịch Photobooth thành công!',
-        message: `Đơn đặt lịch chụp [${booking.event_type}] vào ngày ${new Date(booking.start_at).toLocaleDateString('vi-VN')} đã được thanh toán qua ZaloPay/VietQR và xác nhận thành công.`,
+        message: `Đơn đặt lịch chụp [${booking.event_type}] vào ngày ${new Date(booking.start_at).toLocaleDateString('vi-VN')} đã được thanh toán qua SePay / VietQR và xác nhận thành công.`,
         entity_type: 'booking',
         entity_id: booking.id,
         action_url: `/bookings/${booking.id}`,
@@ -52,7 +52,7 @@ export class BookingsListener {
           actor_account_id: booking.account_id,
           type: NotificationType.BOOKING_CONFIRMED,
           title: `Đơn chụp mới: ${booking.event_type}`,
-          message: `Khách hàng ${booking.contact_name} (${booking.phone}) vừa thanh toán ${Number(booking.total).toLocaleString('vi-VN')}đ qua ZaloPay cho sự kiện tại ${booking.address}.`,
+          message: `Khách hàng ${booking.contact_name} (${booking.phone}) vừa thanh toán ${Number(payment?.amount ?? booking.total).toLocaleString('vi-VN')}đ qua SePay / VietQR cho sự kiện tại ${booking.address}.`,
           entity_type: 'booking',
           entity_id: booking.id,
           action_url: `/admin/bookings/${booking.id}`,

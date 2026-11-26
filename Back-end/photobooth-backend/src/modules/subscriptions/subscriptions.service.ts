@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -31,6 +32,11 @@ import {
 } from '../../common/enums/subscription-tier.enum';
 import { RedisLockService } from '../redis/redis-lock.service';
 import { ZaloPayService } from '../bookings/zalopay.service';
+import { PaymentGatewayService } from '../bookings/payment-providers/payment-gateway.service';
+import {
+  BankTransferInfo,
+  PaymentProviderName,
+} from '../bookings/payment-providers/payment-provider.interface';
 import {
   CreateSubscriptionPlanDto,
   UpdateSubscriptionPlanDto,
@@ -56,6 +62,10 @@ export interface CheckoutSubscriptionResult {
   payment_id: string;
   payment_url: string;
   qr_code_url: string;
+  qr_type?: 'image_url' | 'raw_text';
+  payment_provider?: PaymentProviderName;
+  order_code?: string;
+  bank_info?: BankTransferInfo;
   app_trans_id: string;
   expires_at: Date;
   pricing: {
@@ -90,6 +100,8 @@ export class SubscriptionsService implements OnModuleInit {
     private readonly zaloPayService: ZaloPayService,
     private readonly eventEmitter: EventEmitter2,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly paymentGateway?: PaymentGatewayService,
   ) {}
 
   async onModuleInit() {
@@ -531,14 +543,22 @@ export class SubscriptionsService implements OnModuleInit {
               ? 'Gia han'
               : 'Dang ky';
 
-        // Gọi ZaloPay API BÊN NGOÀI DB Transaction để không giữ kết nối Neon PostgreSQL
-        const zaloPayRes = await this.zaloPayService.createPaymentUrl({
-          orderId: orderRefId,
-          targetType: 'subscription',
-          amount: quote.payable_amount,
-          description: `${modeLabel} ${plan.name} #${orderRefId.slice(0, 8)}`,
-          appUser: account.username || account.email || 'kh_member',
-        });
+        // Gọi cổng thanh toán đang hoạt động (SePay / ZaloPay) BÊN NGOÀI DB Transaction để không giữ kết nối Neon PostgreSQL
+        const paymentOrder = this.paymentGateway
+          ? await this.paymentGateway.createOrder({
+              orderId: orderRefId,
+              targetType: 'subscription',
+              amount: quote.payable_amount,
+              description: `${modeLabel} ${plan.name} #${orderRefId.slice(0, 8)}`,
+              appUser: account.username || account.email || 'kh_member',
+            })
+          : await this.zaloPayService.createOrder({
+              orderId: orderRefId,
+              targetType: 'subscription',
+              amount: quote.payable_amount,
+              description: `${modeLabel} ${plan.name} #${orderRefId.slice(0, 8)}`,
+              appUser: account.username || account.email || 'kh_member',
+            });
 
         const scopedIdemKey = idempotencyKey?.trim()
           ? `${accountId}:${idempotencyKey.trim()}`
@@ -607,10 +627,12 @@ export class SubscriptionsService implements OnModuleInit {
               booking_id: null,
               subscription_id: persistedSub.id,
               idempotency_key: scopedIdemKey,
-              payment_link_id: zaloPayRes.appTransId,
+              payment_link_id: paymentOrder.orderCode,
               amount: quote.payable_amount,
               status: PaymentStatus.PENDING,
               metadata: {
+                provider: paymentOrder.provider,
+                bank_info: paymentOrder.bankInfo || null,
                 checkout_mode: quote.mode,
                 plan_code: plan.code,
                 plan_name: plan.name,
@@ -631,9 +653,13 @@ export class SubscriptionsService implements OnModuleInit {
         const response: CheckoutSubscriptionResult = {
           subscription: savedSub,
           payment_id: savedPayment.id,
-          payment_url: zaloPayRes.orderUrl,
-          qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
-          app_trans_id: zaloPayRes.appTransId,
+          payment_url: paymentOrder.orderUrl,
+          qr_code_url: paymentOrder.qrCodeUrl,
+          qr_type: paymentOrder.qrType,
+          payment_provider: paymentOrder.provider,
+          order_code: paymentOrder.orderCode,
+          bank_info: paymentOrder.bankInfo,
+          app_trans_id: paymentOrder.orderCode,
           expires_at: expiresAt,
           pricing: {
             mode: quote.mode,
