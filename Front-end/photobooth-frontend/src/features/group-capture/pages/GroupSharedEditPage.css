@@ -8,6 +8,14 @@
   background: linear-gradient(135deg, rgba(255,255,255,0.6), rgba(248,250,252,0.8));
 }
 
+@media (min-width: 1024px) {
+  .group-shared-canvas-panel {
+    position: sticky;
+    top: 6rem;
+    align-self: start;
+  }
+}
+
 .shared-edit-stage .konvajs-content {
   flex: 0 0 auto;
 }
