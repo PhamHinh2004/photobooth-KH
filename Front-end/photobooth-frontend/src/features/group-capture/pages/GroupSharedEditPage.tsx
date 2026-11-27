@@ -12,6 +12,7 @@ import { roomsApi, type SharedEditDocument, type SharedEditObject } from '../api
 import { connectRoomSocket } from '../realtime/roomSocket';
 import { loadFrameImage } from '../compose/composeGroupPhoto';
 import type { Room } from '../types';
+import { clearSharedEditReturn, saveSharedEditReturn } from '../sharedEditReturn';
 import './GroupSharedEditPage.css';
 
 const { Title, Text } = Typography;
@@ -79,6 +80,16 @@ const ICON_STYLES = [
 const FONT_CSS_URL = (fontFamily: string) =>
   `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontFamily).replace(/%20/g, '+')}&display=swap`;
 const googleFontLoads = new Map<string, Promise<void>>();
+
+function clearSharedEditReturnSafely(accountId?: string) {
+  if (!accountId) return;
+  try {
+    clearSharedEditReturn(accountId);
+  } catch (error) {
+    console.error('Không thể xóa lối tắt edit chung:', error);
+    message.error(error instanceof Error ? error.message : 'Không thể xóa lối tắt edit chung');
+  }
+}
 
 function loadGoogleFont(fontFamily: string) {
   const cached = googleFontLoads.get(fontFamily);
@@ -241,6 +252,9 @@ export default function GroupSharedEditPage() {
   const canManageSelectedObject = selectedObject
     ? (!selectedObject.createdBy || selectedObject.createdBy === String(user?.id) || isHost)
     : false;
+  const canResizeSelectedObject = Boolean(
+    selectedObject && (selectedObject.type === 'image' || canManageSelectedObject),
+  );
   const selectedLockedByOther = selectedObject
     ? locks.some((lock) => lock.objectId === selectedObject.id && lock.accountId !== String(user?.id))
     : false;
@@ -251,6 +265,15 @@ export default function GroupSharedEditPage() {
       stageViewport.height / document.canvasHeight,
     )
     : 1;
+  const selectedIconScreenSize = selectedObject?.type === 'image'
+    ? selectedObject.fontSize * stageScale
+    : null;
+  const selectionAnchorSize = selectedIconScreenSize === null
+    ? 14
+    : Math.max(6, Math.min(10, selectedIconScreenSize * 0.08));
+  const selectionBorderWidth = selectedIconScreenSize === null
+    ? 2
+    : Math.max(0.75, Math.min(1.25, selectedIconScreenSize * 0.012));
   const visibleFonts = useMemo(
     () => GOOGLE_FONTS.filter((font) =>
       (fontCategory === 'Tất cả' || font.category === fontCategory)
@@ -258,6 +281,15 @@ export default function GroupSharedEditPage() {
     ),
     [fontCategory, fontQuery],
   );
+
+  useEffect(() => {
+    if (!code || !user?.id) return;
+    try {
+      saveSharedEditReturn(String(user.id), code);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Không thể lưu lối tắt quay lại edit chung');
+    }
+  }, [code, user?.id]);
 
   useEffect(() => {
     if (!sharedFonts.length) return;
@@ -272,10 +304,10 @@ export default function GroupSharedEditPage() {
 
     const node = selectedNodeRef.current;
     transformer.nodes(
-      node && isEditable && canManageSelectedObject && !selectedLockedByOther ? [node] : [],
+      node && isEditable && canResizeSelectedObject && !selectedLockedByOther ? [node] : [],
     );
     transformer.getLayer()?.batchDraw();
-  }, [canManageSelectedObject, isEditable, selectedLockedByOther, selectedId, selectedObject, selectedObjectImage]);
+  }, [canResizeSelectedObject, isEditable, selectedLockedByOther, selectedId, selectedObject, selectedObjectImage]);
 
   useEffect(() => {
     const container = stageContainerRef.current;
@@ -350,12 +382,18 @@ export default function GroupSharedEditPage() {
         const loadedRoom = await roomsApi.getByCode(code);
         if (cancelled) return;
         if (loadedRoom.edit_policy !== 'collaborative') {
+          clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
           message.info('Phòng này không ở chế độ chỉnh sửa chung.');
           navigate(`/group/${code}/studio`, { replace: true });
           return;
         }
         const snapshot = await roomsApi.sharedDocument(loadedRoom.id);
         if (cancelled) return;
+        if (snapshot.status === 'finalized') {
+          clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
+          navigate(`/group/${code}/result`, { replace: true });
+          return;
+        }
         setRoom(loadedRoom);
         setDocument({
           ...snapshot,
@@ -417,7 +455,10 @@ export default function GroupSharedEditPage() {
             ),
           } : current);
         });
-        socket.on('room:composed_ready', () => navigate(`/group/${code}/result`, { replace: true }));
+        socket.on('room:composed_ready', () => {
+          clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
+          navigate(`/group/${code}/result`, { replace: true });
+        });
       } catch (error) {
         if (!cancelled) {
           message.error(error instanceof Error ? error.message : 'Không thể mở canvas chỉnh sửa chung');
@@ -433,7 +474,7 @@ export default function GroupSharedEditPage() {
       socketRef.current = null;
       socket?.disconnect();
     };
-  }, [code, navigate]);
+  }, [code, navigate, user?.id]);
 
   useEffect(() => {
     const editEndsAt = document?.editEndsAt;
@@ -459,7 +500,16 @@ export default function GroupSharedEditPage() {
     try {
       await Promise.all(sharedFonts.map(loadGoogleFont));
       await window.document.fonts.ready;
-      const dataUrl = stage.toDataURL({ mimeType: 'image/png', pixelRatio: 1 / stageScale });
+      const transformer = transformerRef.current;
+      const wasTransformerVisible = Boolean(transformer?.visible());
+      transformer?.hide();
+      let dataUrl: string;
+      try {
+        dataUrl = stage.toDataURL({ mimeType: 'image/png', pixelRatio: 1 / stageScale });
+      } finally {
+        if (wasTransformerVisible) transformer?.show();
+        transformer?.getLayer()?.batchDraw();
+      }
       const renderedImage = new Image();
       renderedImage.src = dataUrl;
       await renderedImage.decode();
@@ -476,6 +526,7 @@ export default function GroupSharedEditPage() {
         }, 'image/png');
       });
       await roomsApi.finalizeSharedEditing(room.id, image, document.seq);
+      clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
       navigate(`/group/${code}/result`, { replace: true });
     } catch (error) {
       finalizedRef.current = false;
@@ -489,7 +540,7 @@ export default function GroupSharedEditPage() {
     } finally {
       setFinishing(false);
     }
-  }, [baseImage, code, document, finishing, frameImage, isHost, navigate, room, sharedFonts, stageScale]);
+  }, [baseImage, code, document, finishing, frameImage, isHost, navigate, room, sharedFonts, stageScale, user?.id]);
 
   useEffect(() => {
     if (document?.status === 'editing' &&
@@ -842,7 +893,10 @@ export default function GroupSharedEditPage() {
 
   const transformSelected = (props: { fontSize?: number; rotation?: number; flipX?: boolean }) => {
     if (!selectedObject) return;
-    if (!canManageSelectedObject) {
+    const canApplyTransform = props.fontSize !== undefined && props.rotation === undefined && props.flipX === undefined
+      ? canResizeSelectedObject
+      : canManageSelectedObject;
+    if (!canApplyTransform) {
       message.info('Bạn chỉ có thể chỉnh vật thể do chính mình tạo hoặc do chủ phòng quản lý.');
       return;
     }
@@ -880,8 +934,8 @@ export default function GroupSharedEditPage() {
         <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ flipX: !selectedObject.flipX })}>
           {selectedObject.flipX ? 'Bỏ lật ngang' : 'Lật trái/phải'}
         </Button>
-        <Button size="small" disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize >= 400} onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}>Phóng to</Button>
-        <Button size="small" disabled={!isEditable || !canManageSelectedObject || selectedObject.fontSize <= 16} onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}>Thu nhỏ</Button>
+        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize >= 400} onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}>Phóng to</Button>
+        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize <= 16} onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}>Thu nhỏ</Button>
       </div>
       <Button danger className="mt-2 w-full" disabled={!isEditable || !canManageSelectedObject} onClick={handleDelete}>
         Xóa đối tượng
@@ -929,7 +983,7 @@ export default function GroupSharedEditPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_360px]">
-        <Card className="overflow-hidden rounded-[28px] border border-slate-200/80 bg-white/90 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
+        <Card className="group-shared-canvas-panel overflow-hidden rounded-[28px] border border-slate-200/80 bg-white/90 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
           {canvasAssetError ? (
             <Alert
               type="error"
@@ -999,8 +1053,6 @@ export default function GroupSharedEditPage() {
                           onTransformStart={(event) => handleTransformStart(object, event.target)}
                           onTransform={(event) => handleTransform(object, event.target)}
                           onTransformEnd={(event) => handleTransformEnd(object, event.target)}
-                          shadowColor={selectedId === object.id ? '#ec4899' : undefined}
-                          shadowBlur={selectedId === object.id ? 12 : 0}
                         />
                       );
                     }
@@ -1016,8 +1068,6 @@ export default function GroupSharedEditPage() {
                         fill={object.type === 'text' ? object.color || '#ffffff' : '#ffffff'}
                         fontFamily={object.type === 'text' ? object.fontFamily || 'Arial' : 'Arial'}
                         fontStyle={object.type === 'text' && (object.fontWeight || 700) >= 600 ? 'bold' : 'normal'}
-                        stroke={object.type === 'text' ? '#4a1942' : undefined}
-                        strokeWidth={object.type === 'text' ? 3 : 0}
                         rotation={object.rotation}
                         ref={(node) => {
                           if (selectedId === object.id) selectedNodeRef.current = node;
@@ -1037,15 +1087,13 @@ export default function GroupSharedEditPage() {
                         onTransformStart={(event) => handleTransformStart(object, event.target)}
                         onTransform={(event) => handleTransform(object, event.target)}
                         onTransformEnd={(event) => handleTransformEnd(object, event.target)}
-                        shadowColor={selectedId === object.id ? '#ec4899' : undefined}
-                        shadowBlur={selectedId === object.id ? 12 : 0}
                       />
                     );
                   })}
                   <Transformer
                     ref={transformerRef}
-                    rotateEnabled
-                    flipEnabled
+                    rotateEnabled={canManageSelectedObject}
+                    flipEnabled={canManageSelectedObject}
                     keepRatio
                     enabledAnchors={['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']}
                     rotationSnaps={[0, 90, 180, 270]}
@@ -1054,14 +1102,14 @@ export default function GroupSharedEditPage() {
                         ? oldBox
                         : newBox
                     )}
-                    anchorSize={14 / stageScale}
-                    anchorStrokeWidth={2 / stageScale}
+                    anchorSize={selectionAnchorSize}
+                    anchorStrokeWidth={selectionBorderWidth}
                     anchorFill="#ffffff"
                     anchorStroke="#d946ef"
                     borderStroke="#d946ef"
-                    borderStrokeWidth={2 / stageScale}
-                    padding={4 / stageScale}
-                    rotateAnchorOffset={32 / stageScale}
+                    borderStrokeWidth={selectionBorderWidth}
+                    padding={selectedIconScreenSize === null ? 4 : 2}
+                    rotateAnchorOffset={selectedIconScreenSize === null ? 32 : 20}
                   />
                 </Layer>
               </Stage>

@@ -243,6 +243,7 @@ Luồng của mỗi participant ở lobby:
 | Panel "Khung Marvel 2×2" với các ô "Chờ slot x" | Dựng từ `frame.layout_config`; ô nào có `participant_captured` thì đánh dấu đã chụp (có thể hiện ảnh xem trước cục bộ của chính mình) |
 | Khối "Hướng dẫn pose" | Nội dung tĩnh/gợi ý |
 | Nút **"Bắt đầu chụp tự động"** (có "nghỉ 3s") | Chỉ host: `roomsApi.startCountdown(room.id)`, rồi khóa nút cho tới khi xong |
+| Điều khiển **"Âm thanh chụp"** | Mặc định bật riêng trên từng thiết bị; phát bíp theo countdown/nghỉ và tiếng màn trập tại `room:capture_trigger`. Tắt tiếng không thay đổi thời điểm chụp, mic LiveKit hay chính sách hậu kỳ |
 | Nút "Sang hậu kỳ & review" | Chỉ bật sau khi `room:composed_ready` (hoặc host đang ghép thì hiện "Đang ghép ảnh…") |
 | Khối "Voice chat trực tiếp" | Dùng audio của LiveKit; chỉ hiện trạng thái mic/mute |
 | Danh sách "Các thành viên" | `participants` |

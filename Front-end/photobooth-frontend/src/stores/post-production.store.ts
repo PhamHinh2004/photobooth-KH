@@ -71,7 +71,8 @@ interface LoadedPostProductionSession extends PersistedPostProductionSession {
 interface PersistedPostProductionResource {
   key: string
   url: string
-  blob: Blob
+  blob?: Blob
+  data?: ArrayBuffer
 }
 
 const DATABASE_NAME = 'photobooth-post-production'
@@ -133,11 +134,12 @@ async function readPersistedSession(ownerAccountId: string): Promise<LoadedPostP
       resourceRequests.forEach((resourceRequest, index) => {
         resourceRequest.onsuccess = () => {
           const resource = resourceRequest.result as PersistedPostProductionResource | undefined
-          if (!resource) {
+          const blob = resource?.blob ?? (resource?.data ? new Blob([resource.data]) : undefined)
+          if (!resource || !blob) {
             reject(new Error('Một số ảnh hậu kỳ đã lưu bị thiếu, không thể khôi phục đầy đủ'))
             return
           }
-          resources[index] = { url: resource.url, blob: resource.blob }
+          resources[index] = { url: resource.url, blob }
           persistedResourceKeys.add(resource.key)
           completed += 1
           if (completed === resourceRequests.length) {
@@ -158,7 +160,7 @@ function getResourceKey(ownerAccountId: string, url: string) {
 
 async function writePersistedSession(
   session: PersistedPostProductionSession,
-  resources: { url: string; blob: Blob }[],
+  resources: { url: string; data: ArrayBuffer }[],
 ): Promise<void> {
   const database = await openDatabase()
   return new Promise((resolve, reject) => {
@@ -178,10 +180,10 @@ async function writePersistedSession(
           keysToDelete.push(key)
         }
       })
-      resources.forEach(({ url, blob }) => {
+      resources.forEach(({ url, data }) => {
         const key = getResourceKey(session.ownerAccountId, url)
         if (persistedResourceKeys.has(key)) return
-        resourceStore.put({ key, url, blob } satisfies PersistedPostProductionResource)
+        resourceStore.put({ key, url, data } satisfies PersistedPostProductionResource)
         keysToAdd.push(key)
       })
       sessionStore.put(session)
@@ -191,7 +193,10 @@ async function writePersistedSession(
       keysToAdd.forEach((key) => persistedResourceKeys.add(key))
       resolve()
     }
-    transaction.onerror = () => reject(transaction.error ?? new Error('Không thể lưu tiến trình hậu kỳ'))
+    transaction.onerror = (event) => {
+      const requestError = event.target instanceof IDBRequest ? event.target.error : null
+      reject(requestError ?? transaction.error ?? new Error('Không thể lưu tiến trình hậu kỳ'))
+    }
     transaction.onabort = () => reject(transaction.error ?? new Error('Lưu tiến trình hậu kỳ bị hủy'))
   })
 }
@@ -255,6 +260,17 @@ function replaceBlobUrls<T>(value: T, replacements: Map<string, string>): T {
   return value
 }
 
+function getPersistenceErrorMessage(error: unknown) {
+  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
+    if (error.name === 'QuotaExceededError') {
+      return 'Dung lượng lưu trữ trên thiết bị không đủ để lưu bản nháp hậu kỳ'
+    }
+    return error.message ? `${error.name}: ${error.message}` : error.name
+  }
+  if (error instanceof Error && error.message) return error.message
+  return 'Không thể lưu tiến trình hậu kỳ'
+}
+
 function schedulePersistence(
   getState: () => PostProductionState,
   reportError: (error: string | null) => void,
@@ -266,7 +282,7 @@ function schedulePersistence(
     void persistSession(getState, version).then(() => {
       if (version === saveVersion) reportError(null)
     }).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : 'Không thể lưu tiến trình hậu kỳ'
+      const message = getPersistenceErrorMessage(error)
       if (version === saveVersion) {
         reportError(message)
         console.error('Không thể lưu tiến trình hậu kỳ:', error)
@@ -292,12 +308,18 @@ async function persistSession(getState: () => PostProductionState, version: numb
   }))
 
   if (version !== saveVersion) return
+  const resourcesToWrite = await Promise.all(
+    persistedResources
+      .filter(({ url }) => !persistedResourceKeys.has(getResourceKey(session.ownerAccountId, url)))
+      .map(async ({ url, blob }) => ({ url, data: await blob.arrayBuffer() })),
+  )
+  if (version !== saveVersion) return
   await writePersistedSession({
     ownerAccountId: session.ownerAccountId,
     session,
     resourceUrls: persistedResources.map(({ url }) => url),
     isDismissed,
-  }, persistedResources)
+  }, resourcesToWrite)
 }
 
 export const usePostProductionStore = create<PostProductionState>((set, get) => ({
@@ -456,9 +478,7 @@ if (typeof window !== 'undefined') {
     saveTimer = null
     const version = ++saveVersion
     void persistSession(usePostProductionStore.getState, version).catch((error: unknown) => {
-      const persistenceError = error instanceof Error ? error.message : 'Không thể lưu tiến trình hậu kỳ'
-      usePostProductionStore.setState({ persistenceError })
-      console.error('Không thể lưu tiến trình hậu kỳ:', error)
+      console.warn('Không thể lưu tiến trình hậu kỳ khi trang đang rời đi:', error)
     })
   })
 }

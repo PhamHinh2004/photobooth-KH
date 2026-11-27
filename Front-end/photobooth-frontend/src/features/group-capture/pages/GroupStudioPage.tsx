@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
 import { joinLivekit } from '../media/useLiveKitRoom';
@@ -10,7 +10,7 @@ import { roomsApi } from '../api/rooms.api';
 import { getFrames } from '@/api/capture.api';
 import type { Frame } from '@/types/capture.types';
 import { Track, LocalVideoTrack, RoomEvent, Room as LiveKitRoomObj } from 'livekit-client';
-import { Button, Typography, message, Card, Spin } from 'antd';
+import { Button, Typography, message, Card, Spin, Modal } from 'antd';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { LiveKitRoom, GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
@@ -29,6 +29,60 @@ const GROUP_GIF_SAMPLE_INTERVAL_TICKS = 4;
 const GROUP_GIF_FRAME_INTERVAL = 0.13;
 const GROUP_MEDIA_MAX_WIDTH = 640;
 const GROUP_MEDIA_MAX_HEIGHT = 960;
+
+type WebkitAudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
+
+function createAudioContext(): AudioContext | null {
+  const AudioContextConstructor = window.AudioContext || (window as WebkitAudioWindow).webkitAudioContext;
+  if (!AudioContextConstructor) return null;
+
+  try {
+    return new AudioContextConstructor();
+  } catch (error) {
+    console.warn('Không thể khởi tạo âm thanh chụp nhóm:', error);
+    return null;
+  }
+}
+
+function playCountdownBeep(audioContext: AudioContext, frequency: number, duration: number) {
+  try {
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+    gain.gain.setValueAtTime(0.12, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch (error) {
+    console.warn('Không thể phát tiếng đếm ngược chụp nhóm:', error);
+  }
+}
+
+function playShutterSound(audioContext: AudioContext) {
+  try {
+    const duration = 0.08;
+    const bufferSize = Math.floor(audioContext.sampleRate * duration);
+    const buffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let index = 0; index < bufferSize; index++) {
+      data[index] = Math.random() * 2 - 1;
+    }
+
+    const noise = audioContext.createBufferSource();
+    const gain = audioContext.createGain();
+    noise.buffer = buffer;
+    gain.gain.setValueAtTime(0.25, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+    noise.connect(gain);
+    gain.connect(audioContext.destination);
+    noise.start();
+  } catch (error) {
+    console.warn('Không thể phát tiếng màn trập chụp nhóm:', error);
+  }
+}
 
 function StudioStage({ onCameraCountChange }: { onCameraCountChange: (count: number) => void }) {
   const tracks = useTracks(
@@ -158,6 +212,10 @@ export default function GroupStudioPage() {
 
   const [countdown, setCountdown] = useState<number | null>(null);
   const [breakCountdown, setBreakCountdown] = useState<number | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(true);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const lastSoundCountdownRef = useRef<number | null>(null);
   const [roundIndex, setRoundIndex] = useState(0);
   const [totalRounds, setTotalRounds] = useState(1);
   const [captureSequenceStarted, setCaptureSequenceStarted] = useState(false);
@@ -177,6 +235,7 @@ export default function GroupStudioPage() {
   const [flash, setFlash] = useState(false);
   const [editingPreparationProgress, setEditingPreparationProgress] = useState({ readyCount: 0, totalCount: 0 });
   const [isLocallyPreparedForEditing, setIsLocallyPreparedForEditing] = useState(false);
+  const { state: navigationBlockerState, reset: resetBlockedNavigation } = useBlocker(captureSequenceStarted);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const canCreateGroupMedia = isHost;
@@ -186,6 +245,55 @@ export default function GroupStudioPage() {
   const frameDetailsRef = useRef<Frame | null>(null);
   const frameImageRef = useRef<HTMLImageElement | null>(null);
   const livekitRoomRef = useRef<LiveKitRoomObj | null>(null);
+
+  const getAudioContext = useCallback(() => {
+    if (!audioContextRef.current) {
+      audioContextRef.current = createAudioContext();
+    }
+    const audioContext = audioContextRef.current;
+    if (audioContext?.state === 'suspended') {
+      void audioContext.resume().catch((error: unknown) => {
+        console.warn('Không thể kích hoạt âm thanh chụp nhóm:', error);
+      });
+    }
+    return audioContext;
+  }, []);
+
+  const playCountdownSound = useCallback((remaining: number, isBreak: boolean) => {
+    if (remaining <= 0 || lastSoundCountdownRef.current === remaining) return;
+    lastSoundCountdownRef.current = remaining;
+    if (!soundEnabledRef.current) return;
+
+    const audioContext = getAudioContext();
+    if (!audioContext) return;
+    playCountdownBeep(audioContext, isBreak ? 660 : remaining === 1 ? 1100 : 880, isBreak ? 0.1 : 0.12);
+  }, [getAudioContext]);
+
+  const toggleCaptureSound = useCallback(() => {
+    const nextEnabled = !soundEnabledRef.current;
+    soundEnabledRef.current = nextEnabled;
+    setSoundEnabled(nextEnabled);
+    if (nextEnabled) getAudioContext();
+  }, [getAudioContext]);
+
+  useEffect(() => () => {
+    const audioContext = audioContextRef.current;
+    if (audioContext && audioContext.state !== 'closed') {
+      void audioContext.close().catch((error: unknown) => {
+        console.warn('Không thể đóng âm thanh chụp nhóm:', error);
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!captureSequenceStarted) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeUnload);
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
+  }, [captureSequenceStarted]);
 
   useEffect(() => {
     if (!isPostProductionHydrated || !storedGroupSessionRoomId || currentRoom?.id === storedGroupSessionRoomId || !code) return;
@@ -308,6 +416,7 @@ export default function GroupStudioPage() {
 
       sk.on('room:countdown_started', ({ countdownEndsAt, roundIndex: activeRound, totalRounds: rounds }: { countdownEndsAt: number; roundIndex: number; totalRounds: number }) => {
         currentRoundRef.current = activeRound;
+        lastSoundCountdownRef.current = null;
         if (activeRound === 0) {
           slotFramesRef.current.clear();
         }
@@ -451,18 +560,22 @@ export default function GroupStudioPage() {
           }
           const remaining = Math.ceil((countdownEndsAt - getServerNow()) / 1000);
           setCountdown(remaining > 0 ? remaining : null);
+          playCountdownSound(remaining, false);
           if (remaining <= 0) clearInterval(timer);
         }, 100);
         const remaining = Math.ceil((countdownEndsAt - getServerNow()) / 1000);
         setCountdown(remaining > 0 ? remaining : null);
+        playCountdownSound(remaining, false);
       });
 
       sk.on('room:break_started', ({ breakEndsAt }: { breakEndsAt: number }) => {
         gifSamplingRef.current = false;
+        lastSoundCountdownRef.current = null;
         setCountdown(null);
         const updateBreakCountdown = () => {
           const remaining = Math.ceil((breakEndsAt - getServerNow()) / 1000);
           setBreakCountdown(remaining > 0 ? remaining : null);
+          playCountdownSound(remaining, true);
           if (remaining <= 0) clearInterval(timer);
         };
         const timer = setInterval(updateBreakCountdown, 100);
@@ -478,6 +591,11 @@ export default function GroupStudioPage() {
           setCountdown(null);
           setBreakCountdown(null);
           setFlash(true);
+          if (soundEnabledRef.current) {
+            const audioContext = getAudioContext();
+            if (audioContext) playShutterSound(audioContext);
+          }
+          lastSoundCountdownRef.current = null;
           setTimeout(() => setFlash(false), 220);
 
           // Keep the shared recording alive until the final round.
@@ -576,6 +694,7 @@ export default function GroupStudioPage() {
       });
 
       sk.on('room:all_captured', async ({ roomId, slots }: any) => {
+        setCaptureSequenceStarted(false);
         const canEditResult = isHost || captureRoom.edit_policy === 'all_participants';
         if (!canEditResult) {
           if (captureRoom.edit_policy === 'host_only' && user?.id) {
@@ -807,6 +926,7 @@ export default function GroupStudioPage() {
 
       sk.on('room:composed_ready', () => {
         if (!isCancelled) {
+          setCaptureSequenceStarted(false);
           clearPostProductionSession(captureRoom.id);
           navigate(`/group/${code}/result`);
         }
@@ -873,6 +993,8 @@ export default function GroupStudioPage() {
     startPostProductionSession,
     updateGroupMedia,
     clearPostProductionSession,
+    getAudioContext,
+    playCountdownSound,
   ]);
 
   if (!isPostProductionHydrated) {
@@ -933,6 +1055,19 @@ export default function GroupStudioPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-24 md:pt-28 relative">
+      <Modal
+        title="Đang trong thời gian chụp"
+        open={navigationBlockerState === 'blocked'}
+        onOk={() => resetBlockedNavigation?.()}
+        onCancel={() => resetBlockedNavigation?.()}
+        okText="Tiếp tục chụp"
+        cancelButtonProps={{ style: { display: 'none' } }}
+        closable={false}
+        maskClosable={false}
+        centered
+      >
+        Vui lòng đợi buổi chụp hoàn tất trước khi chuyển trang hoặc quay lại.
+      </Modal>
       <div className="flex justify-between items-center mb-4">
         <Title level={3} className="!m-0">Buồng Chụp Trực Tuyến</Title>
         <div className="px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-bold">
@@ -943,6 +1078,14 @@ export default function GroupStudioPage() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white/80 px-4 py-3 text-sm">
         <span className="font-semibold text-slate-700">Lượt chụp {roundIndex + 1}/{totalRounds}</span>
         <span className="text-slate-500">Mỗi lượt sẽ điền {currentRoom?.max_participants} ô tiếp theo trong frame.</span>
+        <Button
+          size="small"
+          aria-pressed={soundEnabled}
+          onClick={toggleCaptureSound}
+          title="Chỉ bật/tắt âm thanh trên thiết bị của bạn"
+        >
+          Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
