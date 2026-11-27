@@ -110,9 +110,9 @@ const Step1TypeSelection: React.FC<Props> = ({ selectedType, onSelectType }) => 
           <div className="flex-1 pl-4 border-l border-gray-200">
             <h3 className="text-sm font-bold text-gray-700 mb-2">TỶ LỆ MỞ RỘNG<br/>HÒA VÀO 1 FRAME</h3>
             <ul className="text-xs text-gray-500 space-y-1.5 list-disc pl-4">
-              <li>Toàn bộ các frame chụp đơn</li>
-              <li>5 ô chụp (3 trên 2 dưới)</li>
-              <li>7 ô chụp (4 trên 3 dưới)</li>
+              <li>Toàn bộ các frame chụp đơn &amp; lưới chuẩn</li>
+              <li>5 ô chụp (3 trên 2 dưới &amp; 2 trên 3 dưới)</li>
+              <li>7 ô chụp (4 trên 3 dưới &amp; 3 trên 4 dưới)</li>
             </ul>
           </div>
         </div>

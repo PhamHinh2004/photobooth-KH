@@ -1,6 +1,7 @@
 import { IsEnum, IsNumber, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { TransformOptionalBoolean } from '../../../common/transformers/boolean.transform';
 import { SessionTypeSupported, FrameAspectRatio, SubscriptionTier } from '../entities/frame.entity';
 
 export class UpdateFrameDto {
@@ -32,21 +33,13 @@ export class UpdateFrameDto {
 
   @ApiPropertyOptional({ description: 'Trạng thái hoạt động (bật/tắt hiển thị)' })
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value;
-  })
+  @TransformOptionalBoolean()
   @IsBoolean()
   is_active?: boolean;
 
   @ApiPropertyOptional({ description: 'Frame thiết kế riêng cho đơn đặt lịch (ẩn khỏi thư viện công cộng)' })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value as boolean | undefined;
-  })
+  @TransformOptionalBoolean()
   @IsBoolean()
   is_booking_only?: boolean;
 

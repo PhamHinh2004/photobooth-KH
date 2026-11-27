@@ -9,6 +9,8 @@ import {
   BlockOutlined,
   PictureOutlined
 } from '@ant-design/icons';
+import baseFramesData from '../../../data/base_frames.json';
+import { findBaseFrameConfig, getAspectRatioRowCounts } from '@/types/frame-aspect-ratio';
 
 interface Props {
   selectedType: 'solo' | 'group';
@@ -34,12 +36,18 @@ const Step3UploadPNG: React.FC<Props> = ({
   
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Mock layout info based on props
+  const matchedBaseFrame = findBaseFrameConfig(baseFramesData, selectedLayout);
+  const canvasWidth = matchedBaseFrame?.layout_config.canvas_width ?? 418;
+  const canvasHeight = matchedBaseFrame?.layout_config.canvas_height ?? 748;
+  const rowCounts = getAspectRatioRowCounts(selectedLayout);
+
   const layoutName = selectedType === 'solo' 
-    ? `Chụp Đơn - Khung ${selectedLayout} inch` 
+    ? `Chụp Đơn - Khung ${selectedLayout}` 
     : `Chụp Nhóm - Layout ${selectedLayout}`;
     
-  const expectedHoles = selectedLayout === '2x3' ? 6 : (selectedLayout === '1x4' ? 4 : 5);
+  const expectedHoles =
+    matchedBaseFrame?.layout_config.slots.length ??
+    (rowCounts ? rowCounts.reduce((sum, count) => sum + count, 0) : 6);
 
   const handleUploadClick = () => {
     fileInputRef.current?.click();
@@ -175,6 +183,37 @@ const Step3UploadPNG: React.FC<Props> = ({
   };
 
   const styleCfg = getStyleConfig();
+  const maxCols = rowCounts ? Math.max(...rowCounts) : 2;
+
+  const renderHoleCard = (slotIndex: number, extraStyle?: React.CSSProperties) => (
+    <div
+      key={slotIndex}
+      style={extraStyle}
+      className={`relative overflow-hidden flex items-center justify-center group ${styleCfg.holeWrapper} ${extraStyle ? 'aspect-[4/3]' : ''}`}
+    >
+      {styleCfg.holeBg}
+
+      <div className={styleCfg.holeInner}>
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)',
+            backgroundSize: '16px 16px',
+            backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+          }}
+        ></div>
+      </div>
+
+      {styleCfg.glass}
+
+      <span className={`relative z-20 font-mono text-sm tracking-wider drop-shadow-md ${styleCfg.text}`}>
+        ẢNH KH {slotIndex + 1}
+      </span>
+    </div>
+  );
+
+  let holeOffset = 0;
 
   return (
     <div className="animate-fade-in">
@@ -197,7 +236,7 @@ const Step3UploadPNG: React.FC<Props> = ({
             <span className="font-bold">Cấu hình đích:</span> <span className="text-[#d81e69] underline decoration-pink-200 underline-offset-4">{layoutName}</span>
           </div>
           <div className="text-xs text-gray-500 mt-1">
-            Quy chuẩn kỹ thuật bắt buộc: <span className="font-bold text-gray-700">1200 x 1800 px</span> | Alpha Channel: <span className="font-bold text-gray-700">Định dạng .PNG / .JPG trong suốt (Transparent slots)</span>
+            Quy chuẩn kỹ thuật bắt buộc: <span className="font-bold text-gray-700">{canvasWidth} x {canvasHeight} px</span> | Alpha Channel: <span className="font-bold text-gray-700">Định dạng .PNG / .JPG trong suốt (Transparent slots)</span>
           </div>
         </div>
       </div>
@@ -219,7 +258,7 @@ const Step3UploadPNG: React.FC<Props> = ({
               
               <div className="flex gap-3">
                 <span className="px-3 py-1 bg-gray-200 text-gray-600 rounded text-xs font-medium">PNG / JPG (Có Alpha Channel)</span>
-                <span className="px-3 py-1 bg-gray-200 text-gray-600 rounded text-xs font-medium">Kích thước 1200x1800 px</span>
+                <span className="px-3 py-1 bg-gray-200 text-gray-600 rounded text-xs font-medium">Kích thước {canvasWidth}×{canvasHeight} px</span>
                 <span className="px-3 py-1 bg-gray-200 text-gray-600 rounded text-xs font-medium">Tối đa 15 MB</span>
               </div>
             </div>
@@ -262,7 +301,7 @@ const Step3UploadPNG: React.FC<Props> = ({
                   </div>
                   <div className="flex items-center gap-1.5 text-xs text-[#52c41a] font-medium">
                     <CheckCircleFilled />
-                    <span>Hợp lệ: 1200 × 1800 px - {expectedHoles} Vùng trong suốt phát hiện tự động, đúng layout {selectedLayout}</span>
+                    <span>Hợp lệ: {canvasWidth} × {canvasHeight} px - {expectedHoles} Vùng trong suốt phát hiện tự động, đúng layout {selectedLayout}</span>
                   </div>
                 </div>
                 <button 
@@ -277,7 +316,7 @@ const Step3UploadPNG: React.FC<Props> = ({
               <div className="grid grid-cols-3 gap-3">
                 <div className="bg-gray-50 border border-gray-100 rounded-lg p-3 text-center">
                   <div className="text-[10px] font-bold text-gray-400 uppercase mb-1">Độ phân giải</div>
-                  <div className="text-sm font-bold text-gray-800">1200 × 1800 PX</div>
+                  <div className="text-sm font-bold text-gray-800">{canvasWidth} × {canvasHeight} PX</div>
                 </div>
                 <div className="bg-[#e6f7ff] border border-[#91d5ff] rounded-lg p-3 text-center">
                   <div className="text-[10px] font-bold text-[#1890ff] uppercase mb-1">Vùng cutout Alpha</div>
@@ -301,7 +340,7 @@ const Step3UploadPNG: React.FC<Props> = ({
               <span className="bg-[#cf1322] text-white text-[9px] font-bold px-2 py-0.5 rounded uppercase">Strict System Rules</span>
             </div>
             <p className="text-sm text-[#cf1322]/80 mb-3 leading-relaxed">
-              Nếu tải lên sai kích thước (ví dụ 800×1200px) hoặc cấu trúc file không đủ {expectedHoles} ô cutout trong suốt và sai layout, hệ thống sẽ từ chối:
+              Nếu tải lên sai kích thước (ví dụ khác {canvasWidth}×{canvasHeight}px) hoặc cấu trúc file không đủ {expectedHoles} ô cutout trong suốt và sai layout, hệ thống sẽ từ chối:
             </p>
             <div className="bg-white/60 border border-[#ffa39e]/50 rounded p-3 flex gap-2 items-start text-xs text-[#cf1322]">
               <CloseCircleFilled className="mt-0.5" />
@@ -334,7 +373,10 @@ const Step3UploadPNG: React.FC<Props> = ({
             }}></div>
             
             {hasUploaded && uploadedImage ? (
-              <div className={`relative w-full aspect-[2/3] ${styleCfg.container} transition-all duration-500`}>
+              <div
+                className={`relative w-full ${styleCfg.container} transition-all duration-500`}
+                style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+              >
                 {/* The actual uploaded frame image as background */}
                 <img 
                   src={uploadedImage} 
@@ -343,42 +385,42 @@ const Step3UploadPNG: React.FC<Props> = ({
                 />
 
                 {/* AI Generated Layout Holes (overlaying on top of the solid background) */}
-                <div 
-                  className={`absolute inset-0 p-4 pb-16 grid gap-3 z-10 pointer-events-none ${
-                    selectedLayout === '1x4' ? 'grid-cols-1' : 
-                    selectedLayout === '3x2' ? 'grid-cols-3' : 
-                    selectedLayout === '4x2' ? 'grid-cols-4' : 
-                    'grid-cols-2'
-                  }`}
-                >
-                  {Array.from({ length: expectedHoles }).map((_, i) => (
-                    <div 
-                      key={i} 
-                      className={`relative overflow-hidden flex items-center justify-center group ${styleCfg.holeWrapper}`}
-                    >
-                      {styleCfg.holeBg}
-                      
-                      {/* The Punched-out Hole */}
-                      <div className={styleCfg.holeInner}>
-                        {/* Checkerboard background */}
-                        <div className="absolute inset-0" style={{
-                          backgroundImage: 'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)',
-                          backgroundSize: '16px 16px',
-                          backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px'
-                        }}></div>
-                      </div>
-                      
-                      {styleCfg.glass}
-                      
-                      <span className={`relative z-20 font-mono text-sm tracking-wider drop-shadow-md ${styleCfg.text}`}>ẢNH KH {i+1}</span>
-                    </div>
-                  ))}
-                </div>
+                {rowCounts ? (
+                  <div className="absolute inset-0 p-4 pb-12 flex flex-col justify-center gap-3 z-10 pointer-events-none">
+                    {rowCounts.map((count, rIdx) => {
+                      const rowStart = holeOffset;
+                      holeOffset += count;
+                      return (
+                        <div key={rIdx} className="flex justify-center gap-3">
+                          {Array.from({ length: count }).map((_, cIdx) =>
+                            renderHoleCard(rowStart + cIdx, {
+                              width: `calc((100% - ${(maxCols - 1) * 12}px) / ${maxCols})`,
+                            }),
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div 
+                    className={`absolute inset-0 p-4 pb-16 grid gap-3 z-10 pointer-events-none ${
+                      selectedLayout === '1x4' ? 'grid-cols-1' : 
+                      selectedLayout === '3x2' ? 'grid-cols-3' : 
+                      selectedLayout === '4x2' ? 'grid-cols-4' : 
+                      'grid-cols-2'
+                    }`}
+                  >
+                    {Array.from({ length: expectedHoles }).map((_, i) => renderHoleCard(i))}
+                  </div>
+                )}
                 
                 {styleCfg.outerBorder}
               </div>
             ) : (
-              <div className="w-full aspect-[2/3] border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 bg-white/50 relative z-10">
+              <div
+                className="w-full border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center text-gray-400 bg-white/50 relative z-10"
+                style={{ aspectRatio: `${canvasWidth} / ${canvasHeight}` }}
+              >
                 <PictureOutlined className="text-4xl mb-3 text-gray-300" />
                 <p className="text-sm font-medium">Canvas trống</p>
                 <p className="text-xs mt-1 text-center px-4">Tải template lên để xem trước ảnh phủ</p>

@@ -78,6 +78,34 @@ export class PhotoboothKnowledgeService {
         reason: '6 ô ảnh có tỷ lệ khung hình thoáng đãng, dễ dàn hàng ngang 2 người trước 2 người sau mà không lo mất góc.',
       };
       result.recommendationNote = 'Rất cân đối và ổn định cho nhóm 3-5 bạn.';
+    } else if (ratio === FrameAspectRatio.LAYOUT_5_3_2 || ratio === FrameAspectRatio.LAYOUT_5_2_3) {
+      result.suitability.single = {
+        score: 8,
+        reason: 'Bố cục 5 ô so le độc đáo, đủ đa dạng biểu cảm mà không quá nhiều lượt chụp.',
+      };
+      result.suitability.group2to3 = {
+        score: 9,
+        reason: 'Rất cân đối khi chia ảnh tập thể và ảnh ghép cặp.',
+      };
+      result.suitability.group4plus = {
+        score: 10,
+        reason: 'Thiết kế tối ưu cho nhóm 5 người với 2 hàng so le (3-2 hoặc 2-3), mỗi người một ô hoặc chụp đồng bộ.',
+      };
+      result.recommendationNote = 'Lựa chọn chuẩn nhất cho nhóm 5 người hoặc bộ 5 khoảnh khắc.';
+    } else if (ratio === FrameAspectRatio.LAYOUT_7_4_3 || ratio === FrameAspectRatio.LAYOUT_7_3_4) {
+      result.suitability.single = {
+        score: 7,
+        reason: '7 ô ảnh phong phú, phù hợp nếu bạn thích nhiều góc chụp trong một tấm.',
+      };
+      result.suitability.group2to3 = {
+        score: 8,
+        reason: 'Thoải mái chụp nhiều lượt để lưu trọn kỷ niệm.',
+      };
+      result.suitability.group4plus = {
+        score: 10,
+        reason: 'Thiết kế chuyên biệt cho nhóm đông 7 người (4-3 hoặc 3-4) giúp bố cục hài hòa, không bị thừa hoặc thiếu ô.',
+      };
+      result.recommendationNote = 'Lựa chọn tối ưu cho nhóm 7 người hoặc nhóm đông.';
     }
 
     return result;

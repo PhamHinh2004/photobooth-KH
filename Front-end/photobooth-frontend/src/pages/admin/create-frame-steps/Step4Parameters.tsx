@@ -13,6 +13,11 @@ import {
 } from '@ant-design/icons';
 import { Switch } from 'antd';
 import baseFramesData from '../../../data/base_frames.json';
+import {
+  findBaseFrameConfig,
+  getAspectRatioMeta,
+  getAspectRatioRowCounts,
+} from '@/types/frame-aspect-ratio';
 
 interface Props {
   selectedLayout: string;
@@ -22,12 +27,22 @@ interface Props {
   setCoords: (coords: any[]) => void;
 }
 
+const getSlotPositionLabel = (colIdx: number, rowLength: number): string => {
+  if (rowLength <= 1) return 'Giữa';
+  if (rowLength === 2) return colIdx === 0 ? 'Trái' : 'Phải';
+  if (rowLength === 3) return ['Trái', 'Giữa', 'Phải'][colIdx] || `Cột ${colIdx + 1}`;
+  return `Cột ${colIdx + 1}/${rowLength}`;
+};
+
 const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frameStyle = 'gold', coords, setCoords }) => {
   const [frameName, setFrameName] = useState('KHBooth_Football Basic');
   const [activeTags, setActiveTags] = useState(['Cute', 'Y2K Retro']);
 
-  // Orientation is automatically derived from the selected layout in Step 2
-  const orientation = (selectedLayout === '3x2' || selectedLayout === '4x2' || selectedLayout.includes('landscape')) ? 'landscape' : 'portrait';
+  const currentBaseFrame = findBaseFrameConfig(baseFramesData, selectedLayout) || baseFramesData[0];
+  const { canvas_width, canvas_height, slots } = currentBaseFrame.layout_config;
+  const orientation = canvas_width > canvas_height ? 'landscape' : 'portrait';
+  const ratioMeta = getAspectRatioMeta(selectedLayout);
+  const rowCounts = getAspectRatioRowCounts(selectedLayout);
 
   const tags = ['Anime', 'Pokemon', 'Avenger', 'Cute', 'Y2K Retro', 'Cyberpunk'];
 
@@ -39,39 +54,51 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
     }
   };
 
-  const currentBaseFrame = baseFramesData.find(f => f.id === selectedLayout) || baseFramesData[0];
-  const { canvas_width, canvas_height, slots } = currentBaseFrame.layout_config;
-
   const expectedHoles = slots.length;
-  let baseRes = `${canvas_width}x${canvas_height}`;
+  const baseRes = `${canvas_width}x${canvas_height}`;
 
-  let frameRatioLabel = 'Tùy chỉnh';
-  let frameWidth = `${canvas_width} px`;
-  let frameHeight = `${canvas_height} px`;
-  let descText = `Kích thước chuẩn từ file cấu hình`;
+  let frameRatioLabel = ratioMeta?.shortLabel || 'Tùy chỉnh';
+  const frameWidth = `${canvas_width} px`;
+  const frameHeight = `${canvas_height} px`;
+  let descText = ratioMeta?.label || 'Kích thước chuẩn từ file cấu hình';
 
   if (selectedLayout === '1x4') {
     frameRatioLabel = '1:3';
     descText = 'Kích thước 2x6 inch (Photostrip)';
+  } else if (ratioMeta?.slotCount === 5 || ratioMeta?.slotCount === 7) {
+    descText = `${ratioMeta.label} · ${canvas_width}×${canvas_height} px`;
   } else if (orientation === 'landscape') {
     frameRatioLabel = '3:2';
     descText = 'Kích thước 6x4 inch panorama';
-  } else {
+  } else if (orientation === 'portrait') {
     frameRatioLabel = '2:3';
     descText = 'Kích thước 4x6 inch (~10x15cm)';
   }
 
   // Initialize coordinates based on layout
   React.useEffect(() => {
-    // Initialize or reset coords when layout changes
+    let slotCursor = 0;
+    const rowMapping: Array<{ row: number; pos: string }> = [];
+
+    if (rowCounts && rowCounts.length > 0) {
+      rowCounts.forEach((count, rowIndex) => {
+        for (let colIndex = 0; colIndex < count; colIndex++) {
+          rowMapping[slotCursor++] = {
+            row: rowIndex + 1,
+            pos: getSlotPositionLabel(colIndex, count),
+          };
+        }
+      });
+    }
+
     const newCoords = slots.map((s, i) => {
-      // Determine pseudo-row/pos for the table display
-      const row = Math.floor(i / 2) + 1;
-      const pos = i % 2 === 0 ? 'Trái' : 'Phải';
+      const mapped = rowMapping[i];
+      const fallbackRow = Math.floor(i / 2) + 1;
+      const fallbackPos = i % 2 === 0 ? 'Trái' : 'Phải';
       return {
         id: i + 1,
-        row: selectedLayout === '1x4' ? i + 1 : row,
-        pos: selectedLayout === '1x4' ? 'Giữa' : pos,
+        row: mapped?.row ?? (selectedLayout === '1x4' ? i + 1 : fallbackRow),
+        pos: mapped?.pos ?? (selectedLayout === '1x4' ? 'Giữa' : fallbackPos),
         x: s.x,
         y: s.y,
         w: s.width,
@@ -271,7 +298,7 @@ const Step4Parameters: React.FC<Props> = ({ selectedLayout, uploadedImage, frame
 
               {uploadedImage ? (
                 <div
-                  className={`relative ${selectedLayout === '1x4' ? 'w-[120px]' : 'w-[240px]'} ${styleCfg.container} scale-[0.85] md:scale-100 transition-all duration-500`}
+                  className={`relative ${selectedLayout === '1x4' ? 'w-[120px]' : orientation === 'landscape' ? 'w-[300px] max-w-full' : 'w-[240px]'} ${styleCfg.container} scale-[0.85] md:scale-100 transition-all duration-500`}
                   style={{ aspectRatio: `${canvas_width} / ${canvas_height}` }}
                 >
                   <img src={uploadedImage} className="absolute inset-0 w-full h-full object-cover z-0" alt="Background" />

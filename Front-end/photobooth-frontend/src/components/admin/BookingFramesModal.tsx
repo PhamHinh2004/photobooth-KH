@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Input, Modal, Select, Tag } from 'antd'
 import { Check, Film, Layers, Lock, RefreshCw, Search, Sparkles } from 'lucide-react'
 import { framesAdminApi, type AdminFrameItem } from '@/api/frames.admin.api'
+import { getAspectRatioSelectOptions } from '@/types/frame-aspect-ratio'
 
 interface BookingFramesModalProps {
   open: boolean
@@ -13,12 +14,7 @@ interface BookingFramesModalProps {
 
 const ASPECT_RATIO_OPTIONS = [
   { label: 'Tất cả tỷ lệ', value: 'all' },
-  { label: 'Dải 1x4', value: '1x4' },
-  { label: 'Lưới 2x2', value: '2x2' },
-  { label: 'Lưới 2x3', value: '2x3' },
-  { label: 'Lưới 3x2', value: '3x2' },
-  { label: 'Lưới 4x2', value: '4x2' },
-  { label: 'Lưới 2x4', value: '2x4' },
+  ...getAspectRatioSelectOptions(),
 ]
 
 export const BookingFramesModal: React.FC<BookingFramesModalProps> = ({

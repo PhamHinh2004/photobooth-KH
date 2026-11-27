@@ -4,6 +4,7 @@ import { BulbOutlined, VideoCameraOutlined } from '@ant-design/icons'
 import gifshot from 'gifshot'
 import type { PackageOption, Frame } from '@/types/capture.types'
 import baseFramesData from '@/data/base_frames.json'
+import { findBaseFrameConfig } from '@/types/frame-aspect-ratio'
 
 interface CameraCaptureProps {
   selectedPackage: PackageOption
@@ -83,12 +84,14 @@ export default function CameraCapture({
   const shotsRequired = selectedPackage.shotsCount || 4
 
   // Determine slot aspect ratio
+  const baseFramesList = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
+  const fallbackBaseFrame =
+    findBaseFrameConfig(baseFramesList, selectedFrame.aspect_ratio) ||
+    baseFramesList.find((b: any) => b.id === '1x4')
   const layoutToUse =
     selectedFrame.layout_config && selectedFrame.layout_config.slots?.length > 0
       ? selectedFrame.layout_config
-      : (Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]).find(
-          (b: any) => b.id === selectedFrame.aspect_ratio || b.id === '1x4'
-        )?.layout_config
+      : fallbackBaseFrame?.layout_config
 
   const firstSlot = layoutToUse?.slots?.[0]
   const slotRatio = firstSlot ? firstSlot.width / firstSlot.height : 3 / 4
@@ -101,11 +104,12 @@ export default function CameraCapture({
       slotRows.push({ y: slot.y, count: 1 })
     }
   })
+  const dimensionMatch = /^(\d+)x(\d+)$/i.exec(selectedFrame.aspect_ratio?.trim() ?? '')
   const previewGridColumns = slotRows.length
     ? Math.max(...slotRows.map((row) => row.count))
-    : Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[0]) || 1)
+    : Math.max(1, Number(dimensionMatch?.[1]) || 1)
   const previewGridRows =
-    slotRows.length || Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[1]) || 1)
+    slotRows.length || Math.max(1, Number(dimensionMatch?.[2]) || 1)
 
   // Initialize Camera
   useEffect(() => {

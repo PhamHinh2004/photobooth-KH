@@ -8,13 +8,24 @@ interface Props {
 }
 
 const Step2SoloLayout: React.FC<Props> = ({ selectedSoloLayout, onSelectLayout }) => {
-  const layouts = [
+  const layouts: Array<{
+    id: string;
+    cols: number;
+    rows: number;
+    rowCounts?: number[];
+    label: string;
+    sub: string;
+  }> = [
     { id: '1x4', cols: 1, rows: 4, label: '1x4', sub: '2x6 inch' },
     { id: '2x2', cols: 2, rows: 2, label: '2x2', sub: 'Vuông' },
     { id: '2x3', cols: 2, rows: 3, label: '2x3', sub: 'Tiêu chuẩn' },
     { id: '2x4', cols: 2, rows: 4, label: '2x4', sub: 'Hẹp dài' },
     { id: '3x2', cols: 3, rows: 2, label: '3x2', sub: 'Ngang' },
     { id: '4x2', cols: 4, rows: 2, label: '4x2', sub: 'Ngang dài' },
+    { id: '5_3_2', cols: 3, rows: 2, rowCounts: [3, 2], label: '5 ô (3-2)', sub: '3 trên · 2 dưới' },
+    { id: '5_2_3', cols: 3, rows: 2, rowCounts: [2, 3], label: '5 ô (2-3)', sub: '2 trên · 3 dưới' },
+    { id: '7_4_3', cols: 4, rows: 2, rowCounts: [4, 3], label: '7 ô (4-3)', sub: '4 trên · 3 dưới' },
+    { id: '7_3_4', cols: 4, rows: 2, rowCounts: [3, 4], label: '7 ô (3-4)', sub: '3 trên · 4 dưới' },
   ];
 
   return (
@@ -45,15 +56,33 @@ const Step2SoloLayout: React.FC<Props> = ({ selectedSoloLayout, onSelectLayout }
                     layout.cols === 2 ? 'w-[80px]' : 
                     layout.cols === 3 ? 'w-[120px]' : 'w-[150px]'
                   }`}>
-                    <div className={`grid gap-1 flex-1 ${
-                      layout.cols === 1 ? 'grid-cols-1' : 
-                      layout.cols === 2 ? 'grid-cols-2' : 
-                      layout.cols === 3 ? 'grid-cols-3' : 'grid-cols-4'
-                    }`}>
-                      {Array.from({ length: layout.cols * layout.rows }).map((_, i) => (
-                        <div key={i} className="aspect-square bg-[#999999]"></div>
-                      ))}
-                    </div>
+                    {layout.rowCounts ? (
+                      <div className="flex flex-col gap-1 flex-1">
+                        {layout.rowCounts.map((count, rowIdx) => (
+                          <div key={rowIdx} className="flex justify-center gap-1">
+                            {Array.from({ length: count }).map((_, colIdx) => (
+                              <div
+                                key={colIdx}
+                                className="aspect-square bg-[#999999]"
+                                style={{
+                                  width: `calc((100% - ${(layout.cols - 1) * 4}px) / ${layout.cols})`,
+                                }}
+                              />
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className={`grid gap-1 flex-1 ${
+                        layout.cols === 1 ? 'grid-cols-1' : 
+                        layout.cols === 2 ? 'grid-cols-2' : 
+                        layout.cols === 3 ? 'grid-cols-3' : 'grid-cols-4'
+                      }`}>
+                        {Array.from({ length: layout.cols * layout.rows }).map((_, i) => (
+                          <div key={i} className="aspect-square bg-[#999999]"></div>
+                        ))}
+                      </div>
+                    )}
                     <div className="text-[5px] font-black mt-2 text-black ml-0.5">KH Booth</div>
                   </div>
                 </div>
