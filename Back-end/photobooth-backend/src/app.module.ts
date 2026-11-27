@@ -9,6 +9,7 @@ import databaseConfig from './config/database.config';
 import jwtConfig from './config/jwt.config';
 import mailConfig from './config/mail.config';
 import r2Config from './config/r2.config';
+import sepayConfig from './config/sepay.config';
 import zalopayConfig from './config/zalopay.config';
 import { DatabaseModule } from './database/database.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
@@ -40,7 +41,7 @@ import { DriveExportsModule } from './modules/drive-exports/drive-exports.module
     // Cấu hình env
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, jwtConfig, mailConfig, r2Config, zalopayConfig],
+      load: [appConfig, databaseConfig, jwtConfig, mailConfig, r2Config, zalopayConfig, sepayConfig],
       envFilePath: '.env',
     }),
 

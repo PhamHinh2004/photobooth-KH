@@ -132,10 +132,27 @@ export interface BookingResponse {
   }
 }
 
+export interface BankTransferInfo {
+  bank_code: string
+  bank_name: string
+  account_number: string
+  account_name: string
+  transfer_content: string
+  amount: number
+  qr_image_url: string
+}
+
 export interface CreateBookingResponse {
   booking: BookingResponse
   payment_url: string
   qr_code_url?: string
+  qr_type?: 'image_url' | 'raw_text'
+  payment_provider?: 'sepay' | 'zalopay'
+  payment_amount?: number
+  original_amount?: number
+  is_test_amount_override?: boolean
+  order_code?: string
+  bank_info?: BankTransferInfo
   expires_at: string
   is_confirmed?: boolean
 }
@@ -259,8 +276,21 @@ export const bookingApi = {
     return res.data
   },
 
-  // Tạo lại link/mã VietQR ZaloPay nếu đơn pending
-  recreatePaymentUrl: async (id: string): Promise<{ payment_url: string; qr_code_url?: string; expires_at: string }> => {
+  // Tạo lại link/mã VietQR nếu đơn pending
+  recreatePaymentUrl: async (
+    id: string,
+  ): Promise<{
+    payment_url: string
+    qr_code_url?: string
+    qr_type?: 'image_url' | 'raw_text'
+    payment_provider?: 'sepay' | 'zalopay'
+    payment_amount?: number
+    original_amount?: number
+    is_test_amount_override?: boolean
+    order_code?: string
+    bank_info?: BankTransferInfo
+    expires_at: string
+  }> => {
     const res = await axiosInstance.post(`/bookings/${id}/payment-url`)
     return res.data
   },

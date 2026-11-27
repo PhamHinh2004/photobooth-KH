@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  UnauthorizedException,
   forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -41,6 +42,12 @@ import {
   getBookingCaptureGraceMinutes,
 } from './booking-capture-window.util';
 import { ZaloPayService, ZaloPayCallbackPayload } from './zalopay.service';
+import { SePayService, SePayWebhookPayload } from './payment-providers/sepay.service';
+import { PaymentGatewayService } from './payment-providers/payment-gateway.service';
+import {
+  BankTransferInfo,
+  PaymentProviderName,
+} from './payment-providers/payment-provider.interface';
 
 export interface PriceBreakdown {
   subtotal: number;
@@ -97,6 +104,10 @@ export class BookingsService {
     @Optional()
     @InjectRepository(DriveExport)
     private readonly driveExportRepo?: Repository<DriveExport>,
+    @Optional()
+    private readonly sePayService?: SePayService,
+    @Optional()
+    private readonly paymentGateway?: PaymentGatewayService,
   ) {}
 
   /**
@@ -458,33 +469,84 @@ export class BookingsService {
         savedBooking.booking_addons = bookingAddons;
       }
 
-      // 5. Tạo bản ghi Payment (Polymorphic Ledger: target_type = BOOKING)
+      // 5. Xác định số tiền thực thu (tạm thu 1.000đ ở đợt deploy 1 nếu bật SEPAY_BOOKING_AMOUNT_OVERRIDE)
+      const resolvedAmount = this.paymentGateway
+        ? this.paymentGateway.resolveBookingPayableAmount(pricing.total)
+        : {
+            payableAmount: pricing.total,
+            originalAmount: pricing.total,
+            isTestOverride: false,
+          };
+
+      // 6. Tạo bản ghi Payment (Polymorphic Ledger: target_type = BOOKING)
       const payment = manager.create(Payment, {
         target_type: PaymentTargetType.BOOKING,
         account_id: account.id!,
         booking_id: savedBooking.id,
         subscription_id: null,
-        amount: pricing.total,
+        amount: resolvedAmount.payableAmount,
         status: PaymentStatus.PENDING,
         payment_link_id: null,
       });
       const savedPayment = await manager.save(Payment, payment);
 
-      // 6. Gọi ZaloPay APIs tạo mã thanh toán VietQR
-      const zaloPayRes = await this.zaloPayService.createPaymentUrl({
-        bookingId: savedBooking.id,
-        amount: pricing.total,
-        description: `Thanh toan Photobooth [${savedBooking.event_type}] #${savedBooking.id.slice(0, 8)}`,
-        appUser: account.username || account.email || 'customer',
-      });
+      // 7. Gọi Payment Provider đang kích hoạt (SePay VietQR ACB / ZaloPay) tạo mã thanh toán
+      const paymentOrder = this.paymentGateway
+        ? await this.paymentGateway.createOrder({
+            bookingId: savedBooking.id,
+            targetType: 'booking',
+            amount: resolvedAmount.payableAmount,
+            description: `Thanh toan Photobooth [${savedBooking.event_type}] #${savedBooking.id.slice(0, 8)}`,
+            appUser: account.username || account.email || 'customer',
+          })
+        : await this.zaloPayService.createOrder({
+            bookingId: savedBooking.id,
+            targetType: 'booking',
+            amount: resolvedAmount.payableAmount,
+            description: `Thanh toan Photobooth [${savedBooking.event_type}] #${savedBooking.id.slice(0, 8)}`,
+            appUser: account.username || account.email || 'customer',
+          });
 
-      savedPayment.payment_link_id = zaloPayRes.appTransId;
+      savedPayment.payment_link_id = paymentOrder.orderCode;
+      savedPayment.metadata = {
+        provider: paymentOrder.provider,
+        original_booking_total: resolvedAmount.originalAmount,
+        payable_amount: resolvedAmount.payableAmount,
+        is_test_amount_override: resolvedAmount.isTestOverride,
+        bank_info: paymentOrder.bankInfo || null,
+      };
 
-      // Sandbox Auto-Confirm: Do QR Sandbox không quét được bằng app ngân hàng thật trên điện thoại,
-      // Sau khi ZaloPay tạo đơn thành công, hệ thống tự động xác nhận thanh toán thành công vào database (success to save database)
+      // Với SePay (chuyển khoản VietQR thật): giữ trạng thái PENDING_PAYMENT và chờ Webhook SePay xác nhận tiền về
+      if (paymentOrder.provider === 'sepay') {
+        await manager.save(Payment, savedPayment);
+        savedBooking.payment = savedPayment;
+
+        this.logger.log(
+          `[SePay VietQR] Tạo booking chờ thanh toán: ID ${savedBooking.id}, orderCode=${paymentOrder.orderCode}, payable=${resolvedAmount.payableAmount}đ (gốc=${resolvedAmount.originalAmount}đ)`,
+        );
+
+        this.emitSlotsChangedForBooking(savedBooking);
+
+        return {
+          booking: savedBooking,
+          payment_url: paymentOrder.orderUrl,
+          qr_code_url: paymentOrder.qrCodeUrl,
+          qr_type: paymentOrder.qrType,
+          payment_provider: paymentOrder.provider,
+          payment_amount: resolvedAmount.payableAmount,
+          original_amount: resolvedAmount.originalAmount,
+          is_test_amount_override: resolvedAmount.isTestOverride,
+          order_code: paymentOrder.orderCode,
+          bank_info: paymentOrder.bankInfo,
+          expires_at: expiresAt,
+          is_confirmed: false,
+        };
+      }
+
+      // Sandbox Auto-Confirm cho ZaloPay Sandbox: Do QR Sandbox không quét được bằng app ngân hàng thật trên điện thoại
       savedPayment.status = PaymentStatus.PAID;
       savedPayment.paid_at = new Date();
-      savedPayment.transaction_id = String(zaloPayRes.zpTransToken || zaloPayRes.appTransId);
+      savedPayment.transaction_id = String(paymentOrder.zpTransToken || paymentOrder.orderCode);
       await manager.save(Payment, savedPayment);
 
       savedBooking.status = BookingStatus.CONFIRMED;
@@ -492,7 +554,7 @@ export class BookingsService {
       await manager.save(Booking, savedBooking);
 
       this.logger.log(
-        `[ZaloPay Sandbox] Tạo booking & xác nhận thanh toán thành công: ID ${savedBooking.id}, appTransId: ${zaloPayRes.appTransId}`,
+        `[ZaloPay Sandbox] Tạo booking & xác nhận thanh toán thành công: ID ${savedBooking.id}, appTransId: ${paymentOrder.orderCode}`,
       );
 
       // Phát event xác nhận và socket alert cho Admin
@@ -517,8 +579,15 @@ export class BookingsService {
 
       return {
         booking: savedBooking,
-        payment_url: zaloPayRes.orderUrl,
-        qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
+        payment_url: paymentOrder.orderUrl,
+        qr_code_url: paymentOrder.qrCodeUrl,
+        qr_type: paymentOrder.qrType,
+        payment_provider: paymentOrder.provider,
+        payment_amount: resolvedAmount.payableAmount,
+        original_amount: resolvedAmount.originalAmount,
+        is_test_amount_override: resolvedAmount.isTestOverride,
+        order_code: paymentOrder.orderCode,
+        bank_info: paymentOrder.bankInfo,
         expires_at: expiresAt,
         is_confirmed: true,
       };
@@ -526,12 +595,23 @@ export class BookingsService {
   }
 
   /**
-   * Tạo lại link MoMo nếu khách chưa thanh toán hoặc muốn thử lại trong hạn giữ chỗ
+   * Tạo lại link / mã VietQR nếu khách chưa thanh toán hoặc muốn thử lại trong hạn giữ chỗ
    */
   async recreatePaymentUrl(
     bookingId: string,
     account: Account,
-  ): Promise<{ payment_url: string; qr_code_url?: string; expires_at: Date }> {
+  ): Promise<{
+    payment_url: string;
+    qr_code_url?: string;
+    qr_type?: 'image_url' | 'raw_text';
+    payment_provider?: PaymentProviderName;
+    payment_amount?: number;
+    original_amount?: number;
+    is_test_amount_override?: boolean;
+    order_code?: string;
+    bank_info?: BankTransferInfo;
+    expires_at: Date;
+  }> {
     const booking = await this.bookingRepo.findOne({
       where: { id: bookingId },
       relations: { payment: true, account: true },
@@ -565,22 +645,117 @@ export class BookingsService {
       await this.bookingRepo.save(booking);
     }
 
-    const zaloPayRes = await this.zaloPayService.createPaymentUrl({
-      bookingId: booking.id,
-      amount: Number(booking.total),
-      description: `Thanh toan lai Photobooth [${booking.event_type}] #${booking.id.slice(0, 8)}`,
-      appUser: account.username || account.email || 'customer',
-    });
+    const resolvedAmount = this.paymentGateway
+      ? this.paymentGateway.resolveBookingPayableAmount(Number(booking.total))
+      : {
+          payableAmount: Number(booking.payment?.amount || booking.total),
+          originalAmount: Number(booking.total),
+          isTestOverride: false,
+        };
+
+    const paymentOrder = this.paymentGateway
+      ? await this.paymentGateway.createOrder({
+          bookingId: booking.id,
+          targetType: 'booking',
+          amount: resolvedAmount.payableAmount,
+          description: `Thanh toan lai Photobooth [${booking.event_type}] #${booking.id.slice(0, 8)}`,
+          appUser: account.username || account.email || 'customer',
+        })
+      : await this.zaloPayService.createOrder({
+          bookingId: booking.id,
+          targetType: 'booking',
+          amount: resolvedAmount.payableAmount,
+          description: `Thanh toan lai Photobooth [${booking.event_type}] #${booking.id.slice(0, 8)}`,
+          appUser: account.username || account.email || 'customer',
+        });
 
     if (booking.payment) {
-      booking.payment.payment_link_id = zaloPayRes.appTransId;
+      booking.payment.amount = resolvedAmount.payableAmount;
+      booking.payment.payment_link_id = paymentOrder.orderCode;
+      booking.payment.metadata = {
+        ...(booking.payment.metadata || {}),
+        provider: paymentOrder.provider,
+        original_booking_total: resolvedAmount.originalAmount,
+        payable_amount: resolvedAmount.payableAmount,
+        is_test_amount_override: resolvedAmount.isTestOverride,
+        bank_info: paymentOrder.bankInfo || null,
+      };
       await this.paymentRepo.save(booking.payment);
     }
 
     return {
-      payment_url: zaloPayRes.orderUrl,
-      qr_code_url: zaloPayRes.qrCode || zaloPayRes.orderUrl,
+      payment_url: paymentOrder.orderUrl,
+      qr_code_url: paymentOrder.qrCodeUrl,
+      qr_type: paymentOrder.qrType,
+      payment_provider: paymentOrder.provider,
+      payment_amount: resolvedAmount.payableAmount,
+      original_amount: resolvedAmount.originalAmount,
+      is_test_amount_override: resolvedAmount.isTestOverride,
+      order_code: paymentOrder.orderCode,
+      bank_info: paymentOrder.bankInfo,
       expires_at: booking.expires_at,
+    };
+  }
+
+  /**
+   * Xử lý Webhook Callback gửi từ SePay (Server-to-Server - ACB VietQR)
+   */
+  async processSePayWebhook(
+    body: SePayWebhookPayload,
+    authHeader?: string,
+  ): Promise<{ success: boolean; ignored?: boolean; message: string; order_code?: string }> {
+    this.logger.log('[SePay Webhook] Nhận webhook biến động giao dịch từ SePay');
+
+    if (!this.sePayService) {
+      throw new BadRequestException('SePayService chưa được khởi tạo');
+    }
+
+    const verifyResult = this.sePayService.verifyAndParseWebhook(body, authHeader);
+    if (verifyResult.unauthorized) {
+      this.logger.warn(`[SePay Webhook] Từ chối truy cập: ${verifyResult.error}`);
+      throw new UnauthorizedException(verifyResult.error || 'Invalid SePay API Key');
+    }
+
+    if (verifyResult.ignored) {
+      this.logger.log(`[SePay Webhook] Bỏ qua giao dịch: ${verifyResult.error}`);
+      return {
+        success: true,
+        ignored: true,
+        message: verifyResult.error || 'Ignored transaction',
+      };
+    }
+
+    if (!verifyResult.isValid || !verifyResult.data) {
+      this.logger.warn(`[SePay Webhook] Payload không hợp lệ: ${verifyResult.error}`);
+      return {
+        success: false,
+        message: verifyResult.error || 'Invalid webhook payload',
+      };
+    }
+
+    const { orderCode, transactionId, amount, gateway, content, referenceCode } = verifyResult.data;
+    this.logger.log(
+      `[SePay Webhook] Hợp lệ: orderCode=${orderCode}, txId=${transactionId}, amount=${amount}đ, gateway=${gateway}`,
+    );
+
+    const fulfillRes = await this.fulfillVerifiedPayment({
+      provider: 'sepay',
+      orderCode,
+      transactionId,
+      amount,
+      allowOverpayment: true,
+      extraMetadata: {
+        sepay_gateway: gateway,
+        sepay_content: content,
+        sepay_reference_code: referenceCode,
+        received_amount: amount,
+      },
+    });
+
+    return {
+      success: fulfillRes.return_code === 1 || fulfillRes.return_code === 0,
+      message: fulfillRes.return_message,
+      order_code: orderCode,
     };
   }
 
@@ -599,22 +774,58 @@ export class BookingsService {
       return { return_code: -1, return_message: verifyResult.error || 'mac not equal' };
     }
 
-    const cbData = verifyResult.data;
-    const { app_trans_id, amount, zp_trans_id } = cbData;
+    const { app_trans_id, amount, zp_trans_id } = verifyResult.data;
     this.logger.log(`[ZaloPay Callback] Dữ liệu hợp lệ: app_trans_id=${app_trans_id}, zp_trans_id=${zp_trans_id}, amount=${amount}`);
 
-    // 2. Bảo vệ chiều Webhook bằng Redis Distributed Lock chống bão retry đồng thời từ ZaloPay
-    const webhookLockKey = `lock:payment:webhook:${app_trans_id}`;
+    return this.fulfillVerifiedPayment({
+      provider: 'zalopay',
+      orderCode: app_trans_id,
+      transactionId: String(zp_trans_id),
+      amount,
+      allowOverpayment: false,
+    });
+  }
+
+  /**
+   * Luồng hậu xử lý thanh toán dùng chung cho mọi Payment Provider (SePay / ZaloPay):
+   * - Redis Distributed Lock chống webhook retry đồng thời
+   * - Kiểm tra trùng mã giao dịch ngân hàng (transaction_id)
+   * - Đối chiếu số tiền & định tuyến đa hình (SUBSCRIPTION vs BOOKING)
+   */
+  private async fulfillVerifiedPayment(params: {
+    provider: PaymentProviderName;
+    orderCode: string;
+    transactionId: string;
+    amount: number;
+    allowOverpayment?: boolean;
+    extraMetadata?: Record<string, any>;
+  }): Promise<{ return_code: number; return_message: string }> {
+    const { provider, orderCode, transactionId, amount, allowOverpayment = false, extraMetadata } = params;
+    const providerTag = provider === 'sepay' ? 'SePay' : 'ZaloPay';
+
+    // 1. Bảo vệ chiều Webhook bằng Redis Distributed Lock chống bão retry đồng thời
+    const webhookLockKey = `lock:payment:webhook:${orderCode}`;
     const lockToken = await this.redisLock.acquireLock(webhookLockKey, 10000);
     if (!lockToken) {
-      this.logger.warn(`[ZaloPay Callback] app_trans_id=${app_trans_id} đang được một tiến trình khác xử lý đồng thời`);
+      this.logger.warn(`[${providerTag} Callback] orderCode=${orderCode} đang được một tiến trình khác xử lý đồng thời`);
       return { return_code: 0, return_message: 'webhook processing in progress' };
     }
 
     try {
-      // 3. Tìm bản ghi Payment đa hình theo app_trans_id
+      // 2. Chống tái sử dụng cùng 1 mã giao dịch ngân hàng cho đơn khác
+      const existingTx = await this.paymentRepo.findOne({
+        where: { transaction_id: transactionId },
+      });
+      if (existingTx && existingTx.payment_link_id !== orderCode) {
+        this.logger.warn(
+          `[${providerTag} Callback] Mã giao dịch ${transactionId} đã được sử dụng cho payment=${existingTx.id}`,
+        );
+        return { return_code: 1, return_message: 'transaction already processed' };
+      }
+
+      // 3. Tìm bản ghi Payment đa hình theo payment_link_id (orderCode)
       const payment = await this.paymentRepo.findOne({
-        where: { payment_link_id: app_trans_id },
+        where: { payment_link_id: orderCode },
         relations: {
           booking: { account: true },
           subscription: { plan: true, account: true },
@@ -622,36 +833,55 @@ export class BookingsService {
       });
 
       if (!payment) {
-        this.logger.warn(`[ZaloPay Callback] Không tìm thấy giao dịch với app_trans_id=${app_trans_id}`);
+        this.logger.warn(`[${providerTag} Callback] Không tìm thấy giao dịch với orderCode=${orderCode}`);
         return { return_code: 0, return_message: 'order not found' };
       }
 
       // 4. Kiểm tra số tiền giao dịch
-      if (Math.round(amount) !== Math.round(Number(payment.amount))) {
-        this.logger.warn(`[ZaloPay Callback] Lệch số tiền. Nhận: ${amount}, Kỳ vọng: ${payment.amount}`);
+      const expectedAmount = Math.round(Number(payment.amount));
+      const receivedAmount = Math.round(amount);
+      const isAmountMismatch = allowOverpayment
+        ? receivedAmount < expectedAmount
+        : receivedAmount !== expectedAmount;
+
+      if (isAmountMismatch) {
+        this.logger.warn(
+          `[${providerTag} Callback] Lệch số tiền cho ${orderCode}. Nhận: ${receivedAmount}đ, Kỳ vọng: ${expectedAmount}đ`,
+        );
         return { return_code: 2, return_message: 'amount not match' };
+      }
+
+      if (extraMetadata) {
+        payment.metadata = {
+          ...(payment.metadata || {}),
+          provider,
+          ...extraMetadata,
+          ...(receivedAmount > expectedAmount
+            ? { overpaid_amount: receivedAmount - expectedAmount }
+            : {}),
+        };
       }
 
       // 5. Định tuyến hậu xử lý theo Chiến lược Đa hình (Strategy Router: SUBSCRIPTION vs BOOKING)
       if (payment.target_type === PaymentTargetType.SUBSCRIPTION) {
-        await this.subscriptionsService.fulfillSubscriptionPayment(
-          payment.id,
-          String(zp_trans_id),
-        );
+        if (extraMetadata) {
+          await this.paymentRepo.save(payment);
+        }
+        await this.subscriptionsService.fulfillSubscriptionPayment(payment.id, transactionId);
         this.logger.log(
-          `[ZaloPay Callback] Đã kích hoạt Gói thuê bao cho payment=${payment.id} thành công!`,
+          `[${providerTag} Callback] Đã kích hoạt Gói thuê bao cho payment=${payment.id} thành công!`,
         );
         return { return_code: 1, return_message: 'success' };
       }
 
       if (!payment.booking) {
-        this.logger.warn(`[ZaloPay Callback] Bản ghi booking bị thiếu cho app_trans_id=${app_trans_id}`);
+        this.logger.warn(`[${providerTag} Callback] Bản ghi booking bị thiếu cho orderCode=${orderCode}`);
         return { return_code: 0, return_message: 'booking not found' };
       }
 
       // 6. Idempotency Check cho Booking
       if (payment.status === PaymentStatus.PAID && payment.booking.status === BookingStatus.CONFIRMED) {
-        this.logger.log(`[ZaloPay Callback] Đơn hàng ${payment.booking.id} đã được xác nhận trước đó (Idempotent)`);
+        this.logger.log(`[${providerTag} Callback] Đơn hàng ${payment.booking.id} đã được xác nhận trước đó (Idempotent)`);
         return { return_code: 1, return_message: 'success' };
       }
 
@@ -660,7 +890,7 @@ export class BookingsService {
       // 7. Cập nhật trạng thái Payment & Booking
       payment.status = PaymentStatus.PAID;
       payment.paid_at = new Date();
-      payment.transaction_id = String(zp_trans_id);
+      payment.transaction_id = transactionId;
 
       const isHoldExpired = new Date(booking.expires_at).getTime() < Date.now();
       let hasConflict = false;
@@ -695,10 +925,10 @@ export class BookingsService {
           address: booking.address,
         });
 
-        this.logger.log(`[ZaloPay Callback] Booking ${booking.id} đã được CONFIRMED thành công qua ZaloPay!`);
+        this.logger.log(`[${providerTag} Callback] Booking ${booking.id} đã được CONFIRMED thành công qua ${providerTag}!`);
       } else {
         booking.status = BookingStatus.CANCELLED;
-        booking.cancel_reason = 'Thanh toán ZaloPay trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.';
+        booking.cancel_reason = `Thanh toán ${providerTag} trễ khi slot lịch đã có khách khác đặt. Đã tạo yêu cầu hoàn tiền.`;
         booking.cancelled_at = new Date();
 
         await this.paymentRepo.save(payment);
@@ -709,7 +939,7 @@ export class BookingsService {
           booking_id: booking.id,
           payment_id: payment.id,
           amount: payment.amount,
-          reason: 'Slot conflict on late ZaloPay payment',
+          reason: `Slot conflict on late ${providerTag} payment`,
           status: RefundStatus.PENDING,
         });
         await this.refundRepo.save(refund);
@@ -717,10 +947,10 @@ export class BookingsService {
         this.eventEmitter.emit('admin.booking_alert', {
           type: 'BOOKING_CONFLICT_REFUND',
           booking_id: booking.id,
-          message: 'Khách thanh toán ZaloPay trễ và khung giờ đã bị trùng. Vui lòng hoàn tiền!',
+          message: `Khách thanh toán ${providerTag} trễ và khung giờ đã bị trùng. Vui lòng hoàn tiền!`,
         });
 
-        this.logger.warn(`[ZaloPay Callback] Booking ${booking.id} conflict do thanh toán trễ. Đã tạo yêu cầu hoàn tiền.`);
+        this.logger.warn(`[${providerTag} Callback] Booking ${booking.id} conflict do thanh toán trễ. Đã tạo yêu cầu hoàn tiền.`);
       }
 
       return { return_code: 1, return_message: 'success' };
@@ -1707,22 +1937,12 @@ export class BookingsService {
    * Admin: Thông tin Merchant cổng thanh toán & đối soát dòng tiền
    */
   async getMerchantOverviewForAdmin() {
-    const appId = this.configService.get<number>('zalopay.appId', 553);
-    const key1 = this.configService.get<string>('zalopay.key1', '');
-    const key2 = this.configService.get<string>('zalopay.key2', '');
-    const endpoint = this.configService.get<string>('zalopay.endpoint', '');
-    const queryEndpoint = this.configService.get<string>('zalopay.queryEndpoint', '');
-    const refundEndpoint = this.configService.get<string>('zalopay.refundEndpoint', '');
-    const callbackUrl = this.configService.get<string>('zalopay.callbackUrl', '');
-    const redirectUrl = this.configService.get<string>('zalopay.redirectUrl', '');
-
+    const activeProvider = this.paymentGateway?.getActiveProviderName() || 'zalopay';
     const maskSecret = (val: string) => {
       if (!val) return '';
       if (val.length <= 8) return '••••••••';
       return `${val.slice(0, 4)}••••••••${val.slice(-4)}`;
     };
-
-    const isSandbox = endpoint.includes('sb-openapi') || String(appId) === '553' || String(appId) === '2553';
 
     const txSummary = await this.getAllTransactionsForAdmin({ page: 1, limit: 1 });
     const pendingRefundsCount = await this.refundRepo.count({ where: { status: RefundStatus.PENDING } });
@@ -1736,8 +1956,49 @@ export class BookingsService {
     const totalRefunded = Number(processedRefundsRaw?.total || txSummary.summary.refunded_amount || 0);
     const netRevenue = Math.max(0, totalPaidGross - totalRefunded);
 
-    return {
-      merchant: {
+    let merchant: Record<string, any>;
+    if (activeProvider === 'sepay' && this.sePayService) {
+      const cfg = this.sePayService.getConfigSummary();
+      const bookingOverride = Number(
+        this.configService.get<number>('sepay.bookingAmountOverride', 1000),
+      );
+      merchant = {
+        provider: `SePay VietQR (${cfg.bankCode})`,
+        merchant_name: `KH BOOTH • ${cfg.accountName}`,
+        app_id: `${cfg.bankCode}-${cfg.accountNumber}`,
+        environment: bookingOverride > 0 ? 'LIVE_TEST_1K' : 'PRODUCTION',
+        status: 'ACTIVE',
+        key1_masked: `Prefix: ${cfg.orderPrefix} • Acc: ${cfg.accountNumber}`,
+        key2_masked: cfg.hasWebhookApiKey ? maskSecret(cfg.webhookApiKey) : 'Chưa cấu hình API Key',
+        endpoint: cfg.qrBaseUrl,
+        query_endpoint: 'https://my.sepay.vn',
+        refund_endpoint: 'Hoàn tiền thủ công qua ACB ONE',
+        callback_url: cfg.webhookUrl,
+        redirect_url: this.configService.get<string>('zalopay.redirectUrl', ''),
+        bank_code: cfg.bankCode,
+        account_number: cfg.accountNumber,
+        account_name: cfg.accountName,
+        order_prefix: cfg.orderPrefix,
+        booking_amount_override: bookingOverride,
+        supported_methods: [
+          `VietQR ${cfg.bankCode} (Napas 24/7)`,
+          'Chuyển khoản Ngân hàng 24/7',
+          'Mọi App Ngân hàng VN',
+        ],
+      };
+    } else {
+      const appId = this.configService.get<number>('zalopay.appId', 553);
+      const key1 = this.configService.get<string>('zalopay.key1', '');
+      const key2 = this.configService.get<string>('zalopay.key2', '');
+      const endpoint = this.configService.get<string>('zalopay.endpoint', '');
+      const queryEndpoint = this.configService.get<string>('zalopay.queryEndpoint', '');
+      const refundEndpoint = this.configService.get<string>('zalopay.refundEndpoint', '');
+      const callbackUrl = this.configService.get<string>('zalopay.callbackUrl', '');
+      const redirectUrl = this.configService.get<string>('zalopay.redirectUrl', '');
+      const isSandbox =
+        endpoint.includes('sb-openapi') || String(appId) === '553' || String(appId) === '2553';
+
+      merchant = {
         provider: 'ZaloPay Open API v2',
         merchant_name: 'KH BOOTH Photobooth & Event',
         app_id: appId,
@@ -1751,7 +2012,11 @@ export class BookingsService {
         callback_url: callbackUrl,
         redirect_url: redirectUrl,
         supported_methods: ['VietQR', 'ZaloPay Wallet', 'ATM / Napas', 'Visa / Mastercard'],
-      },
+      };
+    }
+
+    return {
+      merchant,
       reconciliation: {
         gross_revenue: totalPaidGross,
         total_refunded: totalRefunded,

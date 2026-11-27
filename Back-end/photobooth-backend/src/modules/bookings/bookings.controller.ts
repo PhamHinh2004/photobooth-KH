@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -141,6 +142,21 @@ export class BookingsController {
     @CurrentUser() account: Account,
   ) {
     return this.bookingsService.getBookingDetail(bookingId, account);
+  }
+
+  /**
+   * SePay Webhook Callback (Server-to-Server - ACB VietQR)
+   * Xác thực qua Header "Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>"
+   */
+  @Public()
+  @Post('payment/sepay-webhook')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Webhook Callback từ SePay xác nhận chuyển khoản VietQR ACB (Server-to-Server)' })
+  async sepayWebhook(
+    @Body() body: Record<string, any>,
+    @Headers('authorization') authorization?: string,
+  ) {
+    return this.bookingsService.processSePayWebhook(body, authorization);
   }
 
   /**

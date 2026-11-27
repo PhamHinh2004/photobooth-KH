@@ -99,7 +99,11 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
         message.success('Thanh toán đã được xác nhận! Gói thành viên đã hoạt động.')
         onActivated()
       } else {
-        message.info('Hệ thống đang chờ Webhook ZaloPay xác nhận giao dịch.')
+        message.info(
+          isSePay
+            ? 'Hệ thống chưa ghi nhận giao dịch chuyển khoản. Nếu bạn vừa chuyển, vui lòng đợi 2–5 giây rồi thử lại.'
+            : 'Hệ thống đang chờ Webhook ZaloPay xác nhận giao dịch.',
+        )
       }
     } catch {
       message.error('Không thể kiểm tra trạng thái đơn hàng.')
@@ -107,6 +111,22 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
       setChecking(false)
     }
   }
+
+  const handleCopyText = async (label: string, value: string) => {
+    if (!value) return
+    try {
+      await navigator.clipboard.writeText(value)
+      message.success(`Đã sao chép ${label}`)
+    } catch {
+      message.warning('Không thể sao chép tự động, vui lòng bôi đen và copy thủ công.')
+    }
+  }
+
+  const isSePay =
+    checkoutData?.payment_provider === 'sepay' ||
+    checkoutData?.qr_type === 'image_url' ||
+    Boolean(checkoutData?.bank_info) ||
+    Boolean(checkoutData?.qr_code_url && checkoutData.qr_code_url.includes('qr.sepay.vn'))
 
   const handleSimulateWebhook = async () => {
     if (!subId) return
@@ -129,8 +149,17 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
 
   if (!checkoutData) return null
 
-  const { pricing, subscription, qr_code_url, payment_url, app_trans_id, idempotent_replayed } =
-    checkoutData
+  const {
+    pricing,
+    subscription,
+    qr_code_url,
+    payment_url,
+    app_trans_id,
+    order_code,
+    bank_info,
+    idempotent_replayed,
+  } = checkoutData
+  const displayOrderCode = bank_info?.transfer_content || order_code || app_trans_id
   const modeMeta = MODE_LABELS[pricing.mode] || MODE_LABELS.NEW
 
   return (
@@ -147,10 +176,12 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
           </div>
           <div>
             <div className="font-bold text-slate-900 text-base">
-              Thanh toán Gói Thành Viên qua ZaloPay
+              {isSePay
+                ? 'Thanh toán Gói Thành Viên qua VietQR (SePay • ACB)'
+                : 'Thanh toán Gói Thành Viên qua ZaloPay'}
             </div>
             <div className="text-xs text-slate-400 font-normal">
-              Mã GD: <span className="font-mono">{app_trans_id}</span>
+              Mã GD: <span className="font-mono">{displayOrderCode}</span>
             </div>
           </div>
         </div>
@@ -209,14 +240,26 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
             <>
               <div className="p-3 bg-white rounded-xl shadow-sm border border-slate-100">
                 {qr_code_url ? (
-                  <QRCodeSVG value={qr_code_url} size={184} level="M" />
+                  isSePay ? (
+                    <img
+                      src={bank_info?.qr_image_url || qr_code_url}
+                      alt="Mã VietQR SePay ACB"
+                      className="w-[210px] h-[210px] object-contain rounded-lg block"
+                    />
+                  ) : (
+                    <QRCodeSVG value={qr_code_url} size={184} level="M" />
+                  )
                 ) : (
                   <Spin />
                 )}
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs text-slate-600">
                 <QrcodeOutlined className="text-blue-600" />
-                <span>Quét mã bằng ứng dụng ZaloPay hoặc Ngân hàng (Sandbox)</span>
+                <span>
+                  {isSePay
+                    ? 'Quét mã VietQR bằng bất kỳ ứng dụng Ngân hàng nào (xác nhận tự động 1–2s)'
+                    : 'Quét mã bằng ứng dụng ZaloPay hoặc Ngân hàng (Sandbox)'}
+                </span>
               </div>
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
                 <ClockCircleOutlined />
@@ -226,39 +269,110 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
           )}
         </div>
 
+        {/* Thông tin chuyển khoản thủ công SePay / ACB */}
+        {!confirmed && isSePay && (
+          <div className="rounded-2xl bg-sky-50/80 border border-sky-200 p-3.5 text-xs space-y-1.5">
+            <div className="font-bold text-sky-900 flex items-center justify-between">
+              <span>Thông tin chuyển khoản thủ công</span>
+              <span className="text-[10px] font-mono bg-white text-sky-700 px-2 py-0.5 rounded-full border border-sky-200">
+                {bank_info?.bank_code || 'ACB'} • Napas 24/7
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Ngân hàng:</span>
+              <span className="font-semibold text-slate-800">
+                {bank_info?.bank_name || 'ACB - Ngân hàng TMCP Á Châu'}
+              </span>
+            </div>
+            {bank_info?.account_name && (
+              <div className="flex justify-between text-slate-600">
+                <span>Chủ tài khoản:</span>
+                <span className="font-semibold text-slate-800">{bank_info.account_name}</span>
+              </div>
+            )}
+            {bank_info?.account_number && (
+              <div className="flex justify-between items-center text-slate-600">
+                <span>Số tài khoản:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono font-bold text-slate-900 select-all">
+                    {bank_info.account_number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText('số tài khoản', bank_info.account_number)}
+                    className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded cursor-pointer"
+                  >
+                    Copy
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="flex justify-between items-center text-slate-600 pt-1 border-t border-sky-200/70">
+              <span>Nội dung CK:</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono font-extrabold text-rose-600 bg-white px-2 py-0.5 rounded border border-rose-200 select-all">
+                  {displayOrderCode}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyText('nội dung chuyển khoản', displayOrderCode)}
+                  className="px-2 py-0.5 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded cursor-pointer"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         {!confirmed && (
           <div className="space-y-2.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              {payment_url && (
-                <Button
-                  size="large"
-                  onClick={() => window.open(payment_url, '_blank', 'noopener,noreferrer')}
-                >
-                  Mở cổng ZaloPay
-                </Button>
-              )}
+            {isSePay ? (
               <Button
+                type="primary"
                 size="large"
+                block
                 loading={checking}
                 onClick={handleManualCheck}
-                className={!payment_url ? 'col-span-2' : ''}
+                className="!bg-[#0057B8] hover:!bg-[#004494] !border-none !font-bold"
               >
-                Kiểm tra trạng thái
+                Tôi đã chuyển khoản — Kiểm tra trạng thái
               </Button>
-            </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {payment_url && (
+                    <Button
+                      size="large"
+                      onClick={() => window.open(payment_url, '_blank', 'noopener,noreferrer')}
+                    >
+                      Mở cổng ZaloPay
+                    </Button>
+                  )}
+                  <Button
+                    size="large"
+                    loading={checking}
+                    onClick={handleManualCheck}
+                    className={!payment_url ? 'col-span-2' : ''}
+                  >
+                    Kiểm tra trạng thái
+                  </Button>
+                </div>
 
-            <Button
-              type="primary"
-              size="large"
-              block
-              icon={<ThunderboltOutlined />}
-              loading={simulating}
-              onClick={handleSimulateWebhook}
-              className="!bg-gradient-to-r !from-emerald-600 !to-teal-600 !border-none !font-bold"
-            >
-              Giả lập ZaloPay Webhook Thành Công (Sandbox Demo)
-            </Button>
+                <Button
+                  type="primary"
+                  size="large"
+                  block
+                  icon={<ThunderboltOutlined />}
+                  loading={simulating}
+                  onClick={handleSimulateWebhook}
+                  className="!bg-gradient-to-r !from-emerald-600 !to-teal-600 !border-none !font-bold"
+                >
+                  Giả lập ZaloPay Webhook Thành Công (Sandbox Demo)
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>

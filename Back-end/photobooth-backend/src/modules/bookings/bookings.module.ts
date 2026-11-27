@@ -17,6 +17,8 @@ import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 import { BookingsGateway } from './bookings.gateway';
 import { ZaloPayService } from './zalopay.service';
+import { SePayService } from './payment-providers/sepay.service';
+import { PaymentGatewayService } from './payment-providers/payment-gateway.service';
 import { BookingsSchedulerService } from './bookings-scheduler.service';
 import { BookingsListener } from './bookings.listener';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -45,9 +47,11 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
     BookingsService,
     BookingsGateway,
     ZaloPayService,
+    SePayService,
+    PaymentGatewayService,
     BookingsSchedulerService,
     BookingsListener,
   ],
-  exports: [BookingsService, ZaloPayService],
+  exports: [BookingsService, ZaloPayService, SePayService, PaymentGatewayService],
 })
 export class BookingsModule {}

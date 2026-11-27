@@ -30,6 +30,10 @@ build/
 !.env.example
 !**/.env.example
 
+# SSH / TLS private keys
+*.pem
+*.key
+
 # Logs & runtime data
 logs/
 *.log
