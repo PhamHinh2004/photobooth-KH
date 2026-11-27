@@ -16,7 +16,7 @@ describe('SePayService & PaymentGatewayService', () => {
       'sepay.qrBaseUrl': 'https://qr.sepay.vn/img',
       'sepay.webhookApiKey': 'super-secret-sepay-key',
       'sepay.webhookUrl': 'https://api.example.com/api/v1/bookings/payment/sepay-webhook',
-      'sepay.bookingAmountOverride': 1000,
+      'sepay.bookingAmountOverride': 0,
       NODE_ENV: 'production',
       ...overrides,
     };

@@ -1,6 +1,37 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
+import {
+  AlertCircle,
+  ArrowRight,
+  Building2,
+  Cake,
+  Calendar,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  CloudDownload,
+  Crown,
+  Gift,
+  GraduationCap,
+  Grid,
+  Headphones,
+  Heart,
+  HelpCircle,
+  Mail,
+  MapPin,
+  PartyPopper,
+  Phone,
+  Printer,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Truck,
+  User,
+  UserCheck,
+  Users,
+} from 'lucide-react'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
 import { bookingApi, type BankTransferInfo, type BookingResponse } from '@/api/booking.api'
@@ -16,32 +47,37 @@ const EVENT_TYPES = [
   {
     id: 'wedding',
     name: 'Tiệc Cưới Hôn Lễ',
-    icon: '💍',
+    icon: Heart,
+    accent: 'bg-rose-50 text-rose-600 border-rose-200',
     desc: 'Viền hoa pastel sang trọng, filter sáng da cô dâu chú rể...',
   },
   {
     id: 'birthday',
     name: 'Sinh Nhật & Thôi Nôi',
-    icon: '🎂',
-    desc: 'Sticker Y2K tinh nghịch, bóng đá & vương miện vui nhộn...',
+    icon: Cake,
+    accent: 'bg-amber-50 text-amber-600 border-amber-200',
+    desc: 'Sticker Y2K tinh nghịch, phụ kiện sinh nhật & vương miện...',
   },
   {
     id: 'corporate',
     name: 'Doanh Nghiệp / Gala YEP',
-    icon: '🏢',
-    desc: 'In logo công ty, khung hình chuẩn CI & xuất file...',
+    icon: Building2,
+    accent: 'bg-indigo-50 text-indigo-600 border-indigo-200',
+    desc: 'In logo công ty, khung hình chuẩn CI & xuất file nhanh...',
   },
   {
     id: 'prom',
     name: 'Prom & Tri Ân Học Đường',
-    icon: '🎓',
-    desc: 'Gen Z vibe, hiệu ứng Boomerang, Live GIF...',
+    icon: GraduationCap,
+    accent: 'bg-violet-50 text-violet-600 border-violet-200',
+    desc: 'Gen Z vibe, hiệu ứng Boomerang, Live GIF bắt mắt...',
   },
   {
     id: 'popup',
     name: 'Brand Pop-up & Khai Trương',
-    icon: '🎉',
-    desc: 'Thu hút khách check-in, tương tác mạng xã hội kèm mini game trúng thưởng',
+    icon: PartyPopper,
+    accent: 'bg-pink-50 text-pink-600 border-pink-200',
+    desc: 'Thu hút khách check-in, chia sẻ QR & tương tác mạng xã hội',
   },
 ]
 
@@ -51,32 +87,32 @@ const HOURLY_RATE = 1200000 // 1.200.000 đ / giờ
 // 03. Quyền lợi tiêu chuẩn (Bao gồm sẵn 100% cho mọi đơn đặt lịch)
 const BASE_FEATURES = [
   {
-    icon: 'print',
+    icon: Printer,
     title: 'In ảnh lấy liền không giới hạn',
-    desc: 'Máy in nhiệt DNP Nhật Bản (12-15s/ảnh), chống nước, bền màu 20 năm.',
+    desc: 'Máy in nhiệt DNP Nhật Bản (12–15s/ảnh), chống nước, bền màu 20 năm.',
   },
   {
-    icon: 'support_agent',
-    title: '1-2 Kỹ thuật viên hỗ trợ',
+    icon: Headphones,
+    title: '1–2 Kỹ thuật viên hỗ trợ',
     desc: 'Túc trực toàn thời gian, hỗ trợ khách tạo dáng và điều phối mượt mà.',
   },
   {
-    icon: 'grid_view',
+    icon: Grid,
     title: 'Kho layout Frame phong phú',
     desc: 'Chọn thoải mái giữa mẫu Strip 1x4 (4 ảnh) hoặc 2x2 trong thư viện.',
   },
   {
-    icon: 'qr_code_scanner',
+    icon: QrCode,
     title: 'Quét QR nhận ảnh & Live GIF',
     desc: 'Khách chụp xong quét mã trên màn hình nhận ảnh số ngay lập tức.',
   },
   {
-    icon: 'cloud_download',
+    icon: CloudDownload,
     title: 'Bàn giao Album ảnh gốc 24h',
     desc: 'Toàn bộ file ảnh gốc chất lượng cao tải lên Google Drive gửi cho chủ tiệc.',
   },
   {
-    icon: 'schedule',
+    icon: Clock,
     title: 'KTV đến sớm 90 phút setup',
     desc: 'Hoàn tất lắp đặt và cân chỉnh ánh sáng trước giờ đón khách (Miễn phí).',
   },
@@ -94,7 +130,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Quy trình thanh toán và chính sách đổi / hoàn hủy sự kiện thế nào?',
-    a: 'Quý khách thanh toán qua ZaloPay / VietQR để hệ thống tự động khóa và giữ lịch ngay lập tức. Trong trường hợp cần đổi ngày hoặc hủy tiệc: KH BOOTH hỗ trợ hoàn 100% tiền nếu báo trước ít nhất 7 ngày, hoàn 50% nếu báo trước 3-7 ngày. Nếu có sự cố kỹ thuật từ phía chúng tôi, cam kết hoàn tiền 100% ngay tức thì.',
+    a: 'Quý khách thanh toán qua VietQR (SePay) / Chuyển khoản ngân hàng 24/7 để hệ thống tự động xác nhận và khóa lịch trong 1–2 giây. Trong trường hợp cần đổi ngày hoặc hủy tiệc: KH BOOTH hỗ trợ hoàn 100% tiền nếu báo trước ít nhất 7 ngày, hoàn 50% nếu báo trước 3-7 ngày. Nếu có sự cố kỹ thuật từ phía chúng tôi, cam kết hoàn tiền 100% ngay tức thì.',
   },
   {
     q: 'Bao lâu sau sự kiện thì nhận được toàn bộ file mềm ảnh gốc?',
@@ -102,16 +138,33 @@ const FAQ_ITEMS = [
   },
 ]
 
+const EMPTY_ADDRESS: VietnamAddressData = {
+  province: '',
+  district: '',
+  ward: '',
+  detailAddress: '',
+  fullAddress: '',
+  fee: 0,
+  feeLabel: 'Vui lòng chọn Tỉnh / Thành phố để tính phí di chuyển',
+}
+
 export const BookingPage: React.FC = () => {
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuthStore()
 
-  // Default date = 16 days ahead to get 10% early bird discount
-  const defaultEventDate = useMemo(() => {
-    const d = new Date()
-    d.setDate(d.getDate() + 16)
-    return d.toISOString().split('T')[0]
-  }, [])
+  const [nowAnchorMs] = useState<number>(() => Date.now())
+
+  // Ngày nhỏ nhất có thể chọn (hôm nay theo giờ VN) và ngày gợi ý mặc định (+16 ngày để hưởng ưu đãi đặt sớm)
+  const { minDateStr, defaultEventDate } = useMemo(() => {
+    const nowVn = new Date(nowAnchorMs + 7 * 3600 * 1000)
+    const minStr = nowVn.toISOString().split('T')[0]
+    const def = new Date(nowVn)
+    def.setDate(def.getDate() + 16)
+    return {
+      minDateStr: minStr,
+      defaultEventDate: def.toISOString().split('T')[0],
+    }
+  }, [nowAnchorMs])
 
   // State các bước form
   const [selectedEventType, setSelectedEventType] = useState<string>('wedding')
@@ -120,25 +173,23 @@ export const BookingPage: React.FC = () => {
   const [startTime, setStartTime] = useState<string>('18:00')
   const [endTime, setEndTime] = useState<string>('22:00')
 
-  // State Địa chỉ hành chính (API Tỉnh thành / Quận huyện / Phường xã)
-  const [addressData, setAddressData] = useState<VietnamAddressData>({
-    province: 'Thành phố Hồ Chí Minh',
-    district: 'Quận 1',
-    ward: 'Phường Đa Kao',
-    detailAddress: 'Sảnh Grand Ballroom, GEM Center - 8 Nguyễn Bỉnh Khiêm',
-    fullAddress: 'Sảnh Grand Ballroom, GEM Center - 8 Nguyễn Bỉnh Khiêm, Phường Đa Kao, Quận 1, Thành phố Hồ Chí Minh',
-    fee: 0,
-    feeLabel: 'Miễn phí ship & lắp đặt nội thành',
-  })
+  // State Địa chỉ hành chính (Người dùng tự chọn & nhập, không điền sẵn địa chỉ giả)
+  const [addressData, setAddressData] = useState<VietnamAddressData>(EMPTY_ADDRESS)
 
   // State Addons (chứa UUID thật từ bảng addon)
   const [selectedAddons, setSelectedAddons] = useState<string[]>([])
 
-  // State thông tin liên hệ
-  const [contactName, setContactName] = useState<string>(user?.name || 'Nguyễn Minh Hoàng')
-  const [phone, setPhone] = useState<string>('0988123456')
-  const [email, setEmail] = useState<string>(user?.email || 'hoangwedding.2026@gmail.com')
-  const [note, setNote] = useState<string>('Tone màu chủ đạo đám cưới là Trắng kem và Hồng pastel, sảnh tiệc tầng 3 GEM Center cần xe đẩy thiết bị qua thang máy số 2.')
+  // State thông tin liên hệ (Mặc định trống để người dùng trực tiếp nhập)
+  const [contactName, setContactName] = useState<string>('')
+  const [phone, setPhone] = useState<string>('')
+  const [email, setEmail] = useState<string>('')
+  const [note, setNote] = useState<string>('')
+
+  // State Inline Validation
+  const [touchedFields, setTouchedFields] = useState<Record<string, boolean>>({})
+  const [submitAttempted, setSubmitAttempted] = useState<boolean>(false)
+  const [fillingFromAccount, setFillingFromAccount] = useState<boolean>(false)
+  const errorSummaryRef = useRef<HTMLDivElement | null>(null)
 
   // State thanh toán & Modal
   const [submitting, setSubmitting] = useState<boolean>(false)
@@ -173,16 +224,24 @@ export const BookingPage: React.FC = () => {
   const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
   const [mySubOverview, setMySubOverview] = useState<MySubscriptionOverview | null>(null)
   const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
+  const ensureProfile = useAccountCacheStore((s) => s.ensureProfile)
 
   useEffect(() => {
-    if (!isAuthenticated || !user?.id) {
-      setMySubOverview(null)
-      return
-    }
+    if (!isAuthenticated || !user?.id) return
+    let active = true
     void ensureSubscription(String(user.id))
-      .then((res) => setMySubOverview(res))
-      .catch(() => setMySubOverview(null))
+      .then((res) => {
+        if (active) setMySubOverview(res)
+      })
+      .catch(() => {
+        if (active) setMySubOverview(null)
+      })
+    return () => {
+      active = false
+    }
   }, [isAuthenticated, user?.id, ensureSubscription])
+
+  const activeSubOverview = isAuthenticated && user?.id ? mySubOverview : null
 
   useEffect(() => {
     let mounted = true
@@ -220,14 +279,116 @@ export const BookingPage: React.FC = () => {
     return Math.max(1, Math.round((endMins - startMins) / 60))
   }, [startTime, endTime])
 
-  // Kiểm tra điều kiện giảm giá 10% khi đặt trước >= 14 ngày
+  // Kiểm tra điều kiện giảm giá 10% khi đặt trước >= 14 ngày (khớp chính xác múi giờ +07:00 với Backend)
   const isEarlyBird = useMemo(() => {
     if (!eventDate) return false
-    const now = new Date()
-    const target = new Date(eventDate)
-    const diffDays = (target.getTime() - now.getTime()) / (1000 * 3600 * 24)
+    const targetStart = new Date(`${eventDate}T${startTime}:00+07:00`)
+    if (Number.isNaN(targetStart.getTime())) return false
+    const diffDays = (targetStart.getTime() - nowAnchorMs) / (1000 * 3600 * 24)
     return diffDays >= 14
-  }, [eventDate])
+  }, [eventDate, startTime, nowAnchorMs])
+
+  const normalizedPhone = useMemo(() => phone.replace(/[\s.-]/g, ''), [phone])
+
+  const validationErrors = useMemo(() => {
+    const errs: {
+      province?: string
+      district?: string
+      detailAddress?: string
+      contactName?: string
+      phone?: string
+      email?: string
+    } = {}
+
+    if (!addressData.province.trim()) {
+      errs.province = 'Vui lòng chọn Tỉnh / Thành phố'
+    }
+    if (!addressData.district.trim()) {
+      errs.district = 'Vui lòng chọn Quận / Huyện'
+    }
+    if (!addressData.detailAddress.trim()) {
+      errs.detailAddress = 'Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường, địa điểm)'
+    }
+    if (!contactName.trim()) {
+      errs.contactName = 'Vui lòng nhập họ và tên người đại diện'
+    } else if (contactName.trim().length < 2) {
+      errs.contactName = 'Họ tên cần tối thiểu 2 ký tự'
+    }
+    if (!normalizedPhone) {
+      errs.phone = 'Vui lòng nhập số điện thoại liên hệ'
+    } else if (!/^[0-9+]{9,15}$/.test(normalizedPhone)) {
+      errs.phone = 'Số điện thoại không hợp lệ (gồm 9–15 chữ số)'
+    }
+    if (!email.trim()) {
+      errs.email = 'Vui lòng nhập địa chỉ email'
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errs.email = 'Email không đúng định dạng'
+    }
+
+    return errs
+  }, [addressData.province, addressData.district, addressData.detailAddress, contactName, normalizedPhone, email])
+
+  const visibleFieldErrors = useMemo(() => {
+    const show = (key: keyof typeof validationErrors) =>
+      submitAttempted || touchedFields[key] ? validationErrors[key] : undefined
+    return {
+      province: show('province'),
+      district: show('district'),
+      detailAddress: show('detailAddress'),
+      contactName: show('contactName'),
+      phone: show('phone'),
+      email: show('email'),
+    }
+  }, [validationErrors, submitAttempted, touchedFields])
+
+  const isAddressComplete =
+    !validationErrors.province && !validationErrors.district && !validationErrors.detailAddress
+  const isContactComplete =
+    !validationErrors.contactName && !validationErrors.phone && !validationErrors.email
+  const hasAnyFormError = !isAddressComplete || !isContactComplete
+
+  const markFieldTouched = (field: string) => {
+    setTouchedFields((prev) => (prev[field] ? prev : { ...prev, [field]: true }))
+  }
+
+  const scrollToSection = (sectionId: string, focusInputId?: string) => {
+    const el = document.getElementById(sectionId)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+    if (focusInputId) {
+      window.setTimeout(() => {
+        document.getElementById(focusInputId)?.focus()
+      }, 250)
+    }
+  }
+
+  const handleFillFromAccount = async () => {
+    if (!isAuthenticated || !user?.id) return
+    setFillingFromAccount(true)
+    try {
+      const profile = await ensureProfile(String(user.id)).catch(() => null)
+      const accountName = profile?.fullName?.trim() || user.name?.trim() || ''
+      const accountEmail = profile?.account?.email?.trim() || user.email?.trim() || ''
+      const accountPhone = profile?.phone?.trim() || ''
+
+      if (accountName) setContactName(accountName)
+      if (accountEmail) setEmail(accountEmail)
+      if (accountPhone) setPhone(accountPhone)
+
+      if (accountName || accountEmail || accountPhone) {
+        message.success(
+          accountPhone
+            ? 'Đã điền thông tin từ hồ sơ tài khoản của bạn.'
+            : 'Đã điền tên & email từ tài khoản. Vui lòng nhập thêm số điện thoại.',
+        )
+      } else {
+        message.info('Tài khoản chưa có thông tin hồ sơ, vui lòng nhập trực tiếp.')
+      }
+    } finally {
+      setFillingFromAccount(false)
+    }
+  }
 
 
 
@@ -248,7 +409,7 @@ export const BookingPage: React.FC = () => {
     // 4. Subtotal & Chiết khấu đặt sớm 10% + Ưu đãi VIP Thành viên Plus/Pro
     const subtotal = hourlyPrice + addonsTotal
     const discount = isEarlyBird ? Math.round(subtotal * 0.1) : 0
-    const vipDiscountPct = mySubOverview?.benefits?.booking_discount_pct || 0
+    const vipDiscountPct = activeSubOverview?.benefits?.booking_discount_pct || 0
     const vipDiscount = vipDiscountPct > 0 ? Math.round((subtotal * vipDiscountPct) / 100) : 0
     const total = Math.max(0, subtotal - discount - vipDiscount) + travelFee
 
@@ -260,11 +421,11 @@ export const BookingPage: React.FC = () => {
       discount,
       vipDiscount,
       vipDiscountPct,
-      vipTier: mySubOverview?.current_tier || 'free',
+      vipTier: activeSubOverview?.current_tier || 'free',
       subtotal,
       total,
     }
-  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird, mySubOverview])
+  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird, activeSubOverview])
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
@@ -274,6 +435,8 @@ export const BookingPage: React.FC = () => {
 
   // Xử lý nộp đơn đặt lịch
   const handleSubmitBooking = async () => {
+    setSubmitAttempted(true)
+
     if (!isAuthenticated) {
       message.warning('Vui lòng đăng nhập để tiến hành đặt lịch chụp.')
       navigate('/login?redirect=/booking')
@@ -282,11 +445,30 @@ export const BookingPage: React.FC = () => {
 
     if (hasSlotConflict) {
       message.error(slotConflictMsg || 'Khung giờ bạn chọn đã có khách đặt. Vui lòng chọn khung giờ khác.')
+      scrollToSection('step-02')
       return
     }
 
-    if (!contactName.trim() || !phone.trim() || !email.trim() || !addressData.fullAddress.trim()) {
-      message.error('Vui lòng điền đầy đủ Họ tên, Số điện thoại, Email và Địa chỉ tổ chức sự kiện.')
+    if (hasAnyFormError) {
+      message.error('Vui lòng kiểm tra và điền đầy đủ thông tin địa điểm và người liên hệ.')
+      window.setTimeout(() => {
+        errorSummaryRef.current?.focus()
+        if (!isAddressComplete) {
+          const targetInput = validationErrors.province
+            ? 'booking-province'
+            : validationErrors.district
+              ? 'booking-district'
+              : 'booking-detail-address'
+          scrollToSection('step-05', targetInput)
+        } else {
+          const targetInput = validationErrors.contactName
+            ? 'booking-contact-name'
+            : validationErrors.phone
+              ? 'booking-phone'
+              : 'booking-email'
+          scrollToSection('step-06', targetInput)
+        }
+      }, 50)
       return
     }
 
@@ -314,10 +496,10 @@ export const BookingPage: React.FC = () => {
         city: addressData.province,
         district: addressData.district,
         address: addressData.fullAddress,
-        contact_name: contactName,
-        phone,
-        email,
-        note,
+        contact_name: contactName.trim(),
+        phone: normalizedPhone,
+        email: email.trim(),
+        note: note.trim() || undefined,
       }
 
       const res = await bookingApi.createBooking(payload)
@@ -357,201 +539,279 @@ export const BookingPage: React.FC = () => {
   return (
     <div className="bg-[#FAF9FB] min-h-screen text-gray-800 font-body pb-20 pt-20">
       {/* 1. TOP BANNER KHUYẾN MÃI */}
-      <div className="bg-gradient-to-r from-purple-100 via-pink-100 to-rose-100 border-b border-pink-200/50 py-2.5 px-4 text-center">
+      <div className="bg-gradient-to-r from-purple-50 via-pink-50 to-rose-50 border-b border-pink-200/60 py-2.5 px-4 text-center">
         <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-xs md:text-sm font-bold text-purple-900 tracking-wide">
-          <span className="w-2.5 h-2.5 rounded-full bg-pink-500 animate-ping inline-block"></span>
-          <span>ƯU ĐÃI MÙA CƯỚI & SỰ KIỆN: GIẢM NGAY 10% KHI ĐẶT TRƯỚC ÍT NHẤT 14 NGÀY - TẶNG GÓI THIẾT KẾ FRAME CHUẨN MÀU THƯƠNG HIỆU</span>
+          <Sparkles className="w-4 h-4 text-pink-600 shrink-0" />
+          <span>ƯU ĐÃI ĐẶT SỚM: GIẢM NGAY 10% KHI ĐẶT TRƯỚC ÍT NHẤT 14 NGÀY • MIỄN PHÍ SETUP 90 PHÚT</span>
         </div>
       </div>
 
       {/* 2. HERO SECTION */}
-      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-10 pb-6 text-center">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 pt-8 pb-6 text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold uppercase tracking-widest mb-4">
-          <span className="material-symbols-outlined text-sm">stars</span>
+          <Sparkles className="w-3.5 h-3.5" />
           DỊCH VỤ PHOTOBOOTH SỰ KIỆN CAO CẤP • CHUẨN Y2K & HÀN QUỐC
         </div>
 
-        <h1 className="text-3xl md:text-5xl lg:text-6xl font-black font-headline text-gray-900 leading-tight">
-          Đặt Lịch Photobooth Cho <br className="hidden md:inline" />
+        <h1 className="text-3xl md:text-5xl font-black font-headline text-slate-900 leading-tight">
+          Đặt Lịch Photobooth Cho{' '}
           <span className="bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 bg-clip-text text-transparent">
             Sự Kiện Đáng Nhớ Của Bạn
           </span>
         </h1>
 
-        <p className="max-w-3xl mx-auto mt-4 text-sm md:text-base text-gray-600 leading-relaxed">
-          Mang buồng chụp ảnh thời thượng, máy in nhiệt DNP lấy liền chỉ sau 15 giây và công nghệ AI Filter độc quyền đến đám cưới, sinh nhật, prom trường học và dạ tiệc doanh nghiệp đẳng cấp.
+        <p className="max-w-2xl mx-auto mt-3 text-sm md:text-base text-slate-600 leading-relaxed">
+          Buồng chụp ảnh thời thượng, máy in nhiệt DNP lấy liền sau 15 giây và công nghệ AI Filter độc quyền cho đám cưới, sinh nhật, prom và dạ tiệc doanh nghiệp.
         </p>
 
         {/* 4 Stats Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto mt-8">
-          <div className="bg-white/80 backdrop-blur-md p-4 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center">
-            <div className="text-2xl md:text-3xl font-black text-purple-600 font-headline">1,200+</div>
-            <div className="text-xs text-gray-500 font-medium mt-1">Sự kiện phục vụ</div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 max-w-4xl mx-auto mt-7">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
+            <div className="text-2xl font-black text-purple-600 font-headline">1,200+</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">Sự kiện phục vụ</div>
           </div>
-          <div className="bg-white/80 backdrop-blur-md p-4 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center">
-            <div className="text-2xl md:text-3xl font-black text-pink-600 font-headline">15 Giây</div>
-            <div className="text-xs text-gray-500 font-medium mt-1">In ảnh lấy ngay</div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
+            <div className="text-2xl font-black text-pink-600 font-headline">15 Giây</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">In ảnh lấy ngay</div>
           </div>
-          <div className="bg-white/80 backdrop-blur-md p-4 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center">
-            <div className="text-2xl md:text-3xl font-black text-amber-500 font-headline">99.4%</div>
-            <div className="text-xs text-gray-500 font-medium mt-1">Đánh giá 5 sao</div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
+            <div className="text-2xl font-black text-amber-600 font-headline">99.4%</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">Đánh giá 5 sao</div>
           </div>
-          <div className="bg-white/80 backdrop-blur-md p-4 rounded-2xl border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.03)] text-center">
-            <div className="text-2xl md:text-3xl font-black text-emerald-600 font-headline">100%</div>
-            <div className="text-xs text-gray-500 font-medium mt-1">Kỹ thuật viên túc trực</div>
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
+            <div className="text-2xl font-black text-emerald-600 font-headline">100%</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">Kỹ thuật viên túc trực</div>
+          </div>
+        </div>
+
+        {/* Thanh định hướng các bước đặt lịch */}
+        <div className="max-w-4xl mx-auto mt-6 bg-white/90 backdrop-blur-sm rounded-2xl border border-slate-200/80 p-2 shadow-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => scrollToSection('step-01')}
+              className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80 cursor-pointer hover:bg-emerald-100/70 transition-colors"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>1. Sự kiện</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('step-02')}
+              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl font-semibold border cursor-pointer transition-colors ${
+                hasSlotConflict
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : 'bg-emerald-50 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/70'
+              }`}
+            >
+              {hasSlotConflict ? (
+                <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              )}
+              <span>2. Thời gian</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('step-05')}
+              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl font-semibold border cursor-pointer transition-colors ${
+                isAddressComplete
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/70'
+                  : 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100/70'
+              }`}
+            >
+              {isAddressComplete ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <MapPin className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+              )}
+              <span>3. Địa điểm</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('step-06')}
+              className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl font-semibold border cursor-pointer transition-colors ${
+                isContactComplete
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80 hover:bg-emerald-100/70'
+                  : 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100/70'
+              }`}
+            >
+              {isContactComplete ? (
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <User className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+              )}
+              <span>4. Liên hệ</span>
+            </button>
           </div>
         </div>
       </div>
 
       {/* 3. MAIN FORM GRID + LIVE QUOTATION SIDEBAR */}
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="max-w-7xl mx-auto px-4 md:px-6 py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           
           {/* CỘT TRÁI: CÁC BƯỚC FORM (8 CỘT) */}
-          <div className="lg:col-span-8 space-y-8">
+          <div className="lg:col-span-8 space-y-6">
             
             {/* BƯỚC 01: CHỌN LOẠI SỰ KIỆN */}
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between mb-5">
+            <section id="step-01" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/70 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     01
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
                     Chọn Loại Sự Kiện
                   </h2>
                 </div>
-                <span className="text-xs text-purple-600 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
+                <span className="text-xs text-purple-700 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
                   Bắt buộc
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mb-6">Tối ưu phong cách khung hình và bộ đạo cụ phù hợp nhất với chủ đề của bạn.</p>
+              <p className="text-xs text-slate-500 mb-5">
+                Tối ưu phong cách khung hình và bộ đạo cụ phù hợp nhất với chủ đề của bạn.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {EVENT_TYPES.map((item) => {
                   const isSelected = selectedEventType === item.id
+                  const IconComp = item.icon
                   return (
-                    <div
+                    <button
                       key={item.id}
+                      type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedEventType(item.id)}
-                      className={`relative p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                      className={`text-left relative p-4 rounded-2xl border-2 cursor-pointer transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                         isSelected
-                          ? 'border-purple-600 bg-purple-50/40 shadow-[0_4px_16px_rgba(168,85,247,0.15)]'
-                          : 'border-gray-100 bg-white hover:border-purple-200 hover:bg-gray-50/60'
+                          ? 'border-purple-600 bg-purple-50/40 shadow-[0_4px_16px_rgba(168,85,247,0.12)]'
+                          : 'border-slate-100 bg-white hover:border-purple-200 hover:bg-slate-50/60'
                       }`}
                     >
-                      <div className="flex items-start justify-between">
-                        <span className="text-2xl mb-2 inline-block">{item.icon}</span>
+                      <div className="flex items-start justify-between mb-3">
+                        <div className={`w-10 h-10 rounded-xl border flex items-center justify-center ${item.accent}`}>
+                          <IconComp className="w-5 h-5" />
+                        </div>
                         <div
                           className={`w-5 h-5 rounded-full border flex items-center justify-center ${
                             isSelected
                               ? 'border-purple-600 bg-purple-600 text-white'
-                              : 'border-gray-300 bg-white'
+                              : 'border-slate-300 bg-white'
                           }`}
                         >
-                          {isSelected && <span className="material-symbols-outlined text-[13px]">check</span>}
+                          {isSelected && <Check className="w-3 h-3" />}
                         </div>
                       </div>
-                      <h4 className="text-sm font-bold text-gray-900 mt-1">{item.name}</h4>
-                      <p className="text-xs text-gray-500 mt-1 leading-snug line-clamp-2">{item.desc}</p>
-                    </div>
+                      <h4 className="text-sm font-bold text-slate-900">{item.name}</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-snug line-clamp-2">{item.desc}</p>
+                    </button>
                   )
                 })}
               </div>
-            </div>
+            </section>
 
             {/* BƯỚC 02: THỜI GIAN & NOTION CALENDAR TIME-SLOT */}
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between mb-5">
+            <section id="step-02" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/70 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     02
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
-                    Thời Gian Tổ Chức (Theo Giờ)
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
+                    Thời Gian Tổ Chức
                   </h2>
                 </div>
-                <span className="text-xs text-emerald-600 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
                   Linh hoạt theo giờ
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mb-6">Chọn ngày và kéo chọn khung giờ chụp mong muốn trên thanh thời gian Notion Calendar.</p>
+              <p className="text-xs text-slate-500 mb-5">
+                Chọn ngày diễn ra và khung giờ chụp mong muốn bên dưới.
+              </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
                 {/* Ngày diễn ra */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-base text-purple-600">calendar_today</span>
-                    Ngày diễn ra sự kiện *
+                  <label
+                    htmlFor="booking-event-date"
+                    className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5"
+                  >
+                    <Calendar className="w-4 h-4 text-purple-600" />
+                    Ngày diễn ra sự kiện <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="booking-event-date"
                     type="date"
+                    min={minDateStr}
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   />
                   {isEarlyBird ? (
-                    <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm">verified</span>
-                      Bạn được giảm ngay 10% do đặt sớm trước &gt;14 ngày!
+                    <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Áp dụng giảm 10% ưu đãi đặt sớm (&ge; 14 ngày)</span>
                     </div>
                   ) : (
-                    <div className="mt-2 text-[11px] text-gray-400">
-                      * Đặt trước từ 14 ngày để được giảm thêm 10% tổng đơn
+                    <div className="mt-2 text-[11px] text-slate-500">
+                      * Đặt trước từ 14 ngày để được giảm ngay 10% gói thuê giờ
                     </div>
                   )}
                 </div>
 
                 {/* Quy mô khách */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-base text-purple-600">groups</span>
+                  <label
+                    htmlFor="booking-guest-scale"
+                    className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5"
+                  >
+                    <Users className="w-4 h-4 text-purple-600" />
                     Quy mô khách mời ước tính
                   </label>
                   <select
+                    id="booking-guest-scale"
                     value={guestScale}
                     onChange={(e) => setGuestScale(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   >
                     <option value="50 - 150 khách (Tiệc thân mật, Sinh nhật nhỏ)">50 - 150 khách (Tiệc thân mật, Sinh nhật nhỏ)</option>
                     <option value="150 - 300 khách (Tiệc cưới phổ biến, Year End Party)">150 - 300 khách (Tiệc cưới phổ biến, Year End Party)</option>
                     <option value="300 - 500 khách (Gala lớn, Hội nghị)">300 - 500 khách (Gala lớn, Hội nghị)</option>
                     <option value="Trên 500 khách (Festival, Đại tiệc)">Trên 500 khách (Festival, Đại tiệc)</option>
                   </select>
-                  <div className="mt-2 text-[11px] text-gray-400">
-                    Giúp chúng tôi chuẩn bị đủ giấy in dự phòng và phân bổ kỹ thuật viên
+                  <div className="mt-2 text-[11px] text-slate-500">
+                    Giúp đội ngũ chuẩn bị đủ giấy in dự phòng và phân bổ kỹ thuật viên
                   </div>
                 </div>
               </div>
 
               {/* Component Notion Calendar Timeline */}
-              <div className="mt-4">
-                <NotionTimePicker
-                  date={eventDate}
-                  startTime={startTime}
-                  endTime={endTime}
-                  disabledSlots={occupiedSlots}
-                  isRealtimeConnected={isBookingSocketConnected}
-                  onConflictChange={(hasConflict, msg) => {
-                    setHasSlotConflict(hasConflict)
-                    setSlotConflictMsg(msg)
-                  }}
-                  onChange={(start, end) => {
-                    setStartTime(start)
-                    setEndTime(end)
-                  }}
-                />
-              </div>
-            </div>
+              <NotionTimePicker
+                date={eventDate}
+                startTime={startTime}
+                endTime={endTime}
+                disabledSlots={occupiedSlots}
+                isRealtimeConnected={isBookingSocketConnected}
+                onConflictChange={(hasConflict, msg) => {
+                  setHasSlotConflict(hasConflict)
+                  setSlotConflictMsg(msg)
+                }}
+                onChange={(start, end) => {
+                  setStartTime(start)
+                  setEndTime(end)
+                }}
+              />
+            </section>
 
             {/* BƯỚC 03: QUYỀN LỢI TIÊU CHUẨN (BAO GỒM SẴN) */}
-            <div className="bg-gradient-to-br from-purple-50/60 via-pink-50/30 to-white rounded-3xl p-6 md:p-8 border border-purple-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
+            <section id="step-03" className="bg-gradient-to-br from-purple-50/60 via-pink-50/30 to-white rounded-3xl p-6 md:p-7 border border-purple-100 shadow-xs">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-emerald-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     03
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
                     Quyền Lợi Tiêu Chuẩn Đi Kèm
                   </h2>
                 </div>
@@ -559,52 +819,55 @@ export const BookingPage: React.FC = () => {
                   Bao gồm sẵn 100%
                 </span>
               </div>
-              <p className="text-xs text-gray-600 mb-6">
+              <p className="text-xs text-slate-600 mb-5">
                 Mọi đơn đặt lịch dù 2 tiếng hay cả ngày đều được hưởng chất lượng dịch vụ cao cấp và trọn gói thiết bị chuyên nghiệp:
               </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {BASE_FEATURES.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="bg-white/90 backdrop-blur-sm p-4 rounded-2xl border border-gray-100 shadow-sm flex items-start gap-3"
-                  >
-                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                      <span className="material-symbols-outlined text-base">{item.icon}</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {BASE_FEATURES.map((item, idx) => {
+                  const IconComp = item.icon
+                  return (
+                    <div
+                      key={idx}
+                      className="bg-white/90 p-4 rounded-2xl border border-slate-200/70 shadow-2xs flex items-start gap-3"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+                        <IconComp className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{item.title}</h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-normal">{item.desc}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-gray-900 leading-tight">{item.title}</h4>
-                      <p className="text-[11px] text-gray-500 mt-1 leading-normal">{item.desc}</p>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
-            </div>
+            </section>
 
             {/* BƯỚC 04: DỊCH VỤ BỔ SUNG & CÁ NHÂN HÓA (ADD-ONS) */}
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between mb-5">
+            <section id="step-04" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/70 shadow-xs">
+              <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     04
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
-                    Dịch Vụ Bổ Sung & Cá Nhân Hóa (Add-ons)
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
+                    Dịch Vụ Bổ Sung &amp; Cá Nhân Hóa
                   </h2>
                 </div>
-                <span className="text-xs text-gray-400 font-bold bg-gray-50 px-3 py-1 rounded-full border border-gray-200">
-                  Tùy chọn
+                <span className="text-xs text-slate-500 font-bold bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
+                  Tuỳ chọn
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mb-6">Tăng trải nghiệm ấn tượng và độc quyền cho sự kiện của bạn.</p>
+              <p className="text-xs text-slate-500 mb-5">Tăng trải nghiệm ấn tượng và độc quyền cho sự kiện của bạn.</p>
 
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 {loadingAddons ? (
                   <div className="py-8 flex justify-center">
                     <Spin />
                   </div>
                 ) : addons.length === 0 ? (
-                  <div className="text-center py-6 text-xs text-gray-400">
+                  <div className="text-center py-6 text-xs text-slate-400">
                     Hiện chưa có dịch vụ bổ sung nào khả dụng.
                   </div>
                 ) : (
@@ -612,13 +875,15 @@ export const BookingPage: React.FC = () => {
                     const isChecked = selectedAddons.includes(addon.id)
                     const isFreeAddon = addon.is_free || Number(addon.price) === 0
                     return (
-                      <div
+                      <button
                         key={addon.id}
+                        type="button"
+                        aria-pressed={isChecked}
                         onClick={() => toggleAddon(addon.id)}
-                        className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex items-start justify-between gap-4 ${
+                        className={`w-full text-left p-4 rounded-2xl border-2 cursor-pointer transition-all duration-150 flex items-start justify-between gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                           isChecked
                             ? 'border-purple-600 bg-purple-50/30'
-                            : 'border-gray-100 bg-white hover:border-gray-200 hover:bg-gray-50/50'
+                            : 'border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50/50'
                         }`}
                       >
                         <div className="flex items-start gap-3.5">
@@ -626,14 +891,14 @@ export const BookingPage: React.FC = () => {
                             className={`w-5 h-5 rounded-md border mt-0.5 flex items-center justify-center shrink-0 ${
                               isChecked
                                 ? 'border-purple-600 bg-purple-600 text-white'
-                                : 'border-gray-300 bg-white'
+                                : 'border-slate-300 bg-white'
                             }`}
                           >
-                            {isChecked && <span className="material-symbols-outlined text-[13px]">check</span>}
+                            {isChecked && <Check className="w-3 h-3" />}
                           </div>
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h4 className="text-sm font-bold text-gray-900">{addon.name}</h4>
+                              <h4 className="text-sm font-bold text-slate-900">{addon.name}</h4>
                               {addon.tag && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
                                   {addon.tag}
@@ -641,14 +906,14 @@ export const BookingPage: React.FC = () => {
                               )}
                             </div>
                             {addon.description && (
-                              <p className="text-xs text-gray-500 mt-1 leading-relaxed">{addon.description}</p>
+                              <p className="text-xs text-slate-500 mt-1 leading-relaxed">{addon.description}</p>
                             )}
                           </div>
                         </div>
 
                         <div className="text-right shrink-0">
                           {isFreeAddon ? (
-                            <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2 py-1 rounded-lg">
+                            <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2.5 py-1 rounded-lg">
                               Miễn Phí
                             </span>
                           ) : (
@@ -657,30 +922,30 @@ export const BookingPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                      </div>
+                      </button>
                     )
                   })
                 )}
               </div>
-            </div>
+            </section>
 
             {/* BƯỚC 05: ĐỊA ĐIỂM TỔ CHỨC (API 63 TỈNH THÀNH / QUẬN HUYỆN / PHƯỜNG XÃ) */}
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between mb-5">
+            <section id="step-05" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/70 shadow-xs">
+              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     05
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
-                    Địa Điểm Tổ Chức (Chi Tiết Toàn Quốc)
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
+                    Địa Điểm Tổ Chức
                   </h2>
                 </div>
-                <span className="text-xs text-purple-600 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
-                  API Tỉnh / Huyện / Xã
+                <span className="text-xs text-purple-700 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
+                  Bắt buộc
                 </span>
               </div>
-              <p className="text-xs text-gray-500 mb-6">
-                Dữ liệu hành chính được đồng bộ trực tiếp từ Open API. Vui lòng chọn Tỉnh/Thành phố, Quận/Huyện để hệ thống tính phí vận chuyển và phân bổ kỹ thuật viên.
+              <p className="text-xs text-slate-500 mb-5">
+                Chọn Tỉnh/Thành phố, Quận/Huyện và nhập địa chỉ cụ thể nơi diễn ra sự kiện để tính phí vận chuyển chính xác.
               </p>
 
               <VietnamAddressPicker
@@ -691,145 +956,218 @@ export const BookingPage: React.FC = () => {
                   detailAddress: addressData.detailAddress,
                 }}
                 onChange={(data) => setAddressData(data)}
+                errors={{
+                  province: visibleFieldErrors.province,
+                  district: visibleFieldErrors.district,
+                  detailAddress: visibleFieldErrors.detailAddress,
+                }}
+                onFieldBlur={(field) => markFieldTouched(field)}
               />
-            </div>
+            </section>
 
             {/* BƯỚC 06: THÔNG TIN NGƯỜI ĐẶT LỊCH */}
-            <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between mb-5">
+            <section id="step-06" className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/70 shadow-xs">
+              <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                 <div className="flex items-center gap-3">
-                  <span className="w-8 h-8 rounded-full bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-sm">
+                  <span className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center font-headline shadow-xs">
                     06
                   </span>
-                  <h2 className="text-lg md:text-xl font-black font-headline text-gray-900">
+                  <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
                     Thông Tin Người Đặt Lịch
                   </h2>
                 </div>
-                <span className="text-xs text-gray-400 font-bold bg-gray-50 px-3 py-1 rounded-full border border-gray-200">
-                  Bảo mật thông tin
-                </span>
+
+                <div className="flex items-center gap-2">
+                  {isAuthenticated && user && (
+                    <button
+                      type="button"
+                      onClick={handleFillFromAccount}
+                      disabled={fillingFromAccount}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-full border border-purple-200 cursor-pointer transition-colors disabled:opacity-60"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>{fillingFromAccount ? 'Đang lấy...' : 'Điền từ tài khoản'}</span>
+                    </button>
+                  )}
+                  <span className="text-xs text-slate-500 font-bold bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
+                    Bắt buộc
+                  </span>
+                </div>
               </div>
-              <p className="text-xs text-gray-500 mb-6">Để nhân viên gửi xác nhận dịch vụ, hỗ trợ hợp đồng và kết nối Zalo duyệt demo thiết kế frame.</p>
+              <p className="text-xs text-slate-500 mb-5">
+                Vui lòng nhập trực tiếp thông tin liên hệ của bạn để đội ngũ gửi xác nhận lịch và hỗ trợ duyệt demo frame.
+              </p>
 
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                      Họ và tên người đại diện *
+                    <label
+                      htmlFor="booking-contact-name"
+                      className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
+                    >
+                      <User className="w-3.5 h-3.5 text-purple-600" />
+                      Họ và tên người đại diện <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="booking-contact-name"
                       type="text"
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      placeholder="Nguyễn Minh Hoàng"
-                      className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                      onBlur={() => markFieldTouched('contactName')}
+                      aria-invalid={Boolean(visibleFieldErrors.contactName)}
+                      placeholder="Nhập họ và tên của bạn"
+                      className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
+                        visibleFieldErrors.contactName
+                          ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
+                          : 'bg-slate-50 border border-slate-200 focus:border-purple-600 focus:bg-white'
+                      }`}
                     />
+                    {visibleFieldErrors.contactName && (
+                      <p className="text-[11px] font-medium text-rose-600 mt-1">
+                        {visibleFieldErrors.contactName}
+                      </p>
+                    )}
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                      Số điện thoại (Zalo nhận demo) *
+                    <label
+                      htmlFor="booking-phone"
+                      className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-purple-600" />
+                      Số điện thoại (Zalo nhận demo) <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="booking-phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="0988 123 456"
-                      className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                      onBlur={() => markFieldTouched('phone')}
+                      aria-invalid={Boolean(visibleFieldErrors.phone)}
+                      placeholder="Nhập số điện thoại liên hệ"
+                      className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
+                        visibleFieldErrors.phone
+                          ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
+                          : 'bg-slate-50 border border-slate-200 focus:border-purple-600 focus:bg-white'
+                      }`}
                     />
+                    {visibleFieldErrors.phone && (
+                      <p className="text-[11px] font-medium text-rose-600 mt-1">
+                        {visibleFieldErrors.phone}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                    Địa chỉ Email (Nhận hợp đồng & báo giá PDF) *
+                  <label
+                    htmlFor="booking-email"
+                    className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-purple-600" />
+                    Địa chỉ Email (Nhận xác nhận &amp; hợp đồng) <span className="text-rose-500">*</span>
                   </label>
                   <input
+                    id="booking-email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="hoangwedding.2026@gmail.com"
-                    className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                    onBlur={() => markFieldTouched('email')}
+                    aria-invalid={Boolean(visibleFieldErrors.email)}
+                    placeholder="Nhập địa chỉ email của bạn"
+                    className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
+                      visibleFieldErrors.email
+                        ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
+                        : 'bg-slate-50 border border-slate-200 focus:border-purple-600 focus:bg-white'
+                    }`}
                   />
+                  {visibleFieldErrors.email && (
+                    <p className="text-[11px] font-medium text-rose-600 mt-1">
+                      {visibleFieldErrors.email}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                    Ghi chú yêu cầu đặc biệt
+                  <label
+                    htmlFor="booking-note"
+                    className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 block"
+                  >
+                    Ghi chú yêu cầu đặc biệt (Tuỳ chọn)
                   </label>
                   <textarea
+                    id="booking-note"
                     rows={3}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="Tone màu chủ đạo đám cưới là Trắng kem và Hồng pastel, sảnh tiệc tầng 3 GEM Center..."
-                    className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-3 text-sm font-medium text-gray-800 focus:outline-none focus:border-purple-600 focus:bg-white transition-colors"
+                    placeholder="Ghi chú thêm về tone màu tiệc, yêu cầu khung hình hoặc hướng dẫn lối vào lắp đặt thiết bị..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   />
                 </div>
               </div>
-            </div>
+            </section>
 
           </div>
 
           {/* CỘT PHẢI: LIVE QUOTATION SIDEBAR (4 CỘT) */}
           <div className="lg:col-span-4 sticky top-24">
-            <div className="bg-white rounded-3xl p-6 md:p-7 border border-gray-100 shadow-[0_10px_35px_rgba(0,0,0,0.06)] relative overflow-hidden">
+            <div className="bg-white rounded-3xl p-6 md:p-7 border border-slate-200/80 shadow-[0_12px_36px_rgba(15,23,42,0.06)] relative overflow-hidden">
               
               {/* Header card */}
-              <div className="flex items-center justify-between pb-5 border-b border-gray-100">
-                <div className="flex items-center gap-2">
-                  <div className="flex gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full bg-red-400"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                  </div>
-                  <span className="text-[11px] font-mono uppercase tracking-widest text-gray-400 font-bold ml-1">
-                    LIVE QUOTATION
+              <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div>
+                  <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 font-bold block">
+                    TÓM TẮT ĐƠN ĐẶT LỊCH
                   </span>
+                  <h3 className="text-lg font-black font-headline text-slate-900 mt-0.5">
+                    Báo Giá Trực Tiếp
+                  </h3>
                 </div>
-                <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                  Auto Calc
+                <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-full border border-purple-200">
+                  Theo giờ
                 </span>
               </div>
 
-              {/* Title & Info */}
-              <div className="py-4 border-b border-gray-100 space-y-3">
-                <h3 className="text-lg font-black font-headline text-gray-900">
-                  Tóm Tắt Báo Giá Lịch Hẹn
-                </h3>
+              {/* Info */}
+              <div className="py-4 border-b border-slate-100 space-y-2.5 text-xs">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="text-slate-400 shrink-0">Loại sự kiện:</span>
+                  <span className="font-bold text-slate-900 text-right">
+                    {EVENT_TYPES.find((e) => e.id === selectedEventType)?.name}
+                  </span>
+                </div>
 
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between text-gray-600">
-                    <span className="text-gray-400">Loại sự kiện:</span>
-                    <span className="font-bold text-gray-900">
-                      {EVENT_TYPES.find((e) => e.id === selectedEventType)?.name}
-                    </span>
-                  </div>
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="text-slate-400 shrink-0">Thời lượng:</span>
+                  <span className="font-black text-purple-700 font-mono text-right">
+                    {durationHours} Tiếng ({startTime} – {endTime})
+                  </span>
+                </div>
 
-                  <div className="flex justify-between text-gray-600">
-                    <span className="text-gray-400">Thời lượng:</span>
-                    <span className="font-black text-purple-700">
-                      {durationHours} Tiếng ({startTime} - {endTime})
-                    </span>
-                  </div>
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="text-slate-400 shrink-0">Ngày diễn ra:</span>
+                  <span className="font-semibold text-slate-900 font-mono text-right">{eventDate}</span>
+                </div>
 
-                  <div className="flex justify-between text-gray-600">
-                    <span className="text-gray-400">Ngày diễn ra:</span>
-                    <span className="font-medium text-gray-900">{eventDate}</span>
-                  </div>
-
-                  <div className="flex justify-between text-gray-600">
-                    <span className="text-gray-400">Địa điểm:</span>
-                    <span className="font-medium text-gray-900 text-right max-w-[170px] truncate" title={addressData.fullAddress}>
-                      {addressData.district ? `${addressData.district}, ` : ''}{addressData.province}
-                    </span>
-                  </div>
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="text-slate-400 shrink-0">Địa điểm:</span>
+                  <span
+                    className={`font-medium text-right max-w-[190px] truncate ${
+                      addressData.province ? 'text-slate-900' : 'text-amber-600 italic'
+                    }`}
+                    title={addressData.fullAddress || 'Chưa chọn địa điểm'}
+                  >
+                    {addressData.province
+                      ? `${addressData.district ? `${addressData.district}, ` : ''}${addressData.province}`
+                      : 'Chưa chọn địa điểm'}
+                  </span>
                 </div>
               </div>
 
               {/* Chi tiết giá */}
-              <div className="py-4 border-b border-gray-100 space-y-2.5 text-xs">
-                <div className="flex justify-between text-gray-700">
-                  <span>Phí thuê ({durationHours} tiếng x 1.2M):</span>
-                  <span className="font-mono font-bold text-gray-900">
+              <div className="py-4 border-b border-slate-100 space-y-2.5 text-xs">
+                <div className="flex justify-between text-slate-700">
+                  <span>Phí thuê ({durationHours} tiếng × 1.2M):</span>
+                  <span className="font-mono font-bold text-slate-900">
                     {quotation.hourlyPrice.toLocaleString('vi-VN')}đ
                   </span>
                 </div>
@@ -839,26 +1177,30 @@ export const BookingPage: React.FC = () => {
                   if (!item) return null
                   const isFreeAddon = item.is_free || Number(item.price) === 0
                   return (
-                    <div key={addId} className="flex justify-between text-gray-600">
-                      <span className="truncate max-w-[200px]">• {item.name}:</span>
-                      <span className="font-mono text-purple-700 font-medium shrink-0">
+                    <div key={addId} className="flex justify-between text-slate-600 gap-2">
+                      <span className="truncate">• {item.name}:</span>
+                      <span className="font-mono text-purple-700 font-semibold shrink-0">
                         {isFreeAddon ? '0đ (Tặng)' : `+${Number(item.price).toLocaleString('vi-VN')}đ`}
                       </span>
                     </div>
                   )
                 })}
 
-                <div className="flex justify-between text-gray-600">
-                  <span>• Vận chuyển & KTV:</span>
-                  <span className="font-mono text-purple-700 font-medium">
-                    {quotation.travelFee === 0 ? '0đ (Miễn phí)' : `+${quotation.travelFee.toLocaleString('vi-VN')}đ`}
+                <div className="flex justify-between text-slate-600">
+                  <span>• Vận chuyển &amp; KTV:</span>
+                  <span className="font-mono text-purple-700 font-semibold">
+                    {!addressData.province
+                      ? 'Chưa chọn'
+                      : quotation.travelFee === 0
+                        ? '0đ (Miễn phí)'
+                        : `+${quotation.travelFee.toLocaleString('vi-VN')}đ`}
                   </span>
                 </div>
 
                 {quotation.discount > 0 && (
-                  <div className="flex justify-between text-pink-600 font-bold bg-pink-50 p-2 rounded-xl">
-                    <span className="flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm">redeem</span>
+                  <div className="flex justify-between text-pink-700 font-bold bg-pink-50 p-2.5 rounded-xl">
+                    <span className="flex items-center gap-1.5">
+                      <Gift className="w-3.5 h-3.5" />
                       Ưu đãi đặt sớm (10%):
                     </span>
                     <span className="font-mono">-{quotation.discount.toLocaleString('vi-VN')}đ</span>
@@ -866,9 +1208,9 @@ export const BookingPage: React.FC = () => {
                 )}
 
                 {quotation.vipDiscount > 0 && (
-                  <div className="flex justify-between text-amber-700 font-bold bg-amber-50 border border-amber-200 p-2 rounded-xl">
-                    <span className="flex items-center gap-1">
-                      <span className="material-symbols-outlined text-sm">workspace_premium</span>
+                  <div className="flex justify-between text-amber-800 font-bold bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
+                    <span className="flex items-center gap-1.5">
+                      <Crown className="w-3.5 h-3.5" />
                       Đặc quyền VIP {quotation.vipTier.toUpperCase()} (-{quotation.vipDiscountPct}%):
                     </span>
                     <span className="font-mono">-{quotation.vipDiscount.toLocaleString('vi-VN')}đ</span>
@@ -876,18 +1218,51 @@ export const BookingPage: React.FC = () => {
                 )}
               </div>
 
+              {/* Checklist nhanh & cảnh báo lỗi khi submit */}
+              {submitAttempted && hasAnyFormError && (
+                <div
+                  ref={errorSummaryRef}
+                  tabIndex={-1}
+                  role="alert"
+                  className="mt-4 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1 focus:outline-none"
+                >
+                  <div className="font-bold flex items-center gap-1.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>Vui lòng hoàn thiện các mục bắt buộc:</span>
+                  </div>
+                  {!isAddressComplete && (
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('step-05', 'booking-detail-address')}
+                      className="block text-left text-[11px] text-rose-700 underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      • Bổ sung Địa điểm tổ chức (Bước 05)
+                    </button>
+                  )}
+                  {!isContactComplete && (
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('step-06', 'booking-contact-name')}
+                      className="block text-left text-[11px] text-rose-700 underline bg-transparent border-0 p-0 cursor-pointer"
+                    >
+                      • Nhập Thông tin người đặt lịch (Bước 06)
+                    </button>
+                  )}
+                </div>
+              )}
+
               {/* Tổng cộng */}
-              <div className="pt-5 pb-6">
+              <div className="pt-5 pb-5">
                 <div className="flex items-baseline justify-between mb-1">
-                  <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                    TỔNG CHI PHÍ DỰ KIẾN
+                  <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    TỔNG THANH TOÁN
                   </div>
                   <div className="text-2xl md:text-3xl font-black font-headline text-purple-700 font-mono">
                     {quotation.total.toLocaleString('vi-VN')}đ
                   </div>
                 </div>
-                <p className="text-[11px] text-gray-400 text-right">
-                  Đã gồm VAT & Kỹ thuật viên hỗ trợ
+                <p className="text-[11px] text-slate-400 text-right">
+                  Đã gồm VAT &amp; Kỹ thuật viên hỗ trợ trọn gói
                 </p>
               </div>
 
@@ -896,7 +1271,7 @@ export const BookingPage: React.FC = () => {
                 type="button"
                 onClick={handleSubmitBooking}
                 disabled={submitting || hasSlotConflict}
-                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-bold text-sm tracking-wide shadow-[0_8px_25px_rgba(219,39,119,0.35)] hover:shadow-[0_12px_30px_rgba(219,39,119,0.5)] hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 text-white font-bold text-sm tracking-wide shadow-[0_8px_25px_rgba(219,39,119,0.3)] hover:shadow-[0_12px_30px_rgba(219,39,119,0.45)] hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer border-0 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {submitting ? (
                   <>
@@ -905,41 +1280,41 @@ export const BookingPage: React.FC = () => {
                   </>
                 ) : hasSlotConflict ? (
                   <>
-                    <span className="material-symbols-outlined text-lg">event_busy</span>
-                    <span>Khung Giờ Đang Bận — Vui Lòng Chọn Lại</span>
+                    <AlertCircle className="w-4 h-4" />
+                    <span>Khung Giờ Đang Bận — Chọn Lại</span>
                   </>
                 ) : (
                   <>
-                    <span>Xác Nhận Đặt Lịch Trong 15 Phút</span>
-                    <span className="material-symbols-outlined text-lg">arrow_forward</span>
+                    <span>Xác Nhận Đặt Lịch (Giữ Chỗ 15 Phút)</span>
+                    <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
 
               {/* Cam kết & hotline */}
-              <div className="mt-5 pt-4 border-t border-gray-100 text-center">
-                <div className="text-xs text-gray-500">Cần tư vấn hợp đồng & báo giá nhanh?</div>
+              <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+                <div className="text-xs text-slate-500">Cần tư vấn hợp đồng &amp; báo giá nhanh?</div>
                 <a
                   href="tel:19008829"
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-purple-700 mt-1 hover:underline"
                 >
-                  <span className="material-symbols-outlined text-base">call</span>
+                  <Phone className="w-3.5 h-3.5" />
                   1900 8829 (Zalo / Hotline 24/7)
                 </a>
               </div>
 
               {/* Policy highlights */}
-              <div className="mt-5 space-y-2 text-[11px] text-gray-500 bg-gray-50 p-3.5 rounded-2xl border border-gray-100">
-                <div className="flex items-center gap-2 text-gray-700">
-                  <span className="material-symbols-outlined text-emerald-600 text-sm">local_shipping</span>
+              <div className="mt-4 space-y-2 text-[11px] text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Miễn phí vận chuyển nội thành TP.HCM</span>
                 </div>
-                <div className="flex items-center gap-2 text-gray-700">
-                  <span className="material-symbols-outlined text-emerald-600 text-sm">verified_user</span>
-                  <span>Hoàn tiền 100% nếu máy in bị trục trặc kỹ thuật</span>
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Xác nhận tức thì qua VietQR (SePay • ACB)</span>
                 </div>
-                <div className="flex items-center gap-2 text-gray-700">
-                  <span className="material-symbols-outlined text-emerald-600 text-sm">cloud_done</span>
+                <div className="flex items-center gap-2">
+                  <CloudDownload className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Bàn giao toàn bộ album file gốc Cloud trong 24h</span>
                 </div>
               </div>
@@ -1081,17 +1456,15 @@ export const BookingPage: React.FC = () => {
                   onClick={() => setActiveFaq(isOpen ? null : index)}
                   className="w-full p-5 text-left flex justify-between items-center gap-4 bg-transparent border-0 cursor-pointer"
                 >
-                  <span className="text-sm font-bold text-gray-900 flex items-center gap-2.5">
-                    <span className="material-symbols-outlined text-purple-600 text-lg">help</span>
+                  <span className="text-sm font-bold text-slate-900 flex items-center gap-2.5">
+                    <HelpCircle className="w-4 h-4 text-purple-600 shrink-0" />
                     {item.q}
                   </span>
-                  <span
-                    className={`material-symbols-outlined text-gray-400 transition-transform ${
+                  <ChevronDown
+                    className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
                       isOpen ? 'rotate-180 text-purple-600' : ''
                     }`}
-                  >
-                    expand_more
-                  </span>
+                  />
                 </button>
                 {isOpen && (
                   <div className="px-5 pb-5 text-xs text-gray-600 leading-relaxed border-t border-gray-50 pt-3">

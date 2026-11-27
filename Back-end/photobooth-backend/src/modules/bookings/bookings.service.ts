@@ -1960,7 +1960,7 @@ export class BookingsService {
     if (activeProvider === 'sepay' && this.sePayService) {
       const cfg = this.sePayService.getConfigSummary();
       const bookingOverride = Number(
-        this.configService.get<number>('sepay.bookingAmountOverride', 1000),
+        this.configService.get<number>('sepay.bookingAmountOverride', 0),
       );
       merchant = {
         provider: `SePay VietQR (${cfg.bankCode})`,
@@ -2112,7 +2112,7 @@ export class BookingsService {
   }
 
   /**
-   * Helper: Tính phí di chuyển theo quận/huyện
+   * Helper: Tính phí di chuyển theo tỉnh/thành & quận/huyện (khớp 100% với Frontend)
    */
   private computeTravelFee(district?: string, city?: string): number {
     if (!district && !city) return 0;
@@ -2120,14 +2120,18 @@ export class BookingsService {
     const normalizedCity = (city || '').toLowerCase();
     const normalizedDistrict = (district || '').toLowerCase();
 
-    // 1. Trụ sở chính TP. Hồ Chí Minh -> Miễn phí
+    // 1. Trụ sở chính TP. Hồ Chí Minh (nội thành miễn phí, huyện ngoại thành xa +200.000đ)
     if (normalizedCity.includes('hồ chí minh') || normalizedCity.includes('hcm')) {
+      const outerHcmDistricts = ['củ chi', 'cần giờ', 'hóc môn', 'bình chánh', 'nhà bè'];
+      if (outerHcmDistricts.some((d) => normalizedDistrict.includes(d))) {
+        return 200000;
+      }
       return 0;
     }
 
     // 2. Các tỉnh lân cận miền Nam (Bình Dương, Đồng Nai, Long An, Bà Rịa - Vũng Tàu, Tây Ninh, Tiền Giang)
     const nearby = [
-      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang'
+      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang',
     ];
     if (nearby.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
       return 500000;
@@ -2136,7 +2140,9 @@ export class BookingsService {
     // 3. Hà Nội và các tỉnh Miền Bắc / Bắc Trung Bộ
     const north = [
       'hà nội', 'hải phòng', 'quảng ninh', 'bắc ninh', 'hà nam', 'hải dương', 'hưng yên',
-      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh'
+      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh',
+      'hà giang', 'cao bằng', 'bắc kạn', 'tuyên quang', 'lào cai', 'yên bái', 'thái nguyên',
+      'lạng sơn', 'bắc giang', 'phú thọ', 'điện biên', 'lai châu', 'sơn la', 'hòa bình',
     ];
     if (north.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
       return 1500000;

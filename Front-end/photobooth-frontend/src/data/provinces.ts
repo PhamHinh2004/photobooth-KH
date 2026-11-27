@@ -35,8 +35,12 @@ export interface TravelFeeResult {
  * Dựa trên Tỉnh/Thành phố và Quận/Huyện cụ thể
  */
 export function calculateLocationTravelFee(provinceName: string, districtName?: string): TravelFeeResult {
-  const normProv = (provinceName || '').toLowerCase();
-  const normDist = (districtName || '').toLowerCase();
+  const normProv = (provinceName || '').trim().toLowerCase();
+  const normDist = (districtName || '').trim().toLowerCase();
+
+  if (!normProv) {
+    return { fee: 0, feeLabel: 'Vui lòng chọn Tỉnh / Thành phố để tính phí di chuyển' };
+  }
 
   // 1. Trụ sở TP. Hồ Chí Minh
   if (normProv.includes('hồ chí minh') || normProv.includes('hcm')) {
