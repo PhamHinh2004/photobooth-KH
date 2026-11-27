@@ -16,7 +16,7 @@ describe('SePayService & PaymentGatewayService', () => {
       'sepay.qrBaseUrl': 'https://qr.sepay.vn/img',
       'sepay.webhookApiKey': 'super-secret-sepay-key',
       'sepay.webhookUrl': 'https://api.example.com/api/v1/bookings/payment/sepay-webhook',
-      'sepay.bookingAmountOverride': 1000,
+      'sepay.bookingAmountOverride': 0,
       NODE_ENV: 'production',
       ...overrides,
     };
@@ -123,5 +123,46 @@ describe('SePayService & PaymentGatewayService', () => {
       originalAmount: 4800000,
       isTestOverride: false,
     });
+  });
+
+  it('tạo lệnh VietQR SePay và bóc tách webhook đúng cho giao dịch Gói thành viên (KHSUB...)', async () => {
+    const cfg = buildConfig({ 'sepay.bookingAmountOverride': 1000 });
+    const sepay = new SePayService(cfg);
+    const gw = new PaymentGatewayService(
+      cfg,
+      sepay,
+      new ZaloPayService(cfg),
+    );
+
+    const order = await gw.createOrder({
+      orderId: '99999999-aaaa-bbbb-cccc-1234567890ab',
+      targetType: 'subscription',
+      amount: 19000,
+      description: 'Dang ky KH Plus Pass Tuan',
+    });
+
+    expect(order.provider).toBe('sepay');
+    expect(order.qrType).toBe('image_url');
+    expect(order.orderCode).toMatch(/^KHSUB99999999[A-Z0-9]{4}$/);
+    expect(order.bankInfo?.amount).toBe(19000);
+    expect(order.qrCodeUrl).toContain('amount=19000');
+
+    const webhookRes = sepay.verifyAndParseWebhook(
+      {
+        id: 205,
+        gateway: 'ACB',
+        transferType: 'in',
+        transferAmount: 19000,
+        content: `MBVCB.998877.${order.orderCode}.CT tu VCB`,
+        referenceCode: 'FT2633199999',
+      },
+      'Apikey super-secret-sepay-key',
+    );
+
+    expect(webhookRes.isValid).toBe(true);
+    expect(webhookRes.ignored).toBeUndefined();
+    expect(webhookRes.data?.orderCode).toBe(order.orderCode);
+    expect(webhookRes.data?.amount).toBe(19000);
+    expect(webhookRes.data?.transactionId).toBe('SEPAY_205');
   });
 });

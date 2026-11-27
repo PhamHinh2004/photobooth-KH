@@ -107,6 +107,14 @@ export default function SubscriptionPlansPage() {
   const handleProceedCheckout = async () => {
     if (!selectedPlan || checkingOut) return
 
+    // Khi tạo giao dịch cho gói đang chọn, backend sẽ hủy các phiên pending cũ khác;
+    // xóa khóa idempotency của các gói khác để tránh dùng lại cache đã bị hủy.
+    for (const key of Object.keys(idempotencyMapRef.current)) {
+      if (key !== selectedPlan.id) {
+        delete idempotencyMapRef.current[key]
+      }
+    }
+
     if (!idempotencyMapRef.current[selectedPlan.id]) {
       idempotencyMapRef.current[selectedPlan.id] = generateIdemKey()
     }
@@ -546,7 +554,9 @@ export default function SubscriptionPlansPage() {
               onClick={handleProceedCheckout}
               className="!h-11 !rounded-xl !bg-gradient-to-r !from-fuchsia-600 !to-purple-600 !border-none !font-bold"
             >
-              Tiến hành thanh toán VietQR (SePay)
+              {quote.payment_provider === 'zalopay'
+                ? 'Tiến hành thanh toán ZaloPay'
+                : 'Tiến hành thanh toán VietQR (SePay)'}
             </Button>
           </div>
         ) : null}
@@ -556,6 +566,11 @@ export default function SubscriptionPlansPage() {
         open={checkoutModalOpen}
         checkoutData={checkoutData}
         onClose={() => setCheckoutModalOpen(false)}
+        onExpired={() => {
+          if (checkoutData?.subscription?.plan_id) {
+            delete idempotencyMapRef.current[checkoutData.subscription.plan_id]
+          }
+        }}
         onActivated={() => {
           if (checkoutData?.subscription?.plan_id) {
             delete idempotencyMapRef.current[checkoutData.subscription.plan_id]

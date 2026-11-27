@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button, Modal, Spin, Tag, message } from 'antd'
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CrownOutlined,
+  ExclamationCircleOutlined,
   QrcodeOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
@@ -19,6 +20,7 @@ interface SubscriptionPaymentModalProps {
   checkoutData: CheckoutSubscriptionResponse | null
   onClose: () => void
   onActivated: () => void
+  onExpired?: () => void
 }
 
 const MODE_LABELS: Record<string, { label: string; color: string }> = {
@@ -32,48 +34,105 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
   checkoutData,
   onClose,
   onActivated,
+  onExpired,
 }) => {
   const [timeLeft, setTimeLeft] = useState(0)
   const [checking, setChecking] = useState(false)
   const [simulating, setSimulating] = useState(false)
-  const [confirmed, setConfirmed] = useState(false)
+  const [confirmedSubId, setConfirmedSubId] = useState<string | null>(null)
+  const [expiredState, setExpiredState] = useState<{ subId: string; reason: string } | null>(null)
 
   const subId = checkoutData?.subscription?.id
+  const confirmed = Boolean(subId && confirmedSubId === subId)
+  const expiredReason = subId && expiredState?.subId === subId ? expiredState.reason : null
+
+  const onActivatedRef = useRef(onActivated)
+  const onExpiredRef = useRef(onExpired)
 
   useEffect(() => {
-    setConfirmed(false)
-  }, [subId])
+    onActivatedRef.current = onActivated
+    onExpiredRef.current = onExpired
+  }, [onActivated, onExpired])
 
   useEffect(() => {
     if (!open || !checkoutData?.expires_at || confirmed) return
 
-    const calc = () => {
-      const diff = Math.max(
+    const calcRemaining = () =>
+      Math.max(
         0,
         Math.floor((new Date(checkoutData.expires_at).getTime() - Date.now()) / 1000),
       )
-      setTimeLeft(diff)
-      return diff
-    }
-    calc()
 
-    const timer = setInterval(() => {
-      if (calc() <= 0) clearInterval(timer)
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [open, checkoutData?.expires_at, confirmed])
+    let timer: ReturnType<typeof setInterval> | null = null
+    const initTimer = setTimeout(() => {
+      const diff = calcRemaining()
+      setTimeLeft(diff)
+      if (diff <= 0) {
+        if (subId) {
+          setExpiredState((prev) =>
+            prev?.subId === subId
+              ? prev
+              : {
+                  subId,
+                  reason:
+                    'Đã hết thời gian 15 phút giữ phiên thanh toán. Nếu bạn vừa chuyển khoản xong, hãy bấm "Kiểm tra lại" hoặc đóng để tạo mã QR mới.',
+                },
+          )
+          onExpiredRef.current?.()
+        }
+        return
+      }
+
+      timer = setInterval(() => {
+        const nextDiff = calcRemaining()
+        setTimeLeft(nextDiff)
+        if (nextDiff <= 0) {
+          if (timer) clearInterval(timer)
+          if (subId) {
+            setExpiredState((prev) =>
+              prev?.subId === subId
+                ? prev
+                : {
+                    subId,
+                    reason:
+                      'Đã hết thời gian 15 phút giữ phiên thanh toán. Nếu bạn vừa chuyển khoản xong, hãy bấm "Kiểm tra lại" hoặc đóng để tạo mã QR mới.',
+                  },
+            )
+            onExpiredRef.current?.()
+          }
+        }
+      }, 1000)
+    }, 0)
+
+    return () => {
+      clearTimeout(initTimer)
+      if (timer) clearInterval(timer)
+    }
+  }, [open, checkoutData?.expires_at, confirmed, subId])
 
   useEffect(() => {
-    if (!open || !subId || confirmed) return
+    if (!open || !subId || confirmed || expiredReason) return
 
     const poll = setInterval(async () => {
       try {
         const res = await subscriptionApi.getOrderStatus(subId)
         if (res.is_confirmed) {
           clearInterval(poll)
-          setConfirmed(true)
+          setConfirmedSubId(subId)
           message.success('Kích hoạt gói thành viên thành công!')
-          onActivated()
+          onActivatedRef.current()
+        } else if (
+          res.subscription?.status === 'cancelled' ||
+          res.subscription?.status === 'expired'
+        ) {
+          clearInterval(poll)
+          setExpiredState({
+            subId,
+            reason:
+              res.subscription?.cancel_reason ||
+              'Phiên thanh toán đã bị hủy hoặc hết hạn. Vui lòng tạo mã QR mới.',
+          })
+          onExpiredRef.current?.()
         }
       } catch {
         // silent polling error
@@ -81,7 +140,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
     }, 3000)
 
     return () => clearInterval(poll)
-  }, [open, subId, confirmed, onActivated])
+  }, [open, subId, confirmed, expiredReason])
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60)
@@ -95,9 +154,19 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
     try {
       const res = await subscriptionApi.getOrderStatus(subId)
       if (res.is_confirmed) {
-        setConfirmed(true)
+        setConfirmedSubId(subId)
         message.success('Thanh toán đã được xác nhận! Gói thành viên đã hoạt động.')
-        onActivated()
+        onActivatedRef.current()
+      } else if (
+        res.subscription?.status === 'cancelled' ||
+        res.subscription?.status === 'expired'
+      ) {
+        const reason =
+          res.subscription?.cancel_reason ||
+          'Phiên thanh toán đã bị hủy hoặc hết hạn. Vui lòng đóng và tạo mã mới.'
+        setExpiredState({ subId, reason })
+        onExpiredRef.current?.()
+        message.warning(reason)
       } else {
         message.info(
           isSePay
@@ -134,9 +203,9 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
     try {
       const res = await subscriptionApi.simulateSuccess(subId)
       if (res.success || res.return_code === 1) {
-        setConfirmed(true)
+        setConfirmedSubId(subId)
         message.success('Webhook ZaloPay (HMAC key2) đã xác thực & kích hoạt gói thành công!')
-        onActivated()
+        onActivatedRef.current()
       } else {
         message.error(res.return_message || 'Giả lập thất bại')
       }
@@ -236,6 +305,14 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 Gói thành viên đã được kích hoạt!
               </div>
             </div>
+          ) : expiredReason ? (
+            <div className="py-5 text-center space-y-2.5 max-w-sm">
+              <ExclamationCircleOutlined className="text-4xl text-amber-500" />
+              <div className="text-base font-bold text-slate-900">
+                Phiên thanh toán đã hết hạn hoặc bị hủy
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">{expiredReason}</p>
+            </div>
           ) : (
             <>
               <div className="p-3 bg-white rounded-xl shadow-sm border border-slate-100">
@@ -270,7 +347,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
         </div>
 
         {/* Thông tin chuyển khoản thủ công SePay / ACB */}
-        {!confirmed && isSePay && (
+        {!confirmed && !expiredReason && isSePay && (
           <div className="rounded-2xl bg-sky-50/80 border border-sky-200 p-3.5 text-xs space-y-1.5">
             <div className="font-bold text-sky-900 flex items-center justify-between">
               <span>Thông tin chuyển khoản thủ công</span>
@@ -307,6 +384,26 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 </div>
               </div>
             )}
+            <div className="flex justify-between items-center text-slate-600">
+              <span>Số tiền cần chuyển:</span>
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono font-bold text-[#0057B8]">
+                  {(bank_info?.amount ?? pricing.payable_amount).toLocaleString('vi-VN')} đ
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCopyText(
+                      'số tiền',
+                      String(Math.round(bank_info?.amount ?? pricing.payable_amount)),
+                    )
+                  }
+                  className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded cursor-pointer"
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
             <div className="flex justify-between items-center text-slate-600 pt-1 border-t border-sky-200/70">
               <span>Nội dung CK:</span>
               <div className="flex items-center gap-1.5">
@@ -322,13 +419,30 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 </button>
               </div>
             </div>
+            <p className="text-[11px] text-sky-800/90 pt-0.5 leading-relaxed">
+              * Giữ nguyên <b>nội dung chuyển khoản</b> để hệ thống tự động kích hoạt gói sau 1–2 giây.
+            </p>
           </div>
         )}
 
         {/* Actions */}
         {!confirmed && (
           <div className="space-y-2.5">
-            {isSePay ? (
+            {expiredReason ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Button size="large" loading={checking} onClick={handleManualCheck}>
+                  Kiểm tra lại
+                </Button>
+                <Button
+                  type="primary"
+                  size="large"
+                  onClick={onClose}
+                  className="!bg-[#0057B8] hover:!bg-[#004494] !border-none !font-bold"
+                >
+                  Đóng & tạo mã mới
+                </Button>
+              </div>
+            ) : isSePay ? (
               <Button
                 type="primary"
                 size="large"

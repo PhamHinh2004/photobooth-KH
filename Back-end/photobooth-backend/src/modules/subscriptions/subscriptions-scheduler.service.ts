@@ -45,7 +45,7 @@ export class SubscriptionsSchedulerService {
       for (const hold of staleHolds) {
         hold.status = SubscriptionStatus.CANCELLED;
         hold.cancelled_at = now;
-        hold.cancel_reason = 'Quá hạn 15 phút chờ thanh toán ZaloPay';
+        hold.cancel_reason = 'Quá hạn 15 phút chờ thanh toán';
         await this.userSubRepo.save(hold);
 
         await this.paymentRepo
