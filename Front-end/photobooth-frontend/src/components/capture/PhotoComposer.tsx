@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react"
 import { Spin } from "antd"
 import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
+import { findBaseFrameConfig } from "@/types/frame-aspect-ratio"
 import { loadCorsImage } from "@/utils/imageUrl"
 
 const EMPTY_BACKGROUND_REMOVALS: (string | null)[] = []
@@ -204,7 +205,9 @@ export default function PhotoComposer({
       try {
         // Fallback to base_frames.json if layout from DB is incomplete or for testing "1x4"
         const baseFramesList = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
-        const baseFrame = baseFramesList.find(b => b.id === frame.aspect_ratio || b.id === '1x4')
+        const baseFrame =
+          findBaseFrameConfig(baseFramesList, frame.aspect_ratio) ||
+          baseFramesList.find((b) => b.id === '1x4')
         const layoutToUse = (frame.layout_config && frame.layout_config.slots?.length > 0)
           ? frame.layout_config
           : (baseFrame ? baseFrame.layout_config : null)

@@ -138,6 +138,10 @@ export class FramesController {
       is_booking_only: dto.is_booking_only ?? false,
     });
 
+    if (created.is_active && !created.is_booking_only) {
+      this.eventEmitter.emit('frame.released', { frame: created, actorId: user.id });
+    }
+
     return created;
   }
 
@@ -260,7 +264,7 @@ export class FramesController {
     const updated = await this.framesService.update(id, updateData);
 
     if (dto.is_active !== undefined && existing.is_active !== dto.is_active) {
-      if (dto.is_active) {
+      if (dto.is_active && !updated.is_booking_only) {
         this.eventEmitter.emit('frame.activated', { frame: updated, actorId: user?.id });
       }
     }

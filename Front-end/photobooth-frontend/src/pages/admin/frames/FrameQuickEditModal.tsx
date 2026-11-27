@@ -4,6 +4,7 @@ import { EditOutlined } from '@ant-design/icons';
 import { useMutation } from '@tanstack/react-query';
 import { framesAdminApi, type AdminFrameItem, type UpdateFramePayload } from '@/api/frames.admin.api';
 import type { TypeStyle } from '@/api/type-styles.admin.api';
+import { getAspectRatioSelectOptions } from '@/types/frame-aspect-ratio';
 
 interface FrameQuickEditModalProps {
   frame: AdminFrameItem | null;
@@ -13,17 +14,10 @@ interface FrameQuickEditModalProps {
   onSuccess: () => void;
 }
 
-const aspectRatioOptions = [
-  { label: 'Dải 1x4 (Strip dọc)', value: '1x4' },
-  { label: 'Lưới 2x2 (Grid 4 ảnh)', value: '2x2' },
-  { label: 'Lưới 2x3', value: '2x3' },
-  { label: 'Lưới 3x2', value: '3x2' },
-  { label: 'Lưới 4x2', value: '4x2' },
-  { label: 'Lưới 2x4', value: '2x4' },
-  { label: 'Nhóm 5_3_2', value: '5_3_2' },
-  { label: 'Nhóm 5_2_3', value: '5_2_3' },
-  { label: 'Nhóm 7_4_3', value: '7_4_3' },
-];
+const aspectRatioOptions = getAspectRatioSelectOptions({
+  includeLegacy2x4: true,
+  include3x3: true,
+});
 
 export const FrameQuickEditModal: React.FC<FrameQuickEditModalProps> = ({
   frame,

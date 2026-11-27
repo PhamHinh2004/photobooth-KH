@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import type { Frame } from '@/types/capture.types'
 import baseFramesData from '@/data/base_frames.json'
+import { findBaseFrameConfig } from '@/types/frame-aspect-ratio'
 import './ReviewScreen.css'
 
 interface ReviewScreenProps {
@@ -13,7 +14,7 @@ interface ReviewScreenProps {
 }
 
 function getPhotoGridLayout(frame: Frame, photoCount: number) {
-  const dimensions = /^(\d+)x(\d+)$/i.exec(frame.aspect_ratio.trim())
+  const dimensions = /^(\d+)x(\d+)$/i.exec(frame.aspect_ratio?.trim() ?? '')
   if (dimensions) {
     const columns = Math.max(1, Number(dimensions[1]))
     const rows = Math.max(1, Number(dimensions[2]))
@@ -28,7 +29,7 @@ function getPhotoGridLayout(frame: Frame, photoCount: number) {
   }
 
   const baseFrames = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
-  const baseFrame = baseFrames.find((item) => item.id === frame.aspect_ratio)
+  const baseFrame = findBaseFrameConfig(baseFrames, frame.aspect_ratio)
   const slots = frame.layout_config?.slots?.length
     ? frame.layout_config.slots
     : baseFrame?.layout_config.slots ?? []

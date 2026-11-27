@@ -46,6 +46,11 @@ import {
 import { framesAdminApi, type LayoutConfig, type SlotConfig } from '@/api/frames.admin.api';
 import { typeStylesAdminApi } from '@/api/type-styles.admin.api';
 import {
+  getAspectRatioSelectOptions,
+  normalizeAspectRatio,
+  suggestAspectRatioFromLayout,
+} from '@/types/frame-aspect-ratio';
+import {
   autoPrepare,
   loadFramePixels,
   loadFramePixelsFromUrl,
@@ -278,12 +283,8 @@ export const FrameImportPage: React.FC = () => {
         setPunchedImageObj(null);
       }
 
-      // Tự động gợi ý aspect_ratio theo tỷ lệ
-      const ratio = px.width / px.height;
-      if (ratio < 0.35) setAspectRatio('1x4');
-      else if (ratio < 0.6) setAspectRatio('2x3');
-      else if (ratio < 0.8) setAspectRatio('3x2');
-      else if (ratio < 1.1) setAspectRatio('2x2');
+      // Tự động gợi ý aspect_ratio theo số lượng/bố cục ô slot phát hiện được và tỷ lệ ảnh
+      setAspectRatio(suggestAspectRatioFromLayout(px.width, px.height, res.slots));
 
       if (res.slots.length > 0) {
         message.success(`Đã tự động nhận diện và làm sạch viền ${res.slots.length} ô slot ảnh!`);
@@ -377,12 +378,13 @@ export const FrameImportPage: React.FC = () => {
     const newSlots = presetSlots({
       rows: found.rows,
       cols: found.cols,
+      rowCounts: found.rowCounts,
       canvasWidth,
       canvasHeight,
     });
 
     setSlots(newSlots);
-    setAspectRatio(found.id);
+    setAspectRatio(normalizeAspectRatio(found.id) || found.id);
     setSelectedSlotIndex(null);
     message.success(`Đã áp dụng bố cục ${found.label} (${newSlots.length} ô)`);
   };
@@ -491,13 +493,14 @@ export const FrameImportPage: React.FC = () => {
     };
 
     setIsSaving(true);
+    const normalizedAspectRatio = normalizeAspectRatio(aspectRatio) || aspectRatio;
     try {
       if (editFrameId) {
         // Cập nhật layout frame đã có
         await framesAdminApi.updateFrameLayout(editFrameId, layoutConfig);
         await framesAdminApi.updateFrame(editFrameId, {
           name,
-          aspect_ratio: aspectRatio,
+          aspect_ratio: normalizedAspectRatio,
           session_type_supported: sessionType,
           sort_order: sortOrder,
           is_active: isActive,
@@ -520,7 +523,7 @@ export const FrameImportPage: React.FC = () => {
 
         formData.append('file', fileToSend);
         formData.append('name', name.trim());
-        formData.append('aspect_ratio', aspectRatio);
+        formData.append('aspect_ratio', normalizedAspectRatio);
         formData.append('session_type_supported', sessionType);
         formData.append('sort_order', String(sortOrder));
         formData.append('is_active', 'false');
@@ -1104,14 +1107,7 @@ export const FrameImportPage: React.FC = () => {
                       value={aspectRatio}
                       onChange={setAspectRatio}
                       className="w-full text-xs"
-                      options={[
-                        { label: 'Dải 1×4', value: '1x4' },
-                        { label: 'Lưới 2×2', value: '2x2' },
-                        { label: 'Lưới 2×3', value: '2x3' },
-                        { label: 'Lưới 3×2', value: '3x2' },
-                        { label: 'Lưới 4×2', value: '4x2' },
-                        { label: 'Lưới 2×4', value: '2x4' },
-                      ]}
+                      options={getAspectRatioSelectOptions({ includeLegacy2x4: true, include3x3: true })}
                     />
                   </div>
                   <div>

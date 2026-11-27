@@ -87,9 +87,9 @@ export function assertSlots(layout: LayoutConfig, sessionType?: string): void {
     throw new BadRequestException('Số lượng ô (slots) trong frame phải từ 1 đến 12 ô');
   }
 
-  if (sessionType === 'group' && (slots.length < 2 || slots.length > 6)) {
+  if (sessionType === 'group' && (slots.length < 2 || slots.length > 8)) {
     throw new BadRequestException(
-      `Frame chụp nhóm (group) yêu cầu từ 2 đến 6 ô slot ảnh (hiện tại có ${slots.length} ô)`,
+      `Frame chụp nhóm (group) yêu cầu từ 2 đến 8 ô slot ảnh (hiện tại có ${slots.length} ô)`,
     );
   }
 

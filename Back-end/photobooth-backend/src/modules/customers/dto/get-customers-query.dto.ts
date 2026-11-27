@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { TransformOptionalBoolean } from '../../../common/transformers/boolean.transform';
 import { Gender } from '../../../common/enums/gender.enum';
 
 export class GetCustomersQueryDto {
@@ -24,7 +25,7 @@ export class GetCustomersQueryDto {
   gender?: Gender;
 
   @IsOptional()
-  @Type(() => Boolean)
+  @TransformOptionalBoolean(true)
   @IsBoolean()
   hasAccount?: boolean;
 

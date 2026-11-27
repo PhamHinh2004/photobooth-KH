@@ -44,7 +44,7 @@ export default function PackageSelector({
     { key: 'all', label: 'Tất cả gói' },
     { key: 'strip', label: 'Strip Dải Dài (1x4, 2x2)' },
     { key: 'grid', label: 'Khung Vuông / Đôi' },
-    { key: 'large', label: 'Khung Lớn (8 ảnh)' },
+    { key: 'large', label: 'Khung Lớn (5-8 ảnh)' },
   ]
 
   const filteredPackages = options.filter((p) => {
@@ -62,10 +62,18 @@ export default function PackageSelector({
   const selectedoption = options.find((p) => p.id === selectedId) || options[0]
 
   const getOrientationLabel = (option: PackageOption) => {
-    if ((option as any).orientation === 'vertical' || option.id === '1x4' || option.id === '2x3' || option.id === '2x4') {
+    if (option.orientation === 'vertical' || option.id === '1x4' || option.id === '2x3' || option.id === '2x4') {
       return 'KÍCH THƯỚC: CHIỀU DỌC'
     }
-    if ((option as any).orientation === 'horizontal' || option.id === '3x2' || option.id === '4x2') {
+    if (
+      option.orientation === 'horizontal' ||
+      option.id === '3x2' ||
+      option.id === '4x2' ||
+      option.id === '5_3_2' ||
+      option.id === '5_2_3' ||
+      option.id === '7_4_3' ||
+      option.id === '7_3_4'
+    ) {
       return 'KÍCH THƯỚC: CHIỀU NGANG'
     }
     return 'KÍCH THƯỚC: CÂN BẰNG'
