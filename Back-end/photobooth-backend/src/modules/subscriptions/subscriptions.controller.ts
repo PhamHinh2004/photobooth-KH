@@ -90,7 +90,7 @@ export class SubscriptionsController {
   })
   @ApiOperation({
     summary:
-      'Khởi tạo giao dịch ZaloPay cho gói thuê bao (bảo vệ bởi Redis Distributed Lock + Idempotency-Key)',
+      'Khởi tạo giao dịch thanh toán (SePay VietQR / ZaloPay) cho gói thuê bao (bảo vệ bởi Redis Distributed Lock + Idempotency-Key)',
   })
   async checkout(
     @CurrentUser() account: Account,

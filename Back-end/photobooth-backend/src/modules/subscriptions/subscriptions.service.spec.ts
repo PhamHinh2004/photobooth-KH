@@ -158,4 +158,155 @@ describe('SubscriptionsService Billing Math (NEW, EXTEND Time-Stacking, UPGRADE 
       service.computeSubscriptionQuote(plus30dPlan, activePro, now),
     ).toThrow(BadRequestException);
   });
+
+  it('bỏ qua cache idempotency nếu đơn pending cũ đã bị hủy và tạo lệnh SePay mới', async () => {
+    const staleCached = {
+      subscription: { id: 'sub-cancelled-1', status: SubscriptionStatus.PENDING_PAYMENT },
+      order_code: 'KHSUBSTALE1111',
+      payment_provider: 'sepay',
+    };
+    const invalidateIdempotency = jest.fn().mockResolvedValue(undefined);
+    const redisLock = {
+      checkIdempotency: jest.fn().mockResolvedValue(staleCached),
+      invalidateIdempotency,
+      withLock: jest.fn(async (_k: string, _ttl: number, _msg: string, work: any) =>
+        work({ isFallback: false }),
+      ),
+      saveIdempotency: jest.fn().mockResolvedValue(undefined),
+    };
+    const userSubRepo = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce({ id: 'sub-cancelled-1', status: SubscriptionStatus.CANCELLED })
+        .mockResolvedValueOnce(null),
+    };
+    const planRepo = { findOne: jest.fn().mockResolvedValue(plus30dPlan) };
+    const paymentGateway = {
+      getActiveProviderName: jest.fn().mockReturnValue('sepay'),
+      createOrder: jest.fn().mockResolvedValue({
+        provider: 'sepay',
+        orderCode: 'KHSUBFRESH2222',
+        orderUrl: 'https://qr.sepay.vn/img?des=KHSUBFRESH2222',
+        qrCodeUrl: 'https://qr.sepay.vn/img?des=KHSUBFRESH2222',
+        qrType: 'image_url',
+        bankInfo: {
+          bank_code: 'ACB',
+          bank_name: 'ACB',
+          account_number: 'LOCSPAY000342537',
+          account_name: 'DUONG THE KHANH',
+          transfer_content: 'KHSUBFRESH2222',
+          amount: 49000,
+          qr_image_url: 'https://qr.sepay.vn/img?des=KHSUBFRESH2222',
+        },
+      }),
+    };
+    const dataSource = {
+      transaction: jest.fn(async (cb: any) => {
+        const manager = {
+          find: jest.fn().mockResolvedValue([]),
+          create: jest.fn((_cls: any, entity: any) => entity),
+          save: jest.fn(async (_cls: any, entity: any) => ({ id: 'pay-new-1', ...entity })),
+        };
+        return cb(manager);
+      }),
+    };
+
+    const checkoutService = new SubscriptionsService(
+      planRepo as any,
+      userSubRepo as any,
+      {} as any,
+      {} as any,
+      redisLock as any,
+      {} as any,
+      { emit: jest.fn() } as any,
+      dataSource as any,
+      paymentGateway as any,
+    );
+
+    const res = await checkoutService.checkoutSubscription(
+      { id: 'acc-1', username: 'khanh' } as any,
+      plus30dPlan.id,
+      'idem-key-1',
+    );
+
+    expect(invalidateIdempotency).toHaveBeenCalledWith('sub_checkout', 'acc-1', 'idem-key-1');
+    expect(paymentGateway.createOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ targetType: 'subscription', amount: 49000 }),
+    );
+    expect(res.payment_provider).toBe('sepay');
+    expect(res.order_code).toBe('KHSUBFRESH2222');
+    expect(res.idempotent_replayed).toBeUndefined();
+  });
+
+  it('chặn hạ cấp gói khi nhận webhook trễ của gói thấp hơn trong lúc gói Pro đang active', async () => {
+    const lockedPayment: any = {
+      id: 'pay-late-plus',
+      subscription_id: 'sub-late-plus',
+      status: 'pending',
+      metadata: {},
+    };
+    const latePlusSub: any = {
+      id: 'sub-late-plus',
+      account_id: 'acc-1',
+      plan_id: plus30dPlan.id,
+      tier: SubscriptionTier.PLUS,
+      status: SubscriptionStatus.PENDING_PAYMENT,
+    };
+    const activeProSub: any = {
+      id: 'sub-active-pro',
+      account_id: 'acc-1',
+      plan_id: pro30dPlan.id,
+      tier: SubscriptionTier.PRO,
+      status: SubscriptionStatus.ACTIVE,
+      current_period_end: new Date(Date.now() + 20 * 24 * 60 * 60 * 1000),
+    };
+
+    const manager = {
+      createQueryBuilder: jest
+        .fn()
+        .mockReturnValueOnce({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          getOne: jest.fn().mockResolvedValue(lockedPayment),
+        })
+        .mockReturnValueOnce({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          getOne: jest.fn().mockResolvedValue(latePlusSub),
+        })
+        .mockReturnValueOnce({
+          setLock: jest.fn().mockReturnThis(),
+          where: jest.fn().mockReturnThis(),
+          getOne: jest.fn().mockResolvedValue(activeProSub),
+        }),
+      findOneBy: jest.fn().mockResolvedValue(plus30dPlan),
+      save: jest.fn(async (_cls: any, entity: any) => entity),
+    };
+
+    const eventEmitter = { emit: jest.fn() };
+    const redisLock = { invalidateTierCache: jest.fn() };
+    const svc = new SubscriptionsService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      redisLock as any,
+      {} as any,
+      eventEmitter as any,
+      { transaction: jest.fn(async (cb: any) => cb(manager)) } as any,
+    );
+
+    const out = await svc.fulfillSubscriptionPayment('pay-late-plus', 'SEPAY_999');
+
+    expect(out.activated.id).toBe('sub-active-pro');
+    expect(activeProSub.status).toBe(SubscriptionStatus.ACTIVE);
+    expect(latePlusSub.status).toBe(SubscriptionStatus.CANCELLED);
+    expect(lockedPayment.status).toBe('paid');
+    expect(lockedPayment.metadata?.blocked_reason).toBe('HIGHER_TIER_ALREADY_ACTIVE');
+    expect(eventEmitter.emit).toHaveBeenCalledWith(
+      'admin.booking_alert',
+      expect.objectContaining({ type: 'SUBSCRIPTION_CONFLICT_REFUND' }),
+    );
+    expect(redisLock.invalidateTierCache).not.toHaveBeenCalled();
+  });
 });

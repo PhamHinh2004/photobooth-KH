@@ -58,6 +58,7 @@ export interface SubscriptionQuoteResponse {
   mode: 'NEW' | 'EXTEND' | 'UPGRADE';
   plan: SubscriptionPlan;
   current_tier: SubscriptionTier;
+  payment_provider?: 'sepay' | 'zalopay';
   base_price: number;
   prorated_credit: number;
   unused_days: number;

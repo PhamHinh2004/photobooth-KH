@@ -81,7 +81,7 @@ export interface CheckoutSubscriptionResult {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const HOLD_MINUTES = 15;
-const MIN_ZALOPAY_AMOUNT = 1000;
+const MIN_PAYMENT_AMOUNT = 1000;
 
 @Injectable()
 export class SubscriptionsService implements OnModuleInit {
@@ -285,9 +285,9 @@ export class SubscriptionsService implements OnModuleInit {
 
     const unusedRatio = Math.min(1, remainingMs / totalOldCycleMs);
     const rawCredit = Math.floor(oldPlanPrice * unusedRatio);
-    const maxAllowedCredit = Math.max(0, basePrice - MIN_ZALOPAY_AMOUNT);
+    const maxAllowedCredit = Math.max(0, basePrice - MIN_PAYMENT_AMOUNT);
     const proratedCredit = Math.min(rawCredit, maxAllowedCredit);
-    const payableAmount = Math.max(MIN_ZALOPAY_AMOUNT, basePrice - proratedCredit);
+    const payableAmount = Math.max(MIN_PAYMENT_AMOUNT, basePrice - proratedCredit);
 
     return {
       mode: 'UPGRADE',
@@ -471,6 +471,7 @@ export class SubscriptionsService implements OnModuleInit {
       mode: quote.mode,
       plan,
       current_tier: quote.current_tier,
+      payment_provider: this.paymentGateway?.getActiveProviderName() || 'zalopay',
       base_price: quote.base_price,
       prorated_credit: quote.prorated_credit,
       unused_days: quote.unused_days,
@@ -480,9 +481,59 @@ export class SubscriptionsService implements OnModuleInit {
     };
   }
 
+  private async resolveValidCachedCheckout(
+    accountId: string,
+    idempotencyKey: string | undefined,
+    planId: string,
+  ): Promise<CheckoutSubscriptionResult | null> {
+    const cachedResult = await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
+      'sub_checkout',
+      accountId,
+      idempotencyKey,
+      { planId },
+    );
+    if (!cachedResult) {
+      return null;
+    }
+
+    const subId = cachedResult.subscription?.id;
+    if (!subId) {
+      return { ...cachedResult, idempotent_replayed: true };
+    }
+
+    const dbSub = await this.userSubRepo.findOne({ where: { id: subId } });
+    const isExpiredPending =
+      dbSub?.status === SubscriptionStatus.PENDING_PAYMENT &&
+      dbSub.expires_hold_at &&
+      new Date(dbSub.expires_hold_at).getTime() <= Date.now();
+
+    if (
+      !dbSub ||
+      dbSub.status === SubscriptionStatus.CANCELLED ||
+      dbSub.status === SubscriptionStatus.EXPIRED ||
+      isExpiredPending
+    ) {
+      await this.redisLock.invalidateIdempotency(
+        'sub_checkout',
+        accountId,
+        idempotencyKey,
+      );
+      return null;
+    }
+
+    return {
+      ...cachedResult,
+      subscription: {
+        ...cachedResult.subscription,
+        status: dbSub.status,
+      },
+      idempotent_replayed: true,
+    };
+  }
+
   /**
-   * Khởi tạo giao dịch thanh toán Gói thuê bao qua ZaloPay:
-   * - Lớp 1: Redis Idempotency-Key (chặn click lặp tuần tự trong 15 phút)
+   * Khởi tạo giao dịch thanh toán Gói thuê bao qua Payment Gateway đang kích hoạt (SePay VietQR / ZaloPay):
+   * - Lớp 1: Redis Idempotency-Key (chặn click lặp tuần tự trong 15 phút, tự bỏ qua cache đã bị hủy/hết hạn)
    * - Lớp 2: Redis Distributed Mutex Lock với Atomic Lua Script (chặn Double-Click cùng mili-giây)
    * - Lớp 3: PostgreSQL Transaction + Advisory Lock fallback
    */
@@ -494,14 +545,13 @@ export class SubscriptionsService implements OnModuleInit {
     const accountId = account.id!;
 
     // 1. Kiểm tra Idempotency Cache trước khi chiếm lock
-    const cachedResult = await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
-      'sub_checkout',
+    const cachedResult = await this.resolveValidCachedCheckout(
       accountId,
       idempotencyKey,
-      { planId },
+      planId,
     );
     if (cachedResult) {
-      return { ...cachedResult, idempotent_replayed: true };
+      return cachedResult;
     }
 
     const lockKey = `lock:sub:checkout:${accountId}`;
@@ -511,15 +561,13 @@ export class SubscriptionsService implements OnModuleInit {
       'Hệ thống đang khởi tạo mã thanh toán cho tài khoản của bạn. Vui lòng không bấm lặp nhiều lần.',
       async ({ isFallback }) => {
         // Kiểm tra lại Idempotency sau khi vào vùng khóa (Double-Checked Locking)
-        const doubleCheck =
-          await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
-            'sub_checkout',
-            accountId,
-            idempotencyKey,
-            { planId },
-          );
+        const doubleCheck = await this.resolveValidCachedCheckout(
+          accountId,
+          idempotencyKey,
+          planId,
+        );
         if (doubleCheck) {
-          return { ...doubleCheck, idempotent_replayed: true };
+          return doubleCheck;
         }
 
         const plan = await this.planRepo.findOne({
@@ -686,12 +734,12 @@ export class SubscriptionsService implements OnModuleInit {
   }
 
   /**
-   * Kích hoạt Gói Thuê Bao nguyên tử (ACID + Pessimistic Write Lock) từ ZaloPay Webhook Callback.
+   * Kích hoạt Gói Thuê Bao nguyên tử (ACID + Pessimistic Write Lock) từ Webhook Callback (SePay VietQR / ZaloPay).
    * Xử lý đầy đủ cả 3 kịch bản: Mua mới (NEW), Gia hạn cộng dồn (EXTEND) và Nâng cấp giữa kỳ (UPGRADE).
    */
   async fulfillSubscriptionPayment(
     paymentId: string,
-    zpTransId: string,
+    transactionId: string,
   ): Promise<{ activated: UserSubscription; mode: CheckoutMode }> {
     const result = await this.dataSource.transaction(async (manager) => {
       // 1. Khóa dòng Payment chống race condition khi Webhook bắn lặp
@@ -735,6 +783,7 @@ export class SubscriptionsService implements OnModuleInit {
           activated: targetSub,
           mode: (lockedPayment.metadata?.checkout_mode as CheckoutMode) || 'NEW',
           alreadyProcessed: true,
+          blockedDowngrade: false,
         };
       }
 
@@ -750,73 +799,87 @@ export class SubscriptionsService implements OnModuleInit {
 
       const now = new Date();
       const addMs = plan.duration_days * MS_PER_DAY;
-      let resolvedMode: CheckoutMode = 'NEW';
-      let activatedSub: UserSubscription;
-
-      if (
+      const isExistingStillValid = Boolean(
         existingActive &&
-        existingActive.current_period_end &&
-        new Date(existingActive.current_period_end).getTime() > now.getTime()
-      ) {
+          existingActive.current_period_end &&
+          new Date(existingActive.current_period_end).getTime() > now.getTime(),
+      );
+
+      let resolvedMode: CheckoutMode = 'NEW';
+      let periodStart = now;
+      let periodEnd = new Date(now.getTime() + addMs);
+
+      if (isExistingStillValid && existingActive) {
         const curRank = TIER_RANK[existingActive.tier] ?? 0;
         const newRank = TIER_RANK[plan.tier] ?? 0;
+
+        // Chặn hạ cấp ngoài ý muốn nếu nhận webhook trễ của đơn gói thấp sau khi user đã nâng cấp gói cao hơn
+        if (newRank < curRank) {
+          this.logger.warn(
+            `[Subscriptions] Chặn hạ cấp khi nhận thanh toán trễ (${plan.tier}) trong lúc gói ${existingActive.tier} đang hoạt động (sub=${targetSub.id}).`,
+          );
+
+          lockedPayment.status = PaymentStatus.PAID;
+          lockedPayment.paid_at = now;
+          lockedPayment.transaction_id = String(transactionId);
+          lockedPayment.metadata = {
+            ...(lockedPayment.metadata || {}),
+            fulfilled_mode: 'BLOCKED_DOWNGRADE',
+            blocked_reason: 'HIGHER_TIER_ALREADY_ACTIVE',
+            active_tier: existingActive.tier,
+          };
+          await manager.save(Payment, lockedPayment);
+
+          if (targetSub.status === SubscriptionStatus.PENDING_PAYMENT) {
+            targetSub.status = SubscriptionStatus.CANCELLED;
+            targetSub.cancelled_at = now;
+            targetSub.expires_hold_at = null;
+            targetSub.cancel_reason =
+              'Thanh toán trễ khi tài khoản đã có gói hạng cao hơn đang hoạt động';
+            await manager.save(UserSubscription, targetSub);
+          }
+
+          return {
+            activated: existingActive,
+            mode: 'UPGRADE' as CheckoutMode,
+            alreadyProcessed: true,
+            blockedDowngrade: true,
+            payment: lockedPayment,
+            planName: plan.name,
+          };
+        }
+
+        // Đóng gói cũ sang SUPERSEDED trước khi bật gói mới sang ACTIVE (tuân thủ Partial Unique Index)
+        existingActive.status = SubscriptionStatus.SUPERSEDED;
+        await manager.save(UserSubscription, existingActive);
 
         if (newRank === curRank) {
           // TIME-STACKING: Cộng nối tiếp ngày vào sau current_period_end cũ
           resolvedMode = 'EXTEND';
-          const stackedEnd = new Date(
-            new Date(existingActive.current_period_end).getTime() + addMs,
+          periodStart = existingActive.current_period_start || now;
+          periodEnd = new Date(
+            new Date(existingActive.current_period_end!).getTime() + addMs,
           );
-
-          // Đóng bản ghi pending trung gian và cộng thẳng kỳ hạn vào bản ghi ACTIVE hiện hữu
-          // (hoặc thay thế sang bản ghi mới sau khi chuyển bản ghi cũ sang SUPERSEDED để lưu đầy đủ lịch sử)
-          existingActive.status = SubscriptionStatus.SUPERSEDED;
-          await manager.save(UserSubscription, existingActive);
-
-          targetSub.status = SubscriptionStatus.ACTIVE;
-          targetSub.tier = plan.tier;
-          targetSub.current_period_start =
-            existingActive.current_period_start || now;
-          targetSub.current_period_end = stackedEnd;
-          targetSub.cancel_at_period_end = false;
-          targetSub.expires_hold_at = null;
-          targetSub.expiring_notified = false;
-          activatedSub = await manager.save(UserSubscription, targetSub);
         } else {
-          // UPGRADE PRORATION: Đóng gói cũ sang SUPERSEDED trước khi bật gói mới sang ACTIVE (tuân thủ Partial Unique Index)
           resolvedMode = 'UPGRADE';
-          existingActive.status = SubscriptionStatus.SUPERSEDED;
-          await manager.save(UserSubscription, existingActive);
-
-          targetSub.status = SubscriptionStatus.ACTIVE;
-          targetSub.tier = plan.tier;
-          targetSub.current_period_start = now;
-          targetSub.current_period_end = new Date(now.getTime() + addMs);
-          targetSub.cancel_at_period_end = false;
-          targetSub.expires_hold_at = null;
-          targetSub.expiring_notified = false;
-          activatedSub = await manager.save(UserSubscription, targetSub);
         }
-      } else {
-        if (existingActive) {
-          existingActive.status = SubscriptionStatus.EXPIRED;
-          await manager.save(UserSubscription, existingActive);
-        }
-
-        resolvedMode = 'NEW';
-        targetSub.status = SubscriptionStatus.ACTIVE;
-        targetSub.tier = plan.tier;
-        targetSub.current_period_start = now;
-        targetSub.current_period_end = new Date(now.getTime() + addMs);
-        targetSub.cancel_at_period_end = false;
-        targetSub.expires_hold_at = null;
-        targetSub.expiring_notified = false;
-        activatedSub = await manager.save(UserSubscription, targetSub);
+      } else if (existingActive) {
+        existingActive.status = SubscriptionStatus.EXPIRED;
+        await manager.save(UserSubscription, existingActive);
       }
+
+      targetSub.status = SubscriptionStatus.ACTIVE;
+      targetSub.tier = plan.tier;
+      targetSub.current_period_start = periodStart;
+      targetSub.current_period_end = periodEnd;
+      targetSub.cancel_at_period_end = false;
+      targetSub.expires_hold_at = null;
+      targetSub.expiring_notified = false;
+      const activatedSub = await manager.save(UserSubscription, targetSub);
 
       lockedPayment.status = PaymentStatus.PAID;
       lockedPayment.paid_at = now;
-      lockedPayment.transaction_id = String(zpTransId);
+      lockedPayment.transaction_id = String(transactionId);
       lockedPayment.metadata = {
         ...(lockedPayment.metadata || {}),
         fulfilled_mode: resolvedMode,
@@ -829,9 +892,19 @@ export class SubscriptionsService implements OnModuleInit {
         activated: activatedSub,
         mode: resolvedMode,
         alreadyProcessed: false,
+        blockedDowngrade: false,
         payment: lockedPayment,
       };
     });
+
+    if (result.blockedDowngrade) {
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'SUBSCRIPTION_CONFLICT_REFUND',
+        subscription_id: result.payment?.subscription_id,
+        message: `Khách thanh toán trễ gói ${result.planName || ''} sau khi đã kích hoạt hạng cao hơn (${result.activated.tier.toUpperCase()}). Vui lòng kiểm tra đối soát/hoàn tiền.`,
+      });
+      return { activated: result.activated, mode: result.mode };
+    }
 
     // Xóa ngay cache hạng cũ trên Redis để quyền lợi có hiệu lực tức thì
     await this.redisLock.invalidateTierCache(result.activated.account_id);
