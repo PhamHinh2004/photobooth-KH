@@ -268,7 +268,7 @@ interface FilterScreenProps {
   enableBackgroundRemoval?: boolean
   initialDraft?: PhotoEditorDraft
   onDraftChange?: (draft: PhotoEditorDraft, urls: string[]) => void
-  onBack: () => void
+  onBack?: () => void
   onNext: (processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, filter: FilterPreset) => void
 }
 
@@ -1998,15 +1998,17 @@ export default function FilterScreen({
       </div>
 
       {/* ── 3. Bottom Action Buttons matching ReviewScreen & FrameSelector ── */}
-      <div className="mt-8 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-6 py-3 rounded-full bg-white border border-gray-200 text-gray-700 font-bold text-sm shadow-sm hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer"
-        >
-          <span>←</span>
-          <span>QUAY LẠI</span>
-        </button>
+      <div className={`mt-8 flex items-center ${onBack ? 'justify-between' : 'justify-end'}`}>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-6 py-3 rounded-full bg-white border border-gray-200 text-gray-700 font-bold text-sm shadow-sm hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <span>←</span>
+            <span>QUAY LẠI</span>
+          </button>
+        )}
 
         <button
           type="button"

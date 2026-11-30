@@ -3,22 +3,33 @@ import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
-import { joinLivekit } from '../media/useLiveKitRoom';
 import { roomsApi } from '../api/rooms.api';
 import { Alert, Button, Typography, message, Card, Radio, Modal, Spin } from 'antd';
-import { UserOutlined, ArrowLeftOutlined } from '@ant-design/icons';
+import { UserOutlined, ArrowLeftOutlined, AudioOutlined, AudioMutedOutlined } from '@ant-design/icons';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
+import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
+import { normalizeVoiceEndReason, useGroupVoice, type ParticipantVoiceState } from '../voice/GroupVoiceContext';
 import { Room, type RoomEditPolicy } from '../types';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
-import { LiveKitRoom, ParticipantTile, useTracks } from '@livekit/components-react';
+import { ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
-import { Track, type Room as LiveKitRoomClient } from 'livekit-client';
+import { Track } from 'livekit-client';
 import { QRCodeSVG } from 'qrcode.react';
 
 const { Title, Text } = Typography;
 
-function LobbyStage({ participants, maxParticipants }: { participants: Participant[]; maxParticipants: number }) {
+function LobbyStage({
+  participants,
+  maxParticipants,
+  participantVoiceMap,
+  voiceEnded,
+}: {
+  participants: Participant[];
+  maxParticipants: number;
+  participantVoiceMap: Record<string, ParticipantVoiceState>;
+  voiceEnded: boolean;
+}) {
   const tracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false }
@@ -35,15 +46,34 @@ function LobbyStage({ participants, maxParticipants }: { participants: Participa
             item.participant.identity.startsWith(`${participant.account_id}:`)
           ),
         );
+        const voice = participant ? participantVoiceMap[participant.account_id] : undefined;
+        const micOn = Boolean(voice?.micOn && !voiceEnded);
+        const speaking = Boolean(voice?.speaking && !voiceEnded);
 
         return (
-          <div key={slotIndex} className="relative min-h-0 min-w-0 overflow-hidden rounded-xl border border-white/15 bg-slate-800">
+          <div
+            key={slotIndex}
+            className={`relative min-h-0 min-w-0 overflow-hidden rounded-xl border bg-slate-800 ${
+              speaking ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-white/15'
+            }`}
+          >
             {track ? (
               <ParticipantTile trackRef={track} className="h-full w-full" />
             ) : (
               <div className="flex h-full min-h-24 flex-col items-center justify-center gap-2 text-center text-slate-400">
                 <UserOutlined className="text-2xl" />
                 <span className="px-2 text-xs">{participant ? 'Đang kết nối camera...' : `Đang chờ người ${slotIndex + 1}`}</span>
+              </div>
+            )}
+            {participant && (
+              <div
+                className={`absolute top-2 right-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                  micOn ? 'bg-emerald-600/90 text-white' : 'bg-black/65 text-slate-200'
+                }`}
+                title={micOn ? 'Mic đang bật' : 'Mic đang tắt'}
+              >
+                {micOn ? <AudioOutlined /> : <AudioMutedOutlined />}
+                <span>{speaking ? 'Đang nói' : micOn ? 'Mic bật' : 'Mic tắt'}</span>
               </div>
             )}
             <div className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded bg-black/60 px-2 py-1 text-xs text-white">
@@ -62,14 +92,20 @@ export default function GroupLobbyPage() {
   const { currentRoom, setCurrentRoom } = useGroupCaptureStore();
   const { user } = useAuthStore();
 
-  const [livekitRoom, setLivekitRoom] = useState<LiveKitRoomClient | null>(null);
+  const {
+    livekitRoom,
+    participantVoiceMap,
+    voiceEnded,
+    ensureConnected,
+    endVoiceSession,
+    disconnectRoom,
+  } = useGroupVoice();
   const [savingEditPolicy, setSavingEditPolicy] = useState(false);
   const [openingStudio, setOpeningStudio] = useState(false);
   const [leavingLobby, setLeavingLobby] = useState(false);
   const [lobbyRemainingSeconds, setLobbyRemainingSeconds] = useState<number | null>(null);
   const [isLobbyExpired, setIsLobbyExpired] = useState(false);
   const expirationRedirectRef = useRef<number | null>(null);
-  const livekitRoomRef = useRef<LiveKitRoomClient | null>(null);
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const isAllReady = currentRoom?.participants?.length === currentRoom?.max_participants &&
@@ -93,16 +129,15 @@ export default function GroupLobbyPage() {
 
   const handleLobbyExpired = useCallback(() => {
     setIsLobbyExpired(true);
-    livekitRoomRef.current?.disconnect();
-    livekitRoomRef.current = null;
-    setLivekitRoom(null);
+    void endVoiceSession('room_expired');
+    disconnectRoom();
     if (expirationRedirectRef.current === null) {
       message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
       expirationRedirectRef.current = window.setTimeout(() => {
         navigate('/group/new', { replace: true });
       }, 3000);
     }
-  }, [navigate]);
+  }, [disconnectRoom, endVoiceSession, navigate]);
 
   useEffect(() => {
     const deadline = currentRoom?.lobby_expires_at;
@@ -147,7 +182,6 @@ export default function GroupLobbyPage() {
 
   useEffect(() => {
     let sk: Socket | null = null;
-    let lk: LiveKitRoomClient | null = null;
     let pollInterval: any;
     let isCancelled = false;
 
@@ -163,6 +197,17 @@ export default function GroupLobbyPage() {
 
         if (room.status === 'expired') {
           handleLobbyExpired();
+          return;
+        }
+        if (room.status === 'completed') {
+          navigate(`/group/${code}/result`, { replace: true });
+          return;
+        }
+        if (room.status === 'post_production') {
+          navigate(
+            room.edit_policy === 'collaborative' ? `/group/${code}/shared-edit` : `/group/${code}/studio`,
+            { replace: true },
+          );
           return;
         }
 
@@ -197,31 +242,31 @@ export default function GroupLobbyPage() {
         });
 
         sk.on('room:studio_opened', () => {
-          if (!isCancelled) navigate(`/group/${code}/studio`);
+          if (!isCancelled) navigate(`/group/${code}/studio`, { replace: true });
         });
 
         sk.on('room:expired', () => {
           if (!isCancelled) handleLobbyExpired();
         });
 
-        try {
-          const newLk = await joinLivekit(room.id);
-          if (isCancelled) {
-            newLk.disconnect();
-            return;
+        sk.on('room:voice_ended', (payload?: { reason?: string }) => {
+          if (!isCancelled) {
+            void endVoiceSession(normalizeVoiceEndReason(payload?.reason));
           }
-          lk = newLk;
-          livekitRoomRef.current = newLk;
-          setLivekitRoom(lk);
-          // Auto set ready when camera is on
+        });
+
+        try {
+          const joinedRoom = await ensureConnected(room, { enableCamera: true });
+          if (isCancelled || !joinedRoom) return;
+          // Auto set ready when camera is on (mic permission is optional)
           await roomsApi.ready(room.id);
           if (!isCancelled) {
             roomsApi.getByCode(code).then((r) => {
               if (!isCancelled) setCurrentRoom(r);
             });
           }
-        } catch (e) {
-          if (!isCancelled) message.error('Vui lòng cấp quyền camera/mic');
+        } catch {
+          if (!isCancelled) message.error('Vui lòng cấp quyền camera để sẵn sàng chụp nhóm');
         }
 
         // Poll room status since ready/left events might be missing
@@ -238,8 +283,15 @@ export default function GroupLobbyPage() {
               handleLobbyExpired();
               return;
             }
-            if (r.status === 'waiting' || r.status === 'countdown' || r.status === 'capturing') {
-              navigate(`/group/${code}/studio`);
+            if (r.status === 'completed') {
+              navigate(`/group/${code}/result`, { replace: true });
+            } else if (r.status === 'post_production') {
+              navigate(
+                r.edit_policy === 'collaborative' ? `/group/${code}/shared-edit` : `/group/${code}/studio`,
+                { replace: true },
+              );
+            } else if (r.status === 'waiting' || r.status === 'countdown' || r.status === 'capturing') {
+              navigate(`/group/${code}/studio`, { replace: true });
             }
           } catch (e) { }
         }, 3000);
@@ -254,15 +306,13 @@ export default function GroupLobbyPage() {
     return () => {
       isCancelled = true;
       if (sk) sk.disconnect();
-      if (lk) lk.disconnect();
-      if (livekitRoomRef.current === lk) livekitRoomRef.current = null;
       if (pollInterval) clearInterval(pollInterval);
       if (expirationRedirectRef.current !== null) {
         window.clearTimeout(expirationRedirectRef.current);
         expirationRedirectRef.current = null;
       }
     };
-  }, [code, handleLobbyExpired, navigate, setCurrentRoom]);
+  }, [code, endVoiceSession, ensureConnected, handleLobbyExpired, navigate, setCurrentRoom]);
 
   useEffect(() => () => {
     if (expirationRedirectRef.current !== null) {
@@ -286,6 +336,7 @@ export default function GroupLobbyPage() {
     setLeavingLobby(true);
     try {
       await roomsApi.leaveLobby(currentRoom.id);
+      disconnectRoom();
       blocker.proceed?.();
     } catch (error) {
       message.error(error instanceof Error ? error.message : 'Không thể cập nhật trạng thái phòng chờ');
@@ -389,14 +440,27 @@ export default function GroupLobbyPage() {
               Sức chứa: {currentRoom.participants?.length || 0}/{currentRoom.max_participants}
             </div>
             <ul className="space-y-2">
-              {currentRoom.participants?.map(p => (
-                <li key={p.id} className="flex justify-between items-center bg-gray-50 p-2 rounded">
-                  <span>{p.account.username} {p.is_host ? '(Host)' : ''}</span>
-                  <span className={`text-xs ${p.status === 'ready' ? 'text-green-600' : 'text-orange-500'}`}>
-                    {p.status === 'ready' ? 'Sẵn sàng' : 'Chờ...'}
-                  </span>
-                </li>
-              ))}
+              {currentRoom.participants?.map((p) => {
+                const voice = participantVoiceMap[p.account_id];
+                const memberMicOn = Boolean(voice?.micOn && !voiceEnded);
+                return (
+                  <li key={p.id} className="flex justify-between items-center bg-gray-50 p-2 rounded gap-2">
+                    <span className="truncate">{p.account.username} {p.is_host ? '(Host)' : ''}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`text-xs ${memberMicOn ? 'text-emerald-600' : 'text-slate-400'}`}
+                        title={memberMicOn ? 'Mic đang bật' : 'Mic đang tắt'}
+                        aria-label={memberMicOn ? 'Mic đang bật' : 'Mic đang tắt'}
+                      >
+                        {memberMicOn ? <AudioOutlined /> : <AudioMutedOutlined />}
+                      </span>
+                      <span className={`text-xs ${p.status === 'ready' ? 'text-green-600' : 'text-orange-500'}`}>
+                        {p.status === 'ready' ? 'Sẵn sàng' : 'Chờ...'}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </Card>
 
@@ -436,13 +500,17 @@ export default function GroupLobbyPage() {
           )}
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-2 space-y-4">
+          <GroupVoiceControlBar participants={currentRoom.participants ?? []} />
           <Card title="Khung Trực Tiếp" size="small" className="min-h-[400px]">
             {livekitRoom ? (
-              <div className="h-[400px] w-full rounded-lg overflow-hidden bg-black">
-                <LiveKitRoom room={livekitRoom} serverUrl={undefined} token={undefined}>
-                  <LobbyStage participants={currentRoom.participants ?? []} maxParticipants={currentRoom.max_participants} />
-                </LiveKitRoom>
+              <div data-lk-theme="default" className="h-[400px] w-full rounded-lg overflow-hidden bg-black">
+                <LobbyStage
+                  participants={currentRoom.participants ?? []}
+                  maxParticipants={currentRoom.max_participants}
+                  participantVoiceMap={participantVoiceMap}
+                  voiceEnded={voiceEnded}
+                />
               </div>
             ) : (
               <div className="h-[400px] w-full bg-black rounded-lg flex items-center justify-center text-white">

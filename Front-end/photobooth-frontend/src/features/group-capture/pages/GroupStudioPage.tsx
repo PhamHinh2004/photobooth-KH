@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
-import { joinLivekit } from '../media/useLiveKitRoom';
 import { grabJpeg } from '../media/grabJpeg';
+import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
+import { normalizeVoiceEndReason, useGroupVoice } from '../voice/GroupVoiceContext';
 import { composeGroupPhoto, loadFrameImage } from '../compose/composeGroupPhoto';
 import { drawImageCover } from '../compose/drawImageCover';
 import { roomsApi } from '../api/rooms.api';
@@ -13,7 +14,7 @@ import { Track, LocalVideoTrack, RoomEvent, Room as LiveKitRoomObj } from 'livek
 import { Button, Typography, message, Card, Spin, Modal } from 'antd';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
-import { LiveKitRoom, GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
+import { GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
 import axios from 'axios';
 import gifshot from 'gifshot';
@@ -229,13 +230,38 @@ export default function GroupStudioPage() {
   const postProductionRef = useRef(postProduction);
   const [capturedSlots, setCapturedSlots] = useState<Set<number>>(() => new Set());
   const capturedCount = capturedSlots.size;
+  const { livekitRoom: livekitRoomObj, ensureConnected, endVoiceSession } = useGroupVoice();
   const [frameDetails, setFrameDetails] = useState<Frame | null>(null);
-  const [livekitRoomObj, setLivekitRoomObj] = useState<LiveKitRoomObj | null>(null);
   const [connectedCameraCount, setConnectedCameraCount] = useState(0);
   const [flash, setFlash] = useState(false);
   const [editingPreparationProgress, setEditingPreparationProgress] = useState({ readyCount: 0, totalCount: 0 });
   const [isLocallyPreparedForEditing, setIsLocallyPreparedForEditing] = useState(false);
-  const { state: navigationBlockerState, reset: resetBlockedNavigation } = useBlocker(captureSequenceStarted);
+  const isInPostProduction =
+    phase === 'composing' ||
+    phase === 'editing' ||
+    phase === 'saving' ||
+    Boolean(postProduction);
+  const { state: navigationBlockerState, reset: resetBlockedNavigation } = useBlocker(
+    ({ currentLocation, nextLocation, historyAction }) => {
+      if (nextLocation.pathname === currentLocation.pathname) return false;
+      if (captureSequenceStarted) return true;
+      if (!isInPostProduction) return false;
+
+      const isProgressingForward =
+        nextLocation.pathname === `/group/${code}/shared-edit` ||
+        nextLocation.pathname === `/group/${code}/result`;
+      if (isProgressingForward) return false;
+
+      const isEarlierGroupStep =
+        nextLocation.pathname === `/group/${code}/lobby` ||
+        nextLocation.pathname === `/group/join/${code}` ||
+        nextLocation.pathname === '/group/new' ||
+        nextLocation.pathname === '/group/new/size' ||
+        nextLocation.pathname === '/group/new/frame';
+
+      return historyAction === 'POP' || isEarlierGroupStep;
+    },
+  );
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const canCreateGroupMedia = isHost;
@@ -371,6 +397,10 @@ export default function GroupStudioPage() {
   }, [currentRoom]);
 
   useEffect(() => {
+    livekitRoomRef.current = livekitRoomObj;
+  }, [livekitRoomObj]);
+
+  useEffect(() => {
     postProductionRef.current = postProduction;
   }, [postProduction]);
 
@@ -398,6 +428,7 @@ export default function GroupStudioPage() {
     const slotFrames = slotFramesRef.current;
     let sk: Socket | null = null;
     let lk: LiveKitRoomObj | null = null;
+    let detachLocalTrackListener: (() => void) | null = null;
     let isCancelled = false;
 
     async function init() {
@@ -924,32 +955,39 @@ export default function GroupStudioPage() {
         }
       });
 
+      sk.on('room:voice_ended', (payload?: { reason?: string }) => {
+        if (!isCancelled) {
+          void endVoiceSession(normalizeVoiceEndReason(payload?.reason));
+        }
+      });
+
       sk.on('room:composed_ready', () => {
         if (!isCancelled) {
+          void endVoiceSession('room_completed');
           setCaptureSequenceStarted(false);
           clearPostProductionSession(captureRoom.id);
-          navigate(`/group/${code}/result`);
+          navigate(`/group/${code}/result`, { replace: true });
         }
       });
 
       sk.on('room:shared_edit_ready', () => {
-        if (!isCancelled) navigate(`/group/${code}/shared-edit`);
+        if (!isCancelled) navigate(`/group/${code}/shared-edit`, { replace: true });
       });
 
       try {
-        if (isResumingGroupSessionRef.current) return;
-        const newLk = await joinLivekit(captureRoom.id);
-        if (isCancelled) {
-          newLk.disconnect();
+        if (isResumingGroupSessionRef.current) {
+          await ensureConnected(captureRoom, { enableCamera: false }).catch(() => undefined);
           return;
         }
-        lk = newLk;
+        const joinedLk = await ensureConnected(captureRoom, { enableCamera: true });
+        if (isCancelled || !joinedLk) {
+          return;
+        }
+        lk = joinedLk;
         livekitRoomRef.current = lk;
-        setLivekitRoomObj(lk);
 
         // Attach local camera to hidden video element for high-res snapshot
         if (localVideoRef.current) {
-          await lk.localParticipant.setCameraEnabled(true);
           const attachTrack = () => {
             if (!lk) return;
             const pub = lk.localParticipant.getTrackPublication(Track.Source.Camera);
@@ -959,6 +997,9 @@ export default function GroupStudioPage() {
           };
           attachTrack();
           lk.localParticipant.on(RoomEvent.LocalTrackPublished, attachTrack);
+          detachLocalTrackListener = () => {
+            lk?.localParticipant.off(RoomEvent.LocalTrackPublished, attachTrack);
+          };
         }
       } catch (e) {
         console.error(e);
@@ -969,6 +1010,7 @@ export default function GroupStudioPage() {
 
     return () => {
       isCancelled = true;
+      detachLocalTrackListener?.();
       if (drawIntervalRef.current) clearInterval(drawIntervalRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
@@ -976,9 +1018,7 @@ export default function GroupStudioPage() {
       slotFrames.clear();
       groupVideoSources.forEach((source) => source.track.detach(source.video));
       groupVideoSources.clear();
-      livekitRoomRef.current = null;
       if (sk) sk.disconnect();
-      if (lk) lk.disconnect();
     };
   }, [
     code,
@@ -990,6 +1030,8 @@ export default function GroupStudioPage() {
     canCreateGroupMedia,
     user?.id,
     navigate,
+    ensureConnected,
+    endVoiceSession,
     startPostProductionSession,
     updateGroupMedia,
     clearPostProductionSession,
@@ -1013,16 +1055,40 @@ export default function GroupStudioPage() {
     );
   }
 
+  const navigationBlockerModal = (
+    <Modal
+      title={captureSequenceStarted ? 'Đang trong thời gian chụp' : 'Không thể quay lại bước trước'}
+      open={navigationBlockerState === 'blocked'}
+      onOk={() => resetBlockedNavigation?.()}
+      onCancel={() => resetBlockedNavigation?.()}
+      okText={captureSequenceStarted ? 'Tiếp tục chụp' : 'Tiếp tục hậu kỳ'}
+      cancelButtonProps={{ style: { display: 'none' } }}
+      closable={false}
+      maskClosable={false}
+      centered
+    >
+      {captureSequenceStarted
+        ? 'Vui lòng đợi buổi chụp hoàn tất trước khi chuyển trang hoặc quay lại.'
+        : 'Buổi chụp nhóm đã bước sang giai đoạn hậu kỳ. Bạn không thể quay lại buồng chụp hoặc phòng chờ.'}
+    </Modal>
+  );
+
   if (phase === 'editing' && postProduction) {
     return (
       <main className="mx-auto min-h-screen w-full max-w-7xl px-4 pb-6 pt-24 sm:px-6 md:pt-28">
+        {navigationBlockerModal}
+        <GroupVoiceControlBar
+          participants={currentRoom?.participants ?? []}
+          showParticipantBadges
+          compact
+          className="mb-4"
+        />
         <FilterScreen
           photos={postProduction.slotPhotoUrls}
           frame={postProduction.frame}
           enableBackgroundRemoval
           initialDraft={resumeGroupSession?.draft}
           onDraftChange={updateEditorDraft}
-          onBack={() => setPhase('idle')}
           onNext={async (processedCanvas, originalCanvas) => {
             if (!currentRoom) return;
             try {
@@ -1041,7 +1107,7 @@ export default function GroupStudioPage() {
               );
               if (currentRoom.edit_policy === 'all_participants') {
                 clearPostProductionSession(currentRoom.id);
-                navigate(`/group/${code}/result`);
+                navigate(`/group/${code}/result`, { replace: true });
               }
             } catch (error) {
               message.error(error instanceof Error ? error.message : 'Không thể lưu ảnh đã chỉnh');
@@ -1055,19 +1121,7 @@ export default function GroupStudioPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-24 md:pt-28 relative">
-      <Modal
-        title="Đang trong thời gian chụp"
-        open={navigationBlockerState === 'blocked'}
-        onOk={() => resetBlockedNavigation?.()}
-        onCancel={() => resetBlockedNavigation?.()}
-        okText="Tiếp tục chụp"
-        cancelButtonProps={{ style: { display: 'none' } }}
-        closable={false}
-        maskClosable={false}
-        centered
-      >
-        Vui lòng đợi buổi chụp hoàn tất trước khi chuyển trang hoặc quay lại.
-      </Modal>
+      {navigationBlockerModal}
       <div className="flex justify-between items-center mb-4">
         <Title level={3} className="!m-0">Buồng Chụp Trực Tuyến</Title>
         <div className="px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-bold">
@@ -1088,6 +1142,13 @@ export default function GroupStudioPage() {
         </Button>
       </div>
 
+      <GroupVoiceControlBar
+        participants={currentRoom?.participants ?? []}
+        showParticipantBadges
+        compact
+        className="mb-4"
+      />
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
            <Card className="bg-gray-900 overflow-hidden relative border-0" bodyStyle={{ padding: 0, height: 500 }}>
@@ -1100,10 +1161,8 @@ export default function GroupStudioPage() {
              
              {/* Split screen grid */}
              {livekitRoomObj ? (
-               <div className="absolute inset-0 w-full h-full bg-black">
-                 <LiveKitRoom room={livekitRoomObj} serverUrl={undefined} token={undefined}>
-                   <StudioStage onCameraCountChange={setConnectedCameraCount} />
-                 </LiveKitRoom>
+               <div data-lk-theme="default" className="absolute inset-0 w-full h-full bg-black">
+                 <StudioStage onCameraCountChange={setConnectedCameraCount} />
                </div>
              ) : (
                <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
@@ -1182,11 +1241,7 @@ export default function GroupStudioPage() {
             </div>
           </Card>
 
-          {postProduction && (isHost || currentRoom?.edit_policy === 'all_participants') && phase === 'idle' ? (
-            <Button type="primary" size="large" block className="bg-fuchsia-600 hover:bg-fuchsia-700 h-14 text-lg font-bold" onClick={() => setPhase('editing')}>
-              TIẾP TỤC HẬU KỲ & STICKER
-            </Button>
-          ) : isHost && !postProduction && phase !== 'composing' ? (
+          {isHost && !postProduction && phase !== 'composing' ? (
             <>
               <div className="mb-2 text-center text-xs text-slate-500">
                 Camera sẵn sàng: {connectedCameraCount}/{currentRoom?.participants?.length ?? currentRoom?.max_participants}

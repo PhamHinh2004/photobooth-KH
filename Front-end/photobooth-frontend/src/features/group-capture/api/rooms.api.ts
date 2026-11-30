@@ -95,6 +95,8 @@ export interface SharedEditDocument {
   status: 'editing' | 'finalized';
   editEndsAt: string;
   finalImageUrl: string | null;
+  serverNow?: string;
+  isExpired?: boolean;
 }
 
 function getToken() {
@@ -147,7 +149,13 @@ export const roomsApi = {
       body: JSON.stringify({ policy }),
     }),
 
-  livekitToken: (id: string) => req<{ token: string; url: string }>(`/rooms/${id}/livekit-token`, json({})),
+  livekitToken: (id: string) =>
+    req<{
+      token: string;
+      url: string;
+      voiceAllowed?: boolean;
+      voiceEndReason?: string | null;
+    }>(`/rooms/${id}/livekit-token`, json({})),
 
   startCountdown: (id: string) => req(`/rooms/${id}/start-countdown`, json({})),
 

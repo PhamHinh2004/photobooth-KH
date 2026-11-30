@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Card, Input, message, Spin, Typography } from 'antd';
+import { useBlocker, useNavigate, useParams } from 'react-router-dom';
+import { Alert, Button, Card, Input, message, Modal, Spin, Typography } from 'antd';
 import axios from 'axios';
 import { removeBackground } from '@imgly/background-removal';
 import { Layer, Stage, Text as KonvaText, Image as KonvaImage, Transformer } from 'react-konva';
@@ -8,8 +8,10 @@ import type Konva from 'konva';
 import type { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
+import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
+import { normalizeVoiceEndReason, useGroupVoice } from '../voice/GroupVoiceContext';
 import { roomsApi, type SharedEditDocument, type SharedEditObject } from '../api/rooms.api';
-import { connectRoomSocket } from '../realtime/roomSocket';
+import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
 import { loadFrameImage } from '../compose/composeGroupPhoto';
 import type { Room } from '../types';
 import { clearSharedEditReturn, saveSharedEditReturn } from '../sharedEditReturn';
@@ -220,6 +222,10 @@ export default function GroupSharedEditPage() {
   const pendingTransformRef = useRef(new Map<string, SharedTransformProps>());
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const [stageViewport, setStageViewport] = useState({ width: 0, height: 0 });
+  const { ensureConnected, endVoiceSession } = useGroupVoice();
+  const [backendExpired, setBackendExpired] = useState(false);
+  const serverClockOffsetRef = useRef(0);
+  const expirySyncRequestedRef = useRef(false);
   const finalizedRef = useRef(false);
   const reportCanvasAssetError = useCallback((error: string) => {
     setCanvasAssetError(error);
@@ -243,7 +249,22 @@ export default function GroupSharedEditPage() {
   );
 
   const isHost = room?.host_account_id === String(user?.id);
-  const isEditable = document?.status === 'editing' && remainingSeconds > 0;
+  const isEditable = document?.status === 'editing' && !backendExpired && remainingSeconds > 0;
+  const navigationBlocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    if (nextLocation.pathname === currentLocation.pathname) return false;
+    if (!document || document.status === 'finalized') return false;
+    if (nextLocation.pathname === `/group/${code}/result`) return false;
+
+    const isEarlierGroupStep =
+      nextLocation.pathname === `/group/${code}/studio` ||
+      nextLocation.pathname === `/group/${code}/lobby` ||
+      nextLocation.pathname === `/group/join/${code}` ||
+      nextLocation.pathname === '/group/new' ||
+      nextLocation.pathname === '/group/new/size' ||
+      nextLocation.pathname === '/group/new/frame';
+
+    return historyAction === 'POP' || isEarlierGroupStep;
+  });
   const selectedObject = useMemo(
     () => document?.objects.find((item) => item.id === selectedId) ?? null,
     [document?.objects, selectedId],
@@ -390,9 +411,21 @@ export default function GroupSharedEditPage() {
         const snapshot = await roomsApi.sharedDocument(loadedRoom.id);
         if (cancelled) return;
         if (snapshot.status === 'finalized') {
+          void endVoiceSession('shared_edit_finalized');
           clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
           navigate(`/group/${code}/result`, { replace: true });
           return;
+        }
+        if (snapshot.serverNow) {
+          serverClockOffsetRef.current = Date.parse(snapshot.serverNow) - Date.now();
+        }
+        const alreadyExpired = Boolean(snapshot.isExpired);
+        setBackendExpired(alreadyExpired);
+        expirySyncRequestedRef.current = alreadyExpired;
+        if (alreadyExpired) {
+          void endVoiceSession('shared_edit_expired');
+        } else {
+          void ensureConnected(loadedRoom, { enableCamera: false }).catch(() => undefined);
         }
         setRoom(loadedRoom);
         setDocument({
@@ -402,6 +435,9 @@ export default function GroupSharedEditPage() {
         const token = useAuthStore.getState().token || localStorage.getItem('accessToken') || '';
         socket = connectRoomSocket(token, loadedRoom.id);
         socketRef.current = socket;
+        void syncServerClock(socket).then((offset) => {
+          if (!cancelled) serverClockOffsetRef.current = offset;
+        });
 
         socket.on('connect', () => {
           socket?.emit('shared:join', loadedRoom.id, (reply: { document?: SharedEditDocument; locks?: SharedLock[] }) => {
@@ -455,7 +491,19 @@ export default function GroupSharedEditPage() {
             ),
           } : current);
         });
+        socket.on('room:shared_edit_expired', (payload?: { serverNow?: string }) => {
+          if (payload?.serverNow) {
+            serverClockOffsetRef.current = Date.parse(payload.serverNow) - Date.now();
+          }
+          setBackendExpired(true);
+          setRemainingSeconds(0);
+          void endVoiceSession('shared_edit_expired');
+        });
+        socket.on('room:voice_ended', (payload?: { reason?: string }) => {
+          void endVoiceSession(normalizeVoiceEndReason(payload?.reason));
+        });
         socket.on('room:composed_ready', () => {
+          void endVoiceSession('shared_edit_finalized');
           clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
           navigate(`/group/${code}/result`, { replace: true });
         });
@@ -474,22 +522,56 @@ export default function GroupSharedEditPage() {
       socketRef.current = null;
       socket?.disconnect();
     };
-  }, [code, navigate, user?.id]);
+  }, [code, endVoiceSession, ensureConnected, navigate, user?.id]);
 
   useEffect(() => {
     const editEndsAt = document?.editEndsAt;
     if (!editEndsAt) return;
     const updateCountdown = () => {
-      setRemainingSeconds(Math.max(0, Math.ceil((new Date(editEndsAt).getTime() - Date.now()) / 1000)));
+      const serverNow = Date.now() + serverClockOffsetRef.current;
+      const remaining = Math.max(0, Math.ceil((new Date(editEndsAt).getTime() - serverNow) / 1000));
+      setRemainingSeconds(remaining);
+
+      if (
+        remaining === 0 &&
+        !backendExpired &&
+        room?.id &&
+        document?.status === 'editing' &&
+        !expirySyncRequestedRef.current
+      ) {
+        expirySyncRequestedRef.current = true;
+        void roomsApi.sharedDocument(room.id)
+          .then((fresh) => {
+            if (fresh.serverNow) {
+              serverClockOffsetRef.current = Date.parse(fresh.serverNow) - Date.now();
+            }
+            if (fresh.status === 'finalized') {
+              void endVoiceSession('shared_edit_finalized');
+              clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
+              navigate(`/group/${code}/result`, { replace: true });
+              return;
+            }
+            if (fresh.isExpired) {
+              setBackendExpired(true);
+              void endVoiceSession('shared_edit_expired');
+              return;
+            }
+            expirySyncRequestedRef.current = false;
+          })
+          .catch(() => {
+            expirySyncRequestedRef.current = false;
+          });
+      }
     };
     updateCountdown();
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
-  }, [document?.editEndsAt]);
+  }, [backendExpired, code, document?.editEndsAt, document?.status, endVoiceSession, navigate, room?.id, user?.id]);
 
   const finishEditing = useCallback(async () => {
     if (!room || !document || finishing || finalizedRef.current) return;
-    if (!isHost && Date.now() < new Date(document.editEndsAt).getTime()) return;
+    const serverNow = Date.now() + serverClockOffsetRef.current;
+    if (!isHost && !backendExpired && serverNow < new Date(document.editEndsAt).getTime()) return;
     const stage = stageRef.current;
     if (!stage || !baseImage || (document.baseIncludesFrame === false && !frameImage)) {
       message.error('Chưa tải xong ảnh canvas để chốt.');
@@ -526,6 +608,7 @@ export default function GroupSharedEditPage() {
         }, 'image/png');
       });
       await roomsApi.finalizeSharedEditing(room.id, image, document.seq);
+      await endVoiceSession('shared_edit_finalized');
       clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
       navigate(`/group/${code}/result`, { replace: true });
     } catch (error) {
@@ -540,14 +623,13 @@ export default function GroupSharedEditPage() {
     } finally {
       setFinishing(false);
     }
-  }, [baseImage, code, document, finishing, frameImage, isHost, navigate, room, sharedFonts, stageScale, user?.id]);
+  }, [backendExpired, baseImage, code, document, endVoiceSession, finishing, frameImage, isHost, navigate, room, sharedFonts, stageScale, user?.id]);
 
   useEffect(() => {
-    if (document?.status === 'editing' &&
-        Date.now() >= new Date(document.editEndsAt).getTime() && !loading) {
+    if (document?.status === 'editing' && backendExpired && !loading) {
       void finishEditing();
     }
-  }, [document?.editEndsAt, document?.status, finishEditing, loading]);
+  }, [backendExpired, document?.status, finishEditing, loading]);
 
   const addSticker = (value: string) => {
     if (!document) return;
@@ -963,6 +1045,19 @@ export default function GroupSharedEditPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-4 pb-10 pt-24 md:px-8 md:pt-28">
+      <Modal
+        title="Không thể quay lại bước trước"
+        open={navigationBlocker.state === 'blocked'}
+        onOk={() => navigationBlocker.reset?.()}
+        onCancel={() => navigationBlocker.reset?.()}
+        okText="Tiếp tục chỉnh sửa"
+        cancelButtonProps={{ style: { display: 'none' } }}
+        closable={false}
+        maskClosable={false}
+        centered
+      >
+        Buổi chụp nhóm đã bước sang giai đoạn chỉnh sửa chung. Bạn không thể quay lại buồng chụp hoặc phòng chờ.
+      </Modal>
       <GroupCaptureProgress activeStep={4} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -976,11 +1071,17 @@ export default function GroupSharedEditPage() {
               Hoàn tất ảnh
             </Button>
           )}
-          {document.status === 'editing' && !isHost && remainingSeconds === 0 && (
+          {document.status === 'editing' && !isHost && backendExpired && (
             <Button type="primary" loading={finishing} onClick={() => void finishEditing()}>Lưu ảnh chung</Button>
           )}
         </div>
       </div>
+
+      <GroupVoiceControlBar
+        participants={room.participants ?? []}
+        showParticipantBadges
+        className="mb-5"
+      />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_360px]">
         <Card className="group-shared-canvas-panel overflow-hidden rounded-[28px] border border-slate-200/80 bg-white/90 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
