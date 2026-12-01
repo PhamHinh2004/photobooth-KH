@@ -606,6 +606,7 @@ export default function CapturePage() {
                 photos={capturedPhotos}
                 frame={selectedFrame}
                 enableBackgroundRemoval
+                enableSkinRetouch
                 initialDraft={resumeSoloSession?.draft}
                 onDraftChange={updateEditorDraft}
                 onBack={() => {

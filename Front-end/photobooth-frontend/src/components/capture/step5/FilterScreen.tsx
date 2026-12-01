@@ -3,6 +3,7 @@ import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as 
 import type { Frame, FilterPreset, PhotoEditorDraft, PhotoSticker } from '@/types/capture.types'
 import { removeBackground } from '@imgly/background-removal'
 import PhotoComposer from '../PhotoComposer'
+import { preloadSkinRetouch } from './skinRetouch'
 import filtersData from '@/data/filters.json'
 
 const FILTER_PRESETS = filtersData as FilterPreset[]
@@ -266,6 +267,7 @@ interface FilterScreenProps {
   frame: Frame
   precomposed?: boolean
   enableBackgroundRemoval?: boolean
+  enableSkinRetouch?: boolean
   initialDraft?: PhotoEditorDraft
   onDraftChange?: (draft: PhotoEditorDraft, urls: string[]) => void
   onBack: () => void
@@ -282,12 +284,15 @@ export default function FilterScreen({
   frame,
   precomposed = false,
   enableBackgroundRemoval = false,
+  enableSkinRetouch = false,
   initialDraft,
   onDraftChange,
   onBack,
   onNext,
 }: FilterScreenProps) {
   const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(initialDraft?.selectedFilter ?? FILTER_PRESETS[0])
+  const [skinRetouchStrength, setSkinRetouchStrength] = useState(initialDraft?.skinRetouchStrength ?? 0)
+  const [skinRetouchFaceCount, setSkinRetouchFaceCount] = useState<number | null>(null)
   const [canvases, setCanvases] = useState<{ processed: HTMLCanvasElement | null, original: HTMLCanvasElement | null }>({ processed: null, original: null })
   const [backgroundRemovedPhotos, setBackgroundRemovedPhotos] = useState<(string | null)[]>(() => initialDraft?.backgroundRemovedPhotos ?? photos.map(() => null))
   const [slotBackgrounds, setSlotBackgrounds] = useState<string[]>(() => initialDraft?.slotBackgrounds ?? photos.map(() => '#ffffff'))
@@ -343,6 +348,10 @@ export default function FilterScreen({
     ? frame.layout_config.canvas_width / frame.layout_config.canvas_height
     : 418 / 537
 
+  const handleSkinRetouchResult = useCallback((faceCount: number) => {
+    setSkinRetouchFaceCount(faceCount)
+  }, [])
+
   useEffect(() => () => {
     if (!onDraftChange) {
       temporaryBackgroundUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
@@ -379,9 +388,17 @@ export default function FilterScreen({
   }, [])
 
   useEffect(() => {
+    if (!enableSkinRetouch || precomposed) return
+    void preloadSkinRetouch().catch((error: unknown) => {
+      console.error('Không thể khởi động làm đẹp da trên thiết bị:', error)
+    })
+  }, [enableSkinRetouch, precomposed])
+
+  useEffect(() => {
     if (!onDraftChange) return
     onDraftChange({
       selectedFilter,
+      ...(enableSkinRetouch ? { skinRetouchStrength } : {}),
       backgroundRemovedPhotos,
       slotBackgrounds,
       slotBackgroundImages,
@@ -403,6 +420,7 @@ export default function FilterScreen({
   }, [
     backgroundColor,
     backgroundRemovedPhotos,
+    enableSkinRetouch,
     customOutlineColor,
     customOutlineWidth,
     customPreview,
@@ -411,6 +429,7 @@ export default function FilterScreen({
     selectedFilter,
     selectedFont,
     selectedStickerId,
+    skinRetouchStrength,
     slotBackgroundImages,
     slotBackgrounds,
     stickers,
@@ -1019,6 +1038,8 @@ export default function FilterScreen({
                   slotBackgrounds={enableBackgroundRemoval ? slotBackgrounds : undefined}
                   slotBackgroundImages={enableBackgroundRemoval ? slotBackgroundImages : undefined}
                   filterPreset={selectedFilter}
+                  skinRetouchStrength={enableSkinRetouch && !precomposed ? skinRetouchStrength : 0}
+                  onSkinRetouchResult={enableSkinRetouch && !precomposed ? handleSkinRetouchResult : undefined}
                   stickers={stickers}
                   selectedStickerId={selectedStickerId}
                   onSelectSticker={setSelectedStickerId}
@@ -1208,10 +1229,61 @@ export default function FilterScreen({
             </div>
           </details>
 
+          {enableSkinRetouch && !precomposed && (
+            <details className="group overflow-hidden rounded-2xl border border-rose-100 bg-gradient-to-br from-white via-rose-50/60 to-pink-50/70 shadow-sm">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-pink-500 text-sm font-bold text-white shadow-sm">2</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">Làm sáng &amp; mịn da</span>
+                    <span className="block truncate text-xs text-slate-500">Chỉnh nhẹ vùng da mặt, giảm khuyết điểm nhỏ</span>
+                  </span>
+                </span>
+                <span className="flex flex-none items-center gap-2">
+                  <span className="rounded-full border border-rose-100 bg-white/80 px-2.5 py-1 text-xs font-semibold text-rose-700">
+                    {skinRetouchStrength === 0 ? 'Tắt' : `${skinRetouchStrength}%`}
+                  </span>
+                  <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </summary>
+              <div className="space-y-3 border-t border-rose-100/80 p-4">
+                <label htmlFor="solo-skin-retouch-strength" className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-700">
+                  <span>Cường độ làm đẹp da</span>
+                  <span>{skinRetouchStrength === 0 ? 'Tắt' : `${skinRetouchStrength}%`}</span>
+                </label>
+                <input
+                  id="solo-skin-retouch-strength"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={skinRetouchStrength}
+                  onChange={(event) => {
+                    setSkinRetouchStrength(Number(event.target.value))
+                    setSkinRetouchFaceCount(null)
+                  }}
+                  className="w-full cursor-pointer accent-rose-500"
+                />
+                <p className="text-xs leading-relaxed text-slate-500">
+                  Giảm đốm mụn, tàn nhang và làm mịn vùng da mặt; kéo thanh để chỉnh cường độ. Xử lý trên thiết bị, không tải ảnh lên dịch vụ AI.
+                </p>
+                {skinRetouchStrength > 0 && skinRetouchFaceCount !== null && (
+                  <p role="status" className="text-xs font-medium text-slate-600">
+                    {skinRetouchFaceCount > 0
+                      ? `Đã nhận diện ${skinRetouchFaceCount} khuôn mặt trong ảnh.`
+                      : 'Không nhận diện được khuôn mặt; ảnh sẽ giữ nguyên vùng da.'}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
+
           <details className="group overflow-hidden rounded-2xl border border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-cyan-50/70 shadow-sm">
             <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm font-bold text-white shadow-sm">2</span>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm font-bold text-white shadow-sm">3</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">Tách nền &amp; nền ảnh từng slot</span>
                   <span className="block truncate text-xs text-slate-500">Chỉnh riêng chủ thể và nền từng ảnh</span>
@@ -1381,7 +1453,7 @@ export default function FilterScreen({
           <details className="group overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-br from-white via-pink-50/40 to-fuchsia-50/60 shadow-sm">
             <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-xs">3</span>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-xs">4</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">Kho Icon &amp; Sticker</span>
                   <span className="block truncate text-xs text-slate-500">Chọn sticker có sẵn hoặc tạo icon riêng</span>
@@ -1820,7 +1892,7 @@ export default function FilterScreen({
           <details className="group overflow-hidden rounded-2xl border border-fuchsia-100 bg-gradient-to-br from-white via-fuchsia-50/50 to-violet-50/70 shadow-sm">
             <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-3">
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">4</span>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">5</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-slate-900">Tạo chữ kỷ niệm</span>
                   <span className="block truncate text-xs text-slate-500">
