@@ -1,6 +1,12 @@
 import {
   ConflictException,
-  Injectable, BadRequestException, ForbiddenException, GoneException, NotFoundException, Logger
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  GoneException,
+  NotFoundException,
+  Logger,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -28,11 +34,35 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { Recording } from '../recordings/entities/recording.entity';
 import { Gif } from '../gifs/entities/gif.entity';
 
-import { AccessToken } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient, TrackSource, TrackType } from 'livekit-server-sdk';
 
 const GROUP_COUNTDOWN_SECONDS = 10;
 const GROUP_ROUND_BREAK_SECONDS = 2;
-const SHARED_EDIT_DURATION_MS = 180_000;
+const DEFAULT_SHARED_EDIT_DURATION_SECONDS = 180;
+const MIN_SHARED_EDIT_DURATION_SECONDS = 10;
+const MAX_SHARED_EDIT_DURATION_SECONDS = 3600;
+
+type RoomVoiceEndReason =
+  | 'room_expired'
+  | 'room_completed'
+  | 'shared_edit_finalized'
+  | 'shared_edit_expired';
+
+function getSharedEditDurationMs(): number {
+  const raw = process.env.SHARED_EDIT_DURATION_SECONDS;
+  if (raw === undefined || raw === '') {
+    return DEFAULT_SHARED_EDIT_DURATION_SECONDS * 1000;
+  }
+  const parsed = Number(raw);
+  if (
+    !Number.isFinite(parsed) ||
+    parsed < MIN_SHARED_EDIT_DURATION_SECONDS ||
+    parsed > MAX_SHARED_EDIT_DURATION_SECONDS
+  ) {
+    return DEFAULT_SHARED_EDIT_DURATION_SECONDS * 1000;
+  }
+  return Math.round(parsed) * 1000;
+}
 const SHARED_STICKERS = new Set([
   '✨', '❤️', '🌸', '🌼', '🌈', '⭐', '💖', '🦋', '👑', '🎀',
   '📸', '🎉', '🍒', '🍓', '🧸', '☀️', '🌙', '🔥', '💫', '🪩',
@@ -70,10 +100,13 @@ interface CaptureSequence {
 }
 
 @Injectable()
-export class RoomsService {
+export class RoomsService implements OnModuleDestroy {
+  private readonly logger = new Logger(RoomsService.name);
   private readonly captureSequences = new Map<string, CaptureSequence>();
   private readonly editPreparationByRoom = new Map<string, Set<string>>();
   private readonly editMediaByRoom = new Map<string, { recordingId?: string; gifId?: string }>();
+  private readonly sharedEditTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly voiceEndedRooms = new Set<string>();
 
   constructor(
     @InjectRepository(Room) private readonly roomRepository: Repository<Room>,
@@ -92,11 +125,152 @@ export class RoomsService {
     private readonly subscriptionsService: SubscriptionsService,
   ) { }
 
+  onModuleDestroy() {
+    for (const timer of this.sharedEditTimers.values()) {
+      clearTimeout(timer);
+    }
+    this.sharedEditTimers.clear();
+    for (const sequence of this.captureSequences.values()) {
+      if (sequence.timer) clearTimeout(sequence.timer);
+    }
+  }
+
+  private resolveLivekitHttpUrl(rawUrl?: string): string | null {
+    if (!rawUrl) return null;
+    if (rawUrl.startsWith('wss://')) return `https://${rawUrl.slice('wss://'.length)}`;
+    if (rawUrl.startsWith('ws://')) return `http://${rawUrl.slice('ws://'.length)}`;
+    if (rawUrl.startsWith('https://') || rawUrl.startsWith('http://')) return rawUrl;
+    return null;
+  }
+
+  private createLivekitRoomService(): RoomServiceClient | null {
+    const httpUrl = this.resolveLivekitHttpUrl(process.env.LIVEKIT_URL);
+    const apiKey = process.env.LIVEKIT_API_KEY;
+    const apiSecret = process.env.LIVEKIT_API_SECRET;
+    if (!httpUrl || !apiKey || !apiSecret) return null;
+    return new RoomServiceClient(httpUrl, apiKey, apiSecret);
+  }
+
+  private async getVoiceEligibility(room: Room): Promise<{ voiceAllowed: boolean; reason: RoomVoiceEndReason | null }> {
+    if (room.status === RoomStatus.EXPIRED) {
+      return { voiceAllowed: false, reason: 'room_expired' };
+    }
+    if (room.status === RoomStatus.COMPLETED) {
+      return { voiceAllowed: false, reason: 'room_completed' };
+    }
+    const policy =
+      typeof this.captureStore?.getEditPolicy === 'function'
+        ? await this.captureStore.getEditPolicy(room.room_code)
+        : 'all_participants';
+    if (policy === 'collaborative' && typeof this.sharedDocumentRepository?.findOne === 'function') {
+      const sharedDocument = await this.sharedDocumentRepository.findOne({ where: { roomId: room.id } });
+      if (sharedDocument) {
+        if (sharedDocument.status === SharedDocumentStatus.FINALIZED) {
+          return { voiceAllowed: false, reason: 'shared_edit_finalized' };
+        }
+        if (Date.now() >= sharedDocument.editEndsAt.getTime()) {
+          return { voiceAllowed: false, reason: 'shared_edit_expired' };
+        }
+      }
+    }
+    return { voiceAllowed: true, reason: null };
+  }
+
+  private clearSharedEditTimer(roomId: string) {
+    const existing = this.sharedEditTimers.get(roomId);
+    if (existing) {
+      clearTimeout(existing);
+      this.sharedEditTimers.delete(roomId);
+    }
+  }
+
+  private scheduleSharedEditExpiration(roomId: string, editEndsAt: Date) {
+    this.clearSharedEditTimer(roomId);
+    const delayMs = Math.max(0, editEndsAt.getTime() - Date.now());
+    const timer = setTimeout(() => {
+      void this.handleSharedEditExpired(roomId).catch((error: unknown) => {
+        this.logger.warn(
+          `Không thể xử lý hết hạn phiên chỉnh sửa chung ${roomId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    }, delayMs);
+    timer.unref?.();
+    this.sharedEditTimers.set(roomId, timer);
+  }
+
+  async handleSharedEditExpired(roomId: string) {
+    this.clearSharedEditTimer(roomId);
+    if (typeof this.sharedDocumentRepository?.findOne !== 'function') return;
+    const document = await this.sharedDocumentRepository.findOne({ where: { roomId } });
+    if (!document || document.status === SharedDocumentStatus.FINALIZED) return;
+    if (Date.now() < document.editEndsAt.getTime()) {
+      this.scheduleSharedEditExpiration(roomId, document.editEndsAt);
+      return;
+    }
+
+    if (typeof this.eventEmitter?.emit === 'function') {
+      this.eventEmitter.emit('room.shared_edit_expired', {
+        roomId,
+        editEndsAt: document.editEndsAt.toISOString(),
+        serverNow: new Date().toISOString(),
+      });
+    }
+    await this.endRoomVoice(roomId, 'shared_edit_expired');
+  }
+
+  private async endRoomVoice(roomId: string, reason: RoomVoiceEndReason) {
+    this.clearSharedEditTimer(roomId);
+    const alreadyEnded = this.voiceEndedRooms.has(roomId);
+    this.voiceEndedRooms.add(roomId);
+
+    if (typeof this.eventEmitter?.emit === 'function') {
+      this.eventEmitter.emit('room.voice_ended', {
+        roomId,
+        reason,
+        endedAt: new Date().toISOString(),
+      });
+    }
+
+    if (alreadyEnded) return;
+
+    const roomService = this.createLivekitRoomService();
+    if (!roomService) return;
+
+    try {
+      const participants = await roomService.listParticipants(roomId);
+      await Promise.allSettled(
+        participants.map(async (participant) => {
+          const audioTracks = (participant.tracks ?? []).filter(
+            (track) => track.type === TrackType.AUDIO || track.source === TrackSource.MICROPHONE,
+          );
+          for (const track of audioTracks) {
+            if (!track.muted && track.sid) {
+              await roomService.mutePublishedTrack(roomId, participant.identity, track.sid, true).catch(() => undefined);
+            }
+          }
+          await roomService.updateParticipant(roomId, participant.identity, {
+            permission: {
+              canSubscribe: true,
+              canPublish: true,
+              canPublishData: true,
+              canPublishSources: [TrackSource.CAMERA],
+            },
+          });
+        }),
+      );
+    } catch (error) {
+      this.logger.debug(
+        `Bỏ qua thu hồi mic LiveKit cho phòng ${roomId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   async getLivekitToken(roomId: string, accountId: string) {
     await this.expireLobbyIfNeeded(roomId);
     const room = await this.roomRepository.findOne({ where: { id: roomId } });
     if (!room) throw new NotFoundException('Phòng không tồn tại');
     if (room.status === RoomStatus.EXPIRED) throw new GoneException('Thời gian chờ phòng đã hết');
+    if (room.status === RoomStatus.COMPLETED) throw new GoneException('Phiên chụp nhóm đã kết thúc');
 
     const participant = await this.participantRepository.findOne({
       where: { room_id: roomId, account_id: accountId },
@@ -104,14 +278,29 @@ export class RoomsService {
     });
     if (!participant) throw new ForbiddenException('Bạn không ở trong phòng này');
 
+    const { voiceAllowed, reason } = await this.getVoiceEligibility(room);
+
     const at = new AccessToken(process.env.LIVEKIT_API_KEY, process.env.LIVEKIT_API_SECRET, {
       identity: `${accountId}:${randomUUID()}`,
       name: participant.account.username || 'Anonymous',
     });
 
-    at.addGrant({ roomJoin: true, room: room.id, canPublish: true, canSubscribe: true });
+    at.addGrant({
+      roomJoin: true,
+      room: room.id,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishSources: voiceAllowed
+        ? [TrackSource.CAMERA, TrackSource.MICROPHONE]
+        : [TrackSource.CAMERA],
+    });
 
-    return { token: await Promise.resolve(at.toJwt()), url: process.env.LIVEKIT_URL };
+    return {
+      token: await Promise.resolve(at.toJwt()),
+      url: process.env.LIVEKIT_URL,
+      voiceAllowed,
+      voiceEndReason: reason,
+    };
   }
 
   async create(hostAccountId: string, dto: CreateRoomDto) {
@@ -194,7 +383,10 @@ export class RoomsService {
       return true;
     });
 
-    if (expired) this.eventEmitter.emit('room.expired', { roomId });
+    if (expired) {
+      this.eventEmitter.emit('room.expired', { roomId });
+      await this.endRoomVoice(roomId, 'room_expired');
+    }
     return expired;
   }
 
@@ -803,6 +995,8 @@ export class RoomsService {
       throw new BadRequestException('Ảnh nền phải là PNG hợp lệ và không vượt quá 50 MB');
     }
 
+    const sharedEditDurationMs = getSharedEditDurationMs();
+    const editEndsAt = new Date(Date.now() + sharedEditDurationMs);
     const baseImageUrl = await this.storageService.uploadFile('photos/group/shared-base', baseImage, 'png');
     const document = existing
       ? Object.assign(existing, {
@@ -817,7 +1011,7 @@ export class RoomsService {
         objects: [],
         seq: 0,
         status: SharedDocumentStatus.EDITING,
-        editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+        editEndsAt,
         finalImageUrl: null,
       })
       : this.sharedDocumentRepository.create({
@@ -833,10 +1027,12 @@ export class RoomsService {
         objects: [],
         seq: 0,
         status: SharedDocumentStatus.EDITING,
-        editEndsAt: new Date(Date.now() + SHARED_EDIT_DURATION_MS),
+        editEndsAt,
         finalImageUrl: null,
       });
     const saved = await this.sharedDocumentRepository.save(document);
+    this.voiceEndedRooms.delete(roomId);
+    this.scheduleSharedEditExpiration(roomId, saved.editEndsAt);
     this.eventEmitter.emit('room.shared_edit_ready', { roomId });
     return saved;
   }
@@ -845,7 +1041,18 @@ export class RoomsService {
     await this.assertRoomParticipant(roomId, accountId);
     const document = await this.sharedDocumentRepository.findOne({ where: { roomId } });
     if (!document) throw new NotFoundException('Chưa khởi tạo canvas chỉnh ảnh nhóm');
-    return document;
+    const now = Date.now();
+    const isExpired =
+      document.status === SharedDocumentStatus.FINALIZED ||
+      now >= document.editEndsAt.getTime();
+    if (document.status === SharedDocumentStatus.EDITING && now >= document.editEndsAt.getTime()) {
+      await this.endRoomVoice(roomId, 'shared_edit_expired');
+    }
+    return {
+      ...document,
+      serverNow: new Date(now).toISOString(),
+      isExpired,
+    };
   }
 
   async uploadSharedEditAsset(roomId: string, accountId: string, image: Buffer) {
@@ -1071,6 +1278,7 @@ export class RoomsService {
         imageUrl: savedResult.photo.processed_file_url!,
       }, roomId);
     }
+    await this.endRoomVoice(roomId, 'shared_edit_finalized');
     this.eventEmitter.emit('room.composed_ready', {
       roomId,
       photo: savedResult.photo,
@@ -1245,6 +1453,7 @@ export class RoomsService {
       const hasVideo = allResults.some((r) => !!r.recording_id || !!r.recording);
       const hasGif = allResults.some((r) => !!r.gif_id || !!r.gif);
 
+      await this.endRoomVoice(roomId, 'room_completed');
       this.eventEmitter.emit('room.all_media_ready', {
         roomId,
         roomCode: room.room_code,
@@ -1348,6 +1557,7 @@ export class RoomsService {
     }).filter(Boolean);
     await this.captureStore.deleteMany(captureKeys);
 
+    await this.endRoomVoice(roomId, 'room_completed');
     this.eventEmitter.emit('room.composed_ready', { roomId, photo, sessionResult });
 
     const expireDate = new Date();

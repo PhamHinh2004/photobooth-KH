@@ -36,6 +36,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { Account } from '../accounts/entities/account.entity';
 import { BookingsService } from '../bookings/bookings.service';
+import { resolveRequestLang } from '../../common/request-lang.util';
 
 @ApiTags('Subscriptions')
 @Controller('subscriptions')
@@ -51,8 +52,10 @@ export class SubscriptionsController {
   @ApiOperation({
     summary: 'Lấy danh sách các gói thuê bao (Plus / Pro) đang mở bán',
   })
-  async getPublicPlans() {
-    return this.subscriptionsService.getPublicPlans();
+  async getPublicPlans(@Headers('accept-language') acceptLanguage?: string) {
+    return this.subscriptionsService.getPublicPlans(
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -61,8 +64,14 @@ export class SubscriptionsController {
   @ApiOperation({
     summary: 'Xem hạng thành viên hiện tại, số ngày còn lại và lịch sử đăng ký',
   })
-  async getMySubscription(@CurrentUser() account: Account) {
-    return this.subscriptionsService.getMySubscriptionOverview(account.id!);
+  async getMySubscription(
+    @CurrentUser() account: Account,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.subscriptionsService.getMySubscriptionOverview(
+      account.id!,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -75,8 +84,13 @@ export class SubscriptionsController {
   async previewCheckout(
     @CurrentUser() account: Account,
     @Body() dto: CheckoutSubscriptionDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.subscriptionsService.previewCheckout(account.id!, dto.plan_id);
+    return this.subscriptionsService.previewCheckout(
+      account.id!,
+      dto.plan_id,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -90,17 +104,19 @@ export class SubscriptionsController {
   })
   @ApiOperation({
     summary:
-      'Khởi tạo giao dịch ZaloPay cho gói thuê bao (bảo vệ bởi Redis Distributed Lock + Idempotency-Key)',
+      'Khởi tạo giao dịch thanh toán (SePay VietQR / ZaloPay) cho gói thuê bao (bảo vệ bởi Redis Distributed Lock + Idempotency-Key)',
   })
   async checkout(
     @CurrentUser() account: Account,
     @Body() dto: CheckoutSubscriptionDto,
     @Headers('x-idempotency-key') idempotencyKey?: string,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     return this.subscriptionsService.checkoutSubscription(
       account,
       dto.plan_id,
       idempotencyKey,
+      resolveRequestLang(acceptLanguage),
     );
   }
 
@@ -113,10 +129,12 @@ export class SubscriptionsController {
   async getOrderStatus(
     @Param('id') subscriptionId: string,
     @CurrentUser() account: Account,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
     return this.subscriptionsService.getSubscriptionOrderStatus(
       subscriptionId,
       account,
+      resolveRequestLang(acceptLanguage),
     );
   }
 

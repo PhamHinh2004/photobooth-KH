@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { socialApi } from '../../api/social.api';
 import { Loader2, Bookmark, Grid3X3, Heart, MessageCircle, Eye, Plus, Trash2, X } from 'lucide-react';
 import { useSocialStore } from '../../stores/social.store';
@@ -44,6 +45,7 @@ interface SavedCollection {
 }
 
 export default function MySavedPostsPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [collections, setCollections] = useState<SavedCollection[]>([]);
   const [posts, setPosts] = useState<SavedPost[]>([]);
@@ -73,7 +75,7 @@ export default function MySavedPostsPage() {
         }
       } catch (err: any) {
         if (!cancelled) {
-          setLoadError(err.response?.data?.message || 'Không thể tải bộ sưu tập.');
+          setLoadError(err.response?.data?.message || t('mySaved.loadError'));
         }
       } finally {
         if (!cancelled) {
@@ -83,7 +85,7 @@ export default function MySavedPostsPage() {
     }
     fetchCollectionData();
     return () => { cancelled = true; };
-  }, [selectedCollectionId]);
+  }, [selectedCollectionId, t]);
 
   async function handleCreateCollection(event: React.FormEvent) {
     event.preventDefault();
@@ -98,7 +100,7 @@ export default function MySavedPostsPage() {
       setSelectedCollectionId(collection.id);
       setError('');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Không thể tạo bộ sưu tập.');
+      setError(err.response?.data?.message || t('mySaved.createError'));
     }
   }
 
@@ -109,10 +111,10 @@ export default function MySavedPostsPage() {
 
     const collectionId = selectedCollectionId;
     Modal.confirm({
-      title: `Xóa bộ sưu tập "${collection.name}"?`,
-      content: 'Bộ sưu tập sẽ bị xóa, nhưng các bài viết vẫn được giữ trong mục Tất cả.',
-      okText: 'Xóa bộ sưu tập',
-      cancelText: 'Hủy',
+      title: t('mySaved.deleteConfirmTitle', { name: collection.name }),
+      content: t('mySaved.deleteConfirmContent'),
+      okText: t('mySaved.deleteCollectionBtn'),
+      cancelText: t('mySaved.cancel'),
       okButtonProps: { danger: true },
       centered: true,
       onOk: async () => {
@@ -121,9 +123,9 @@ export default function MySavedPostsPage() {
           setCollections((current) => current.filter((item) => item.id !== collectionId));
           setSelectedCollectionId(null);
           setError('');
-          message.success('Đã xóa bộ sưu tập.');
+          message.success(t('mySaved.deleteSuccess'));
         } catch (err: any) {
-          const errorMessage = err.response?.data?.message || 'Không thể xóa bộ sưu tập.';
+          const errorMessage = err.response?.data?.message || t('mySaved.deleteError');
           setError(errorMessage);
           message.error(errorMessage);
           throw err;
@@ -150,7 +152,7 @@ export default function MySavedPostsPage() {
       setPosts((current) => current.map((item) => item.id === post.id
         ? { ...item, collection_id: previousCollectionId }
         : item));
-      setError(err.response?.data?.message || 'Không thể chuyển bài viết.');
+      setError(err.response?.data?.message || t('mySaved.moveError'));
     } finally {
       setUpdatingPostId(null);
     }
@@ -165,11 +167,11 @@ export default function MySavedPostsPage() {
       const store = useSocialStore.getState();
       useSocialStore.setState({ savedPostIds: store.savedPostIds.filter((id) => id !== post.id) });
       setError('');
-      message.success('Đã bỏ lưu bài viết.');
+      message.success(t('mySaved.unsaveSuccess'));
     } catch (err: any) {
       setPosts(previousPosts);
-      setError(err.response?.data?.message || 'Không thể bỏ lưu bài viết.');
-      message.error('Không thể bỏ lưu bài viết.');
+      setError(err.response?.data?.message || t('mySaved.unsaveError'));
+      message.error(t('mySaved.unsaveError'));
     } finally {
       setSavingPostId(null);
     }
@@ -180,7 +182,7 @@ export default function MySavedPostsPage() {
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
-          <p className="text-zinc-400 text-sm font-medium">Đang tải bộ sưu tập...</p>
+          <p className="text-zinc-400 text-sm font-medium">{t('mySaved.loading')}</p>
         </div>
       </div>
     );
@@ -206,8 +208,8 @@ export default function MySavedPostsPage() {
               <Bookmark size={20} className="text-white" fill="white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-zinc-800">Bộ Sưu Tập</h1>
-              <p className="text-sm text-zinc-400 mt-0.5">Các bài viết bạn đã lưu lại</p>
+              <h1 className="text-2xl font-bold text-zinc-800">{t('mySaved.pageTitle')}</h1>
+              <p className="text-sm text-zinc-400 mt-0.5">{t('mySaved.pageSubtitle')}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -216,7 +218,7 @@ export default function MySavedPostsPage() {
                 onClick={handleDeleteCollection}
                 className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
               >
-                <Trash2 size={16} /> Xóa bộ sưu tập
+                <Trash2 size={16} /> {t('mySaved.deleteCollectionBtn')}
               </button>
             )}
             <button
@@ -224,12 +226,12 @@ export default function MySavedPostsPage() {
               className="flex items-center gap-2 rounded-lg bg-zinc-900 px-3 py-2 text-sm font-semibold text-white hover:bg-zinc-700"
             >
               {showCreateForm ? <X size={16} /> : <Plus size={16} />}
-              {showCreateForm ? 'Đóng' : 'Tạo bộ sưu tập'}
+              {showCreateForm ? t('mySaved.closeBtn') : t('mySaved.createCollectionBtn')}
             </button>
             <div className="flex items-center gap-2 px-4 py-2 bg-blue-50 border border-blue-100 rounded-full">
               <Grid3X3 size={16} className="text-blue-500" />
               <span className="text-sm font-bold text-blue-600">{posts.length}</span>
-              <span className="text-sm text-blue-500">bài viết</span>
+              <span className="text-sm text-blue-500">{t('mySaved.postsUnit')}</span>
             </div>
           </div>
         </div>
@@ -242,24 +244,24 @@ export default function MySavedPostsPage() {
             maxLength={80}
             value={newCollectionName}
             onChange={(event) => setNewCollectionName(event.target.value)}
-            placeholder="Ví dụ: Tết, Noel, Kỷ niệm..."
-            aria-label="Tên bộ sưu tập mới"
+            placeholder={t('mySaved.newCollectionPlaceholder')}
+            aria-label={t('mySaved.newCollectionAria')}
             className="min-w-0 flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <button type="submit" disabled={!newCollectionName.trim()} className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            Tạo
+            {t('mySaved.createBtn')}
           </button>
         </form>
       )}
 
-      <div className="mb-6 flex gap-2 overflow-x-auto border-b border-zinc-200 pb-2" role="tablist" aria-label="Bộ sưu tập đã lưu">
+      <div className="mb-6 flex gap-2 overflow-x-auto border-b border-zinc-200 pb-2" role="tablist" aria-label={t('mySaved.tablistAria')}>
         <button
           role="tab"
           aria-selected={!selectedCollectionId}
           onClick={() => setSelectedCollectionId(null)}
           className={`shrink-0 rounded-md px-3 py-2 text-sm font-semibold ${!selectedCollectionId ? 'bg-blue-50 text-blue-700' : 'text-zinc-500 hover:bg-zinc-100'}`}
         >
-          Tất cả
+          {t('mySaved.tabAll')}
         </button>
         {collections.map((collection) => (
           <button
@@ -283,21 +285,21 @@ export default function MySavedPostsPage() {
           <div className="w-20 h-20 rounded-full bg-zinc-100 flex items-center justify-center mb-4">
             <Bookmark size={36} className="text-zinc-300" />
           </div>
-          <h3 className="text-lg font-bold text-zinc-600 mb-2">Bộ sưu tập trống</h3>
+          <h3 className="text-lg font-bold text-zinc-600 mb-2">{t('mySaved.emptyTitle')}</h3>
           <p className="text-sm text-zinc-400 mb-6 text-center max-w-sm">
-            Bạn chưa lưu bài viết nào. Hãy khám phá cộng đồng và lưu lại những bài viết yêu thích!
+            {t('mySaved.emptyDesc')}
           </p>
           <button
             onClick={() => navigate('/reviews')}
             className="px-6 py-2.5 bg-blue-500 text-white rounded-full text-sm font-bold hover:bg-blue-600 transition-colors shadow-md shadow-blue-500/20"
           >
-            Khám phá ngay
+            {t('mySaved.exploreNowBtn')}
           </button>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
           {posts.map((post) => {
-            const fullName = post.account?.customer?.fullName || post.account?.customer?.full_name || post.account?.full_name || post.account?.username || 'Ẩn danh';
+            const fullName = post.account?.customer?.fullName || post.account?.customer?.full_name || post.account?.full_name || post.account?.username || t('mySaved.anonymous');
             const avatarUrl = post.account?.customer?.image || post.account?.avatarUrl || post.account?.avatar_url;
             
             return (
@@ -309,7 +311,7 @@ export default function MySavedPostsPage() {
                 {/* Image */}
                 <img
                   src={post.cover_image_url || 'https://via.placeholder.com/400x500'}
-                  alt={post.caption || 'Bài viết đã lưu'}
+                  alt={post.caption || t('mySaved.savedPostAlt')}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
 
@@ -325,20 +327,20 @@ export default function MySavedPostsPage() {
                   <select
                     value={post.collection_id || ''}
                     disabled={updatingPostId === post.id}
-                    aria-label="Chọn bộ sưu tập cho bài viết"
+                    aria-label={t('mySaved.selectCollectionAria')}
                     onClick={(event) => event.stopPropagation()}
                     onChange={(event) => handleAssignCollection(post, event.target.value)}
                     className="max-w-[75%] rounded-md border border-white/70 bg-white/95 px-2 py-1.5 text-[11px] font-semibold text-zinc-700 shadow-sm outline-none"
                   >
-                    <option value="">Chưa phân loại</option>
+                    <option value="">{t('mySaved.uncategorized')}</option>
                     {collections.map((collection) => (
                       <option key={collection.id} value={collection.id}>{collection.name}</option>
                     ))}
                   </select>
                   <button
                     type="button"
-                    aria-label="Bỏ lưu bài viết"
-                    title="Bỏ lưu bài viết"
+                    aria-label={t('mySaved.unsaveAria')}
+                    title={t('mySaved.unsaveAria')}
                     disabled={savingPostId === post.id}
                     onClick={(event) => { event.stopPropagation(); handleUnsave(post); }}
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/95 text-zinc-700 shadow-sm hover:text-red-600 disabled:opacity-50"

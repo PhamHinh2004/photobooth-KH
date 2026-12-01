@@ -1718,8 +1718,9 @@ const CanvasTab: React.FC = () => {
         {/* Danh sách các Layout Base Frame */}
         <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
           {filteredPresets.map((p) => {
-            const active =
-              (canvas.width === p.width && canvas.height === p.height) || currentLayoutId === p.id;
+            const active = currentLayoutId
+              ? currentLayoutId === p.id
+              : canvas.width === p.width && canvas.height === p.height;
             return (
               <div
                 key={p.id}

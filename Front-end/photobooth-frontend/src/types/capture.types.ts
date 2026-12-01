@@ -1,3 +1,7 @@
+import type { FrameAspectRatio } from './frame-aspect-ratio'
+
+export type { FrameAspectRatio }
+
 // Types cho Photos module
 export interface LayoutSlot {
   x: number
@@ -17,7 +21,7 @@ export interface Frame {
   name: string
   image_url: string
   thumbnail_url: string
-  aspect_ratio: string
+  aspect_ratio: FrameAspectRatio | string
   session_type_supported: string
   required_tier?: 'free' | 'plus' | 'pro'
   can_use?: boolean
@@ -79,6 +83,7 @@ export interface PackageOption {
   dimensions: string
   icon: string
   category: 'strip' | 'grid' | 'large'
+  orientation?: string
   isPopular?: boolean
 }
 

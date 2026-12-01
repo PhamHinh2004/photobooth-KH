@@ -1,5 +1,11 @@
 import React from 'react';
 import { PictureOutlined, CheckCircleFilled, WarningOutlined } from '@ant-design/icons';
+import baseFramesData from '../../../data/base_frames.json';
+import {
+  findBaseFrameConfig,
+  getAspectRatioLabel,
+  getAspectRatioMeta,
+} from '@/types/frame-aspect-ratio';
 
 interface Props {
   selectedType: 'solo' | 'group';
@@ -8,16 +14,18 @@ interface Props {
 }
 
 const SpecsPanel: React.FC<Props> = ({ selectedType, groupGuests, selectedLayout }) => {
-  let ratio = '2:3 (Chuẩn)';
-  let size = '1200 x 1800 px';
-  
-  if (selectedLayout === '1x4') {
-    ratio = '1:3 (Strip)';
-    size = '600 x 1800 px';
-  } else if (selectedLayout.includes('3x2') || selectedLayout.includes('4x2')) {
-    ratio = '3:2 (Ngang)';
-    size = '1800 x 1200 px';
-  }
+  const matchedBase = findBaseFrameConfig(baseFramesData, selectedLayout);
+  const meta = getAspectRatioMeta(selectedLayout);
+  const width = matchedBase?.layout_config.canvas_width ?? 418;
+  const height = matchedBase?.layout_config.canvas_height ?? 748;
+  const orientationText =
+    meta?.orientation === 'horizontal'
+      ? 'Ngang'
+      : meta?.orientation === 'vertical'
+        ? 'Dọc'
+        : 'Vuông';
+  const ratio = meta ? `${meta.shortLabel} (${orientationText})` : getAspectRatioLabel(selectedLayout);
+  const size = `${width} × ${height} px`;
   return (
     <div className="w-full lg:w-80 bg-pink-50/50 rounded-xl border border-pink-100 p-5 h-fit shadow-sm">
       <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">

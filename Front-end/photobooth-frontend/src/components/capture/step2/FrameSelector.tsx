@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Spin, Alert } from 'antd'
@@ -13,6 +14,7 @@ interface FrameSelectorProps {
 }
 
 export default function FrameSelector({ selectedPackage, initialFrameId, onSelect, onBack }: FrameSelectorProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [frames, setFrames] = useState<Frame[]>([])
   const [loading, setLoading] = useState(true)
@@ -24,7 +26,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
   const [selectedFrame, setSelectedFrame] = useState<Frame | null>(null)
 
   const tags = [
-    { key: 'all', label: `Tất cả (${frames.length})`, icon: '' },
+    { key: 'all', label: t('studioFull.step2.tagAll', { count: frames.length }), icon: '' },
     { key: 'y2k', label: 'Y2K Cyber', icon: '✨' },
     { key: 'retro', label: 'Retro Vintage', icon: '🎞️' },
     { key: 'anime', label: 'Anime Manga', icon: '🌸' },
@@ -55,16 +57,16 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
           setSelectedFrame(matchedFrame || firstUsable || data[0])
         }
       })
-      .catch(() => setError('Không tải được danh sách frame. Vui lòng thử lại.'))
+      .catch(() => setError(t('studioFull.step2.loadError')))
       .finally(() => setLoading(false))
-  }, [selectedPackage, debouncedSearchQuery, initialFrameId])
+  }, [selectedPackage, debouncedSearchQuery, initialFrameId, t])
 
   const filteredFrames = frames.filter((frame) => {
     if (selectedTag === 'all') return true
     const search = selectedTag.toLowerCase()
     const nameMatch = frame.name.toLowerCase().includes(search)
     const catMatch = frame.category && frame.category.toLowerCase().includes(search)
-    const tagMatch = frame.tags && frame.tags.some((t) => t.toLowerCase().includes(search))
+    const tagMatch = frame.tags && frame.tags.some((tag) => tag.toLowerCase().includes(search))
     return nameMatch || catMatch || tagMatch
   })
 
@@ -104,21 +106,21 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
   const getFrameDescription = (frame: Frame) => {
     const name = frame.name.toLowerCase()
     if (name.includes('marvel')) {
-      return 'Mang màu sắc phá cách của thế giới Marvel, tạo cảm giác ngầu, dũng cảm như cái cách các bộ phim đem lại.'
+      return t('studioFull.step2.descMarvel')
     }
     if (name.includes('minimal')) {
-      return 'Tone cam cháy ấm áp, hơi noise film xu hướng kinh điển, vệt sáng rò rỉ ánh nắng hoài cổ dịu dàng.'
+      return t('studioFull.step2.descMinimal')
     }
     if (name.includes('retro')) {
-      return 'Tông xanh – vàng đem lại nhiều hoài niệm, sự cổ điển với sự hoài mong về quá khứ.'
+      return t('studioFull.step2.descRetro')
     }
     if (name.includes('sakura') || name.includes('anime')) {
-      return 'Họa tiết cánh hoa anh đào bồng bềnh, bảng màu hồng phấn dịu ngọt và các nét vẽ kawaii đáng yêu.'
+      return t('studioFull.step2.descAnime')
     }
     if (name.includes('ballon') || name.includes('y2k')) {
-      return 'Tông màu xanh hồng mang lại cảm giác ảo diệu, sự nhí nhảnh đi kèm với sự tươi trẻ tạo cảm giác thú vị.'
+      return t('studioFull.step2.descY2k')
     }
-    return (frame as any).description || 'Khung ảnh thiết kế độc quyền chất lượng cao, tối ưu cho máy in photobooth chuẩn màu.'
+    return (frame as any).description || t('studioFull.step2.descDefault')
   }
 
   const getFrameBgClass = (frame: Frame, isSelected: boolean) => {
@@ -137,7 +139,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       <div className="flex flex-col items-center justify-center py-24 gap-5 animate-fadeIn">
         <Spin size="large" />
         <p className="text-fuchsia-600 font-semibold text-sm animate-pulse">
-          Đang tải bộ sưu tập khung trang trí...
+          {t('studioFull.step2.loading')}
         </p>
       </div>
     )
@@ -165,11 +167,11 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
 
         <h1 className="solo-capture-step-title text-3xl md:text-4xl font-extrabold tracking-tight mt-3 mb-2">
           <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
-            Bước 2: Chọn Style &amp; Họa Tiết Khung
+            {t('capture.step2Title')}
           </span>
         </h1>
         <p className="text-gray-500 text-xs md:text-sm max-w-2xl leading-relaxed">
-          Khoác lên bức ảnh phong cách Y2K Cyber, Retro Vintage, Anime hay Futuristic độc quyền. Mỗi theme được thiết kế chuẩn tỉ lệ và có sự nổi bật riêng. Đa dạng thể loại để lựa chọn.
+          {t('capture.step2Desc')}
         </p>
       </div>
 
@@ -180,7 +182,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
             type="text"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Tìm kiếm mẫu khung..."
+            placeholder={t('capture.searchFramePlaceholder')}
             className="w-full bg-white/90 border border-[#E5E4E2] focus:border-[#89CFF0] rounded-full px-5 py-2.5 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#89CFF0]/30 shadow-sm"
           />
         </div>
@@ -206,12 +208,12 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       {filteredFrames.length === 0 ? (
         <div className="text-center py-20 bg-white/70 backdrop-blur-sm rounded-[32px] border border-[#E5E4E2] shadow-sm">
           <p className="text-5xl mb-4 opacity-50">🎨</p>
-          <p className="text-gray-500 text-sm font-medium">Không tìm thấy frame nào phù hợp với bộ lọc hiện tại.</p>
+          <p className="text-gray-500 text-sm font-medium">{t('capture.noFramesFound')}</p>
           <button
             onClick={() => setSelectedTag('all')}
             className="mt-4 px-5 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-xs font-bold transition-all text-gray-700 cursor-pointer"
           >
-            Xem tất cả frame
+            {t('capture.viewAllFrames')}
           </button>
         </div>
       ) : (
@@ -241,7 +243,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                       {isSelected ? (
                         <span className="px-3 py-1 rounded-full text-[10px] font-black bg-[#d946ef] text-white uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                          ĐANG CHỌN
+                          {t('studioFull.step2.selectedBadge')}
                         </span>
                       ) : (
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${badge.bg}`}>
@@ -261,10 +263,10 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                       )}
                       {(frame.rating_count && frame.rating_count > 0) ? (
                         <span className="text-xs font-bold text-amber-500 flex items-center gap-0.5">
-                          ⭐ {frame.rating?.toFixed(1)} <span className="text-gray-400 font-normal">({frame.rating_count})</span>
+                          ★ {Number(frame.rating || 5).toFixed(1)} <span className="text-[10px] text-gray-400 font-normal">({frame.rating_count})</span>
                         </span>
                       ) : (
-                        <span className="text-[10px] text-gray-400 font-medium">Chưa có ĐG</span>
+                        <span className="text-[10px] text-gray-400 font-medium">{t('studioFull.step2.noRating')}</span>
                       )}
                     </div>
                     <span className="max-w-[35%] shrink-0 truncate text-right font-mono text-[10px] font-medium text-gray-400">{code}</span>
@@ -286,7 +288,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                           <LockOutlined />
                         </div>
                         <span className="text-[11px] font-extrabold uppercase tracking-wider bg-slate-900/85 px-2.5 py-0.5 rounded-full">
-                          Cần gói {requiredTier.toUpperCase()}
+                          {t('studioFull.step2.requiresTier', { tier: requiredTier.toUpperCase() })}
                         </span>
                       </div>
                     )}
@@ -324,14 +326,14 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                       }}
                       className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                     >
-                      <CrownOutlined /> Mở khóa với gói {requiredTier.toUpperCase()}
+                      <CrownOutlined /> {t('studioFull.step2.unlockWithTier', { tier: requiredTier.toUpperCase() })}
                     </button>
                   ) : isSelected ? (
                     <button
                       type="button"
                       className="w-full py-2.5 rounded-xl bg-[#c026d3] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                     >
-                      <span>✓</span> Đã Áp Dụng
+                      <span>✓</span> {t('studioFull.step2.applied')}
                     </button>
                   ) : (
                     <button
@@ -342,7 +344,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
                       }}
                       className="w-full py-2.5 rounded-xl bg-[#ececec] hover:bg-gray-200 text-gray-700 font-bold text-xs flex items-center justify-center gap-1 transition-all cursor-pointer"
                     >
-                      <span>Áp Dụng Style</span>
+                      <span>{t('studioFull.step2.applyStyle')}</span>
                       <span>→</span>
                     </button>
                   )}
@@ -360,11 +362,11 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
             <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-[#d946ef]" />
             <div className="min-w-0 text-xs text-gray-900 md:text-sm">
               <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 md:inline md:mr-1">
-                KHUNG ĐÃ CHỌN:
+                {t('capture.selectedFrame')}
               </span>
-              <span className="block truncate font-bold md:inline">{selectedFrame?.name || 'Chưa chọn'}</span>
+              <span className="block truncate font-bold md:inline">{selectedFrame?.name || t('capture.notSelected')}</span>
               <span className="ml-1 hidden font-normal text-gray-500 md:inline">
-                ({selectedPackage?.title || 'Dải Strip'} • {selectedPackage?.shotsCount || 4} ảnh)
+                ({selectedPackage ? t(`studioFull.step1.packages.${selectedPackage.id}.title`, { defaultValue: selectedPackage.title }) : t('studioFull.step2.defaultStripTitle')} • {t('studioFull.step2.photosCount', { count: selectedPackage?.shotsCount || 4 })})
               </span>
             </div>
           </div>
@@ -374,7 +376,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
             className="order-2 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-3 py-2 text-[11px] font-semibold text-gray-700 transition-all hover:bg-[#e4e4e7] md:order-1 md:min-h-0 md:flex-shrink-0 md:px-5 md:text-sm"
           >
             <span aria-hidden="true">←</span>
-            <span className="truncate">Quay Lại Chọn Size</span>
+            <span className="truncate">{t('capture.backToSize')}</span>
           </button>
 
           <button
@@ -392,13 +394,13 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
             {selectedFrame?.is_locked ? (
               <>
                 <CrownOutlined />
-                <span className="truncate md:hidden">Mở khóa</span>
-                <span className="hidden md:inline">MỞ KHÓA GÓI {(selectedFrame.required_tier || 'plus').toUpperCase()}</span>
+                <span className="truncate md:hidden">{t('capture.unlock')}</span>
+                <span className="hidden md:inline">{t('capture.unlockTier', { tier: (selectedFrame.required_tier || 'plus').toUpperCase() })}</span>
               </>
             ) : (
               <>
-                <span className="truncate md:hidden">Tiếp tục</span>
-                <span className="hidden md:inline">TIẾP TỤC: VÀO BUỒNG CHỤP (BƯỚC 3)</span>
+                <span className="truncate md:hidden">{t('common.continue')}</span>
+                <span className="hidden md:inline">{t('capture.enterBooth')}</span>
                 <span aria-hidden="true" className="material-symbols-outlined text-base">camera_alt</span>
               </>
             )}

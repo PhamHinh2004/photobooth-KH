@@ -3,6 +3,7 @@ import { removeBackground } from '@imgly/background-removal'
 interface RemoveBackgroundRequest {
   type: 'remove-background'
   image: Blob
+  lang?: string
 }
 
 type RemoveBackgroundResponse =
@@ -20,7 +21,9 @@ self.addEventListener('message', (event: MessageEvent<RemoveBackgroundRequest>) 
   }).then((image) => {
     self.postMessage({ type: 'success', image } satisfies RemoveBackgroundResponse)
   }).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : 'Không thể tách nền ảnh này.'
+    const isEn = Boolean(event.data.lang?.toLowerCase().startsWith('en'))
+    const fallback = isEn ? 'Could not remove background from this photo.' : 'Không thể tách nền ảnh này.'
+    const message = error instanceof Error ? error.message : fallback
     self.postMessage({ type: 'error', message } satisfies RemoveBackgroundResponse)
   })
 })

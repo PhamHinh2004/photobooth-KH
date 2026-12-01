@@ -1,3 +1,5 @@
+import { FRAME_ASPECT_RATIOS, type FrameAspectRatio } from '@/types/frame-aspect-ratio';
+
 export type ShapeKind = 'rect' | 'ellipse' | 'triangle' | 'star' | 'heart';
 
 export interface BaseObject {
@@ -118,18 +120,4 @@ export const FONT_FAMILIES = [
 ];
 
 /** Khớp với enum FrameAspectRatio ở backend */
-export const ASPECT_RATIO_OPTIONS = [
-  '2x2',
-  '1x4',
-  '2x3',
-  '3x2',
-  '3x3',
-  '4x2',
-  '2x4',
-  '2x4_vertical',
-  '2x4_horizontal',
-  '5_3_2',
-  '5_2_3',
-  '7_4_3',
-  '7_3_4',
-];
+export const ASPECT_RATIO_OPTIONS: readonly FrameAspectRatio[] = FRAME_ASPECT_RATIOS;

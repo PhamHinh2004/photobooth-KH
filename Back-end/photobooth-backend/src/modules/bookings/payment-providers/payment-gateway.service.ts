@@ -44,13 +44,12 @@ export class PaymentGatewayService {
   }
 
   /**
-   * Áp dụng mức thu tạm thời 1.000đ cho luồng Booking ở đợt deploy 1 (khi SEPAY_BOOKING_AMOUNT_OVERRIDE > 0).
-   * Sang đợt deploy 2: đặt SEPAY_BOOKING_AMOUNT_OVERRIDE=0 để thu đúng số tiền gốc của đơn.
+   * Áp dụng số tiền thanh toán thực tế cho Booking; chỉ ghi đè khi SEPAY_BOOKING_AMOUNT_OVERRIDE > 0.
    */
   resolveBookingPayableAmount(originalTotal: number): ResolvedBookingAmount {
     const safeOriginal = Math.max(0, Math.round(Number(originalTotal || 0)));
     const overrideAmount = Number(
-      this.configService.get<number>('sepay.bookingAmountOverride', 1000),
+      this.configService.get<number>('sepay.bookingAmountOverride', 0),
     );
 
     if (Number.isFinite(overrideAmount) && overrideAmount > 0) {

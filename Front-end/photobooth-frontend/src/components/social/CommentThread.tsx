@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { message, Popconfirm } from 'antd';
 import { CommentInput } from './CommentInput';
 import type { CommentNode } from './commentTree';
@@ -12,14 +13,14 @@ export type { CommentNode } from './commentTree';
 
 // Quick reactions with names for better accessibility/internal tracking if needed
 const REACTIONS = [
-  { emoji: '❤️', label: 'Yêu thích' },
-  { emoji: '😂', label: 'Haha' },
-  { emoji: '😮', label: 'Ngạc nhiên' },
-  { emoji: '😢', label: 'Buồn' },
-  { emoji: '😡', label: 'Phẫn nộ' },
-  { emoji: '👍', label: 'Thích' },
-  { emoji: '🔥', label: 'Hot' },
-  { emoji: '🎉', label: 'Chúc mừng' },
+  { emoji: '❤️', labelKey: 'socialFull.reactionLove' },
+  { emoji: '😂', labelKey: 'socialFull.reactionHaha' },
+  { emoji: '😮', labelKey: 'socialFull.reactionWow' },
+  { emoji: '😢', labelKey: 'socialFull.reactionSad' },
+  { emoji: '😡', labelKey: 'socialFull.reactionAngry' },
+  { emoji: '👍', labelKey: 'socialFull.reactionLike' },
+  { emoji: '🔥', labelKey: 'socialFull.reactionFire' },
+  { emoji: '🎉', labelKey: 'socialFull.reactionCongrats' },
 ];
 
 /** Render comment text – supports [gif]url[/gif] syntax */
@@ -65,6 +66,8 @@ export function CommentThread({
   onReplySuccess?: () => void;
   onDelete?: (commentId: string) => void;
 }) {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const [showReplyBox, setShowReplyBox] = useState(false);
   const [expanded, setExpanded] = useState(depth < 1);
   const likedCommentIds = useSocialStore((state) => state.likedCommentIds);
@@ -98,22 +101,22 @@ export function CommentThread({
     comment.account?.customer?.full_name ||
     comment.account?.full_name ||
     comment.account?.username ||
-    'Người dùng';
+    t('socialFull.userFallback');
   const avatarUrl =
     comment.account?.customer?.image ||
     comment.account?.avatarUrl ||
     comment.account?.avatar_url;
 
   const formatRelativeTime = (dateString: string) => {
-    const rtf = new Intl.RelativeTimeFormat('vi', { numeric: 'auto' });
+    const rtf = new Intl.RelativeTimeFormat(isEn ? 'en' : 'vi', { numeric: 'auto' });
     const diff = Math.round((new Date(dateString).getTime() - new Date().getTime()) / (1000 * 60 * 60));
     if (diff > -24) return rtf.format(diff, 'hour');
-    return new Date(dateString).toLocaleDateString('vi-VN');
+    return new Date(dateString).toLocaleDateString(isEn ? 'en-US' : 'vi-VN');
   };
 
   const handleLike = async () => {
     if (!currentAccountId) {
-      message.warning('Vui lòng đăng nhập để thả tim!');
+      message.warning(t('socialFull.loginToReact'));
       return;
     }
 
@@ -133,7 +136,7 @@ export function CommentThread({
       // Revert if error
       setLiked(liked);
       setLikeCount((c) => (liked ? c + 1 : Math.max(0, c - 1)));
-      message.error('Không thể thực hiện hành động');
+      message.error(t('socialFull.actionFailed'));
     }
   };
 
@@ -150,9 +153,9 @@ export function CommentThread({
       await socialApi.deleteComment(comment.id);
       onDelete?.(comment.id);
       setShowOptions(false);
-      message.success('Đã xóa bình luận.');
+      message.success(t('socialFull.deleteCommentSuccess'));
     } catch {
-      message.error('Xóa bình luận thất bại.');
+      message.error(t('socialFull.deleteCommentError'));
     }
   };
 
@@ -228,7 +231,7 @@ export function CommentThread({
                       key={r.emoji}
                       onClick={() => handleReaction(r.emoji)}
                       className="text-xl w-8 h-8 flex items-center justify-center rounded-xl hover:bg-zinc-100 hover:scale-125 transform transition-transform duration-100"
-                      title={r.label}
+                      title={t(r.labelKey)}
                     >
                       {r.emoji}
                     </button>
@@ -242,7 +245,7 @@ export function CommentThread({
               className={`flex items-center gap-1 hover:text-blue-500 transition-colors font-semibold ${showReplyBox ? 'text-blue-500' : ''}`}
             >
               <MessageSquare size={13} />
-              Trả lời
+              {t('socialFull.replyBtn')}
             </button>
 
             {/* Options */}
@@ -256,13 +259,13 @@ export function CommentThread({
               {showOptions && (
                 <div className="absolute right-0 top-full mt-1 bg-white border border-zinc-200 rounded-xl shadow-xl z-50 min-w-[120px] overflow-hidden">
                   <button className="w-full text-left px-3 py-2 text-[12px] text-zinc-600 hover:bg-zinc-50 font-medium">
-                    📋 Sao chép
+                    {t('socialFull.copyBtn')}
                   </button>
                   {!isOwner && (
                     <button
                       onClick={() => {
                         if (!currentAccountId) {
-                          message.warning('Vui lòng đăng nhập để báo cáo nội dung');
+                          message.warning(t('socialFull.loginToReport'));
                           return;
                         }
                         setShowOptions(false);
@@ -270,15 +273,15 @@ export function CommentThread({
                       }}
                       className="w-full text-left px-3 py-2 text-[12px] text-zinc-600 hover:bg-zinc-50 font-medium"
                     >
-                      🚩 Báo cáo
+                      {t('socialFull.reportOption')}
                     </button>
                   )}
                   {isOwner && (
                     <Popconfirm
-                      title="Xóa bình luận này?"
-                      description="Bình luận sẽ bị xóa khỏi bài viết."
-                      okText="Xóa"
-                      cancelText="Hủy"
+                      title={t('socialFull.deleteCommentConfirmTitle')}
+                      description={t('socialFull.deleteCommentConfirmDesc')}
+                      okText={t('socialFull.deleteBtn')}
+                      cancelText={t('socialFull.cancel')}
                       okButtonProps={{ danger: true }}
                       onConfirm={handleDelete}
                     >
@@ -286,7 +289,7 @@ export function CommentThread({
                         type="button"
                         className="w-full flex items-center gap-2 text-left px-3 py-2 text-[12px] text-red-600 hover:bg-red-50 font-medium"
                       >
-                        <Trash2 size={13} /> Xóa bình luận
+                        <Trash2 size={13} /> {t('socialFull.deleteCommentBtn')}
                       </button>
                     </Popconfirm>
                   )}
@@ -315,7 +318,7 @@ export function CommentThread({
               className="flex items-center gap-1.5 text-xs font-semibold text-blue-500 hover:text-blue-600 mt-2 ml-1 transition-colors"
             >
               <ChevronDown size={13} />
-              Xem {comment.replies.length} câu trả lời
+              {t('socialFull.viewReplies', { count: comment.replies.length })}
             </button>
           )}
 
@@ -336,7 +339,7 @@ export function CommentThread({
                   className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-600 mt-2 ml-1 transition-colors"
                 >
                   <ChevronUp size={13} />
-                  Ẩn bớt
+                  {t('socialFull.hideReplies')}
                 </button>
               )}
             </>

@@ -1,4 +1,7 @@
 import axiosInstance from './axios';
+import type { FrameAspectRatio } from '@/types/frame-aspect-ratio';
+
+export type { FrameAspectRatio };
 
 export interface SlotConfig {
   x: number;
@@ -20,7 +23,7 @@ export interface AdminFrameItem {
   thumbnail_url?: string;
   width: number;
   height: number;
-  aspect_ratio?: string | null;
+  aspect_ratio?: FrameAspectRatio | string | null;
   session_type_supported: 'single' | 'group' | 'both';
   layout_config: LayoutConfig;
   rating: number;
@@ -51,7 +54,7 @@ export interface AdminFrameQueryParams {
   typeStyleId?: string;
   sessionType?: 'single' | 'group' | 'both';
   requiredTier?: 'free' | 'plus' | 'pro';
-  aspectRatio?: string;
+  aspectRatio?: FrameAspectRatio | string;
   isActive?: boolean | string;
   isBookingOnly?: boolean | string;
   page?: number;
@@ -79,7 +82,7 @@ export interface AdminFrameStats {
 
 export interface UpdateFramePayload {
   name?: string;
-  aspect_ratio?: string;
+  aspect_ratio?: FrameAspectRatio | string;
   session_type_supported?: 'single' | 'group' | 'both';
   required_tier?: 'free' | 'plus' | 'pro';
   sort_order?: number;

@@ -125,7 +125,9 @@ export const FrameStatusConfirmModal: React.FC<FrameStatusConfirmModalProps> = (
               <span>✓</span> Thông tin kích hoạt:
             </div>
             <p className="m-0 text-[11px] leading-relaxed text-emerald-900/90">
-              Khung hình sẽ được đưa vào danh sách hiển thị ngoài máy chụp ảnh và ứng dụng web ngay lập tức cho tất cả khách hàng.
+              {frame.is_booking_only
+                ? 'Khung hình dành riêng cho Booking sẽ được bật trạng thái hoạt động ngay lập tức.'
+                : 'Khung hình sẽ được đưa vào danh sách hiển thị công khai và gửi thông báo tới khách hàng ngay lập tức.'}
             </p>
           </div>
         )}

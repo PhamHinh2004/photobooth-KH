@@ -1,0 +1,611 @@
+{
+  "studioFull": {
+    "capturePage": {
+      "defaultCaption": "Vừa chụp bộ ảnh thật cool tại KH BOOTH AI! 😎✨",
+      "customerError": "Không lấy được thông tin khách hàng. Vui lòng đăng nhập lại.",
+      "uploadFailed": "Lưu kết quả thất bại",
+      "steps": {
+        "packageSelect": "Chọn Frame",
+        "frameSelect": "Chọn Style Frame",
+        "capturing": "Chụp Ảnh",
+        "review": "Review Ảnh",
+        "filter": "Hậu Kỳ & Sticker",
+        "result": "Nhận Kết Quả"
+      },
+      "shareError": "Không thể chia sẻ bài viết, vui lòng thử lại sau.",
+      "loadingStudio": "Đang tải studio...",
+      "relogin": "Đăng nhập lại",
+      "preparingBooth": "Đang chuẩn bị phòng chụp đơn với khung ảnh...",
+      "uploadingTitle": "ĐANG TẢI LÊN...",
+      "uploadingDesc": "Vui lòng đợi trong giây lát, hệ thống đang lưu ảnh, video và GIF của bạn.",
+      "uploadErrorTitle": "LỖI TẢI LÊN",
+      "backAndRetry": "Quay Lại & Thử Lại",
+      "resultReadyTitle": "KẾT QUẢ ĐÃ SẴN SÀNG!",
+      "resultSavedAll": "Ảnh, GIF và video hậu trường đã được lưu thành công.",
+      "resultSavedNoVideo": "Ảnh và GIF đã được lưu. Trình duyệt không tạo được video hậu trường.",
+      "finalPhotoAlt": "Ảnh cuối cùng",
+      "finalPhotoLabel": "Ảnh cuối cùng",
+      "gifAlt": "GIF hậu kỳ",
+      "gifLabel": "GIF",
+      "btsVideoLabel": "Video hậu trường",
+      "shareModalTitle": "Chia Sẻ Lên Feed",
+      "shareOk": "Gửi",
+      "shareCancel": "Hủy",
+      "rateFrame": "Đánh giá Frame:",
+      "captionPlaceholder": "Viết cảm nghĩ của bạn về bức ảnh này...",
+      "cancelModalTitle": "Hủy lần chụp này?",
+      "cancelModalDesc": "Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?",
+      "continueCapturing": "Tiếp Tục Chụp",
+      "cancelAndBack": "Hủy & Quay Lại"
+    },
+    "step1": {
+      "defaultBackLabel": "Quay lại Trang Chủ",
+      "defaultContinueLabel": "Tiếp Tục: Chọn Style (Bước 2)",
+      "defaultHeading": "Bước 1: Chọn Kích Thước Frame",
+      "defaultDescription": "Tìm kiếm và lựa chọn mẫu bố cục khung hình phù hợp cho buổi chụp đơn của bạn. Hỗ trợ xuất ảnh in Kiosk tự động & video Motion Live Y2K.",
+      "categories": {
+        "all": "Tất cả gói",
+        "strip": "Strip Dải Dài (1x4, 2x2)",
+        "grid": "Khung Vuông / Đôi",
+        "large": "Khung Lớn (5-8 ảnh)"
+      },
+      "orientation": {
+        "vertical": "KÍCH THƯỚC: CHIỀU DỌC",
+        "horizontal": "KÍCH THƯỚC: CHIỀU NGANG",
+        "balanced": "KÍCH THƯỚC: CÂN BẰNG"
+      },
+      "popularBadge": "PHỔ BIẾN",
+      "shotsBadge": "{{count}} Shots",
+      "printPreviewLabel": "Xem Trước Dạng In Thực Tế",
+      "shotsSequence": "Số lượt chụp: {{count}} ảnh liên tiếp",
+      "photosCount": "{{count}} ảnh",
+      "packages": {
+        "2x2": {
+          "title": "Strip 2×2 (4 Slot)",
+          "subtitle": "Dải phim 4 ô tiêu chuẩn"
+        },
+        "1x4": {
+          "title": "Strip 1×4 (4 Slot)",
+          "subtitle": "Dải phim 4 ô dọc truyền thống Kiosk • 4 khoảnh khắc"
+        },
+        "3x2": {
+          "title": "Grid 3×2 (6 Slot)",
+          "subtitle": "Lưới 6 ô nhật ký đời phong cách Postcard"
+        },
+        "2x3": {
+          "title": "Grid 2×3 (6 Slot)",
+          "subtitle": "Lưới 6 ô tha hồ chụp ảnh • 6 ảnh"
+        },
+        "4x2": {
+          "title": "Grid 4×2 (8 Slot)",
+          "subtitle": "Lưới 8 ô tha hồ chụp ảnh"
+        },
+        "2x4": {
+          "title": "Grid 2×4 (8 Slot)",
+          "subtitle": "Lưới 8 ô đáp ứng mọi khoảnh khắc"
+        },
+        "5_3_2": {
+          "title": "Grid 5 Ô · 3-2 (5 Slot)",
+          "subtitle": "Bố cục 5 ô so le (3 trên · 2 dưới) hài hòa"
+        },
+        "5_2_3": {
+          "title": "Grid 5 Ô · 2-3 (5 Slot)",
+          "subtitle": "Bố cục 5 ô so le (2 trên · 3 dưới) độc đáo"
+        },
+        "7_4_3": {
+          "title": "Grid 7 Ô · 4-3 (7 Slot)",
+          "subtitle": "Bố cục 7 ô so le (4 trên · 3 dưới) cho nhóm đông"
+        },
+        "7_3_4": {
+          "title": "Grid 7 Ô · 3-4 (7 Slot)",
+          "subtitle": "Bố cục 7 ô so le (3 trên · 4 dưới) đa góc chụp"
+        }
+      }
+    },
+    "step2": {
+      "tagAll": "Tất cả ({{count}})",
+      "loadError": "Không tải được danh sách frame. Vui lòng thử lại.",
+      "loading": "Đang tải bộ sưu tập khung trang trí...",
+      "descMarvel": "Mang màu sắc phá cách của thế giới Marvel, tạo cảm giác ngầu, dũng cảm như cái cách các bộ phim đem lại.",
+      "descMinimal": "Tone cam cháy ấm áp, hơi noise film xu hướng kinh điển, vệt sáng rò rỉ ánh nắng hoài cổ dịu dàng.",
+      "descRetro": "Tông xanh – vàng đem lại nhiều hoài niệm, sự cổ điển với sự hoài mong về quá khứ.",
+      "descAnime": "Họa tiết cánh hoa anh đào bồng bềnh, bảng màu hồng phấn dịu ngọt và các nét vẽ kawaii đáng yêu.",
+      "descY2k": "Tông màu xanh hồng mang lại cảm giác ảo diệu, sự nhí nhảnh đi kèm với sự tươi trẻ tạo cảm giác thú vị.",
+      "descDefault": "Khung ảnh thiết kế độc quyền chất lượng cao, tối ưu cho máy in photobooth chuẩn màu.",
+      "selectedBadge": "ĐANG CHỌN",
+      "noRating": "Chưa có ĐG",
+      "requiresTier": "Cần gói {{tier}}",
+      "unlockWithTier": "Mở khóa với gói {{tier}}",
+      "applied": "Đã Áp Dụng",
+      "applyStyle": "Áp Dụng Style",
+      "defaultStripTitle": "Dải Strip",
+      "photosCount": "{{count}} ảnh"
+    },
+    "step3": {
+      "cameraError": "Không thể truy cập camera. Vui lòng cấp quyền webcam và thử lại.",
+      "recordingFinishWarning": "Không thể hoàn tất video hậu trường. Ảnh và GIF vẫn được lưu.",
+      "recordingUnsupported": "Trình duyệt này không hỗ trợ ghi video hậu trường.",
+      "recordingStartError": "Không thể bắt đầu quay video trên trình duyệt này.",
+      "reloadPage": "Tải Lại Trang",
+      "recBtsLabel": "REC BTS (HẬU TRƯỜNG ĐANG QUAY)",
+      "currentShotBadge": "Ô ĐANG CHỤP: {{current}} / {{total}}",
+      "prepareShot": "Chuẩn bị chụp ảnh {{index}}",
+      "prepareNewPose": "✨ Chuẩn Bị Kiểu Dáng Mới!",
+      "breakPoseHint": "Nghỉ 3 giây tạo dáng",
+      "creatingStripTitle": "ĐANG TẠO DẢI ẢNH & LIVE GIF...",
+      "creatingStripDesc": "Đang hoàn thiện các khung hình đẹp nhất của bạn",
+      "autoCapturingMobile": "Đang chụp tự động...",
+      "startCaptureMobile": "Bắt đầu chụp",
+      "connectingCameraMobile": "Đang kết nối camera...",
+      "tipTitle": "Mẹo chụp ảnh",
+      "tipDesc": "Giữ mắt nhìn thẳng ống kính thay vì màn hình để có ánh nhìn tự nhiên, cuốn hút.",
+      "stripProgressTitle": "TIẾN TRÌNH DẢI ẢNH",
+      "slotAlt": "Ô ảnh {{index}}",
+      "slotPlaceholder": "SLOT #{{index}}",
+      "startAutoCapture": "BẮT ĐẦU CHỤP TỰ ĐỘNG",
+      "connectingCamera": "ĐANG KẾT NỐI CAMERA...",
+      "autoCapturingDesktop": "ĐANG CHỤP TỰ ĐỘNG...",
+      "autoCaptureNoteBefore": "Hệ thống sẽ tự động chụp liên tiếp {{count}} bức ảnh với ",
+      "autoCaptureNoteHighlight": "khoảng nghỉ 3 giây",
+      "autoCaptureNoteAfter": " giữa mỗi kiểu để bạn kịp tạo dáng mới!",
+      "shutterSoundLabel": "Âm thanh chụp:",
+      "soundOn": "🔊 Bật",
+      "soundOff": "🔇 Tắt",
+      "connectedWebcamLabel": "Webcam đang kết nối",
+      "statusReady": "Sẵn sàng",
+      "statusConnecting": "Đang kết nối"
+    },
+    "step4": {
+      "title": "Bước 4: Kiểm tra ảnh",
+      "description": "Chọn ảnh bất kỳ để chụp lại. Khi đã hài lòng, tiếp tục sang bước hậu kỳ.",
+      "retakeAria": "Chụp lại ảnh {{index}}",
+      "photoAlt": "Khoảnh khắc {{index}}",
+      "capturedBadge": "Đã chụp",
+      "retakeButton": "Chụp lại",
+      "retakeAllButton": "Chụp lại toàn bộ các ô",
+      "nextButton": "ẢNH ĐÃ ĐẸP! SANG HẬU KỲ",
+      "retakeModalTitle": "Chụp Lại Ảnh #{{index}}",
+      "retakeModalDesc": "Đếm ngược 5 giây khi bắt đầu chụp",
+      "countingDown": "Đang đếm ngược...",
+      "cancel": "Hủy",
+      "capturing": "Đang chụp...",
+      "startRetake5s": "Bắt Đầu Đếm Ngược 5s 📸"
+    },
+    "step5": {
+      "fontLoadError": "Không tải được font {{fontFamily}} từ Google Fonts.",
+      "fontLoadGenericError": "Không tải được font. Vui lòng thử lại.",
+      "bgWorkerError": "Không thể khởi động xử lý tách nền.",
+      "bgFetchError": "Không tải được ảnh {{index}} để tách nền.",
+      "bgRemoveError": "Không thể tách nền ảnh này. Vui lòng thử lại.",
+      "bgInvalidFileError": "Vui lòng chọn một tệp ảnh làm nền.",
+      "customIconLabel": "Icon tự tạo",
+      "iconAssetsError": "Không tải được một số icon. Vui lòng thử lại.",
+      "title": "Bước 5: Hậu Kỳ Ảnh & Sticker",
+      "description": "Chọn filter màu, tách nền từng ảnh, thêm lời nhắn và trang trí ảnh bằng sticker yêu thích.",
+      "printPreviewBadge": "BẢN IN XEM TRƯỚC",
+      "frameLabel": "Frame: {{name}}",
+      "previewAria": "Bản xem trước khung ảnh",
+      "corners": {
+        "topLeft": "góc trên trái",
+        "topRight": "góc trên phải",
+        "bottomLeft": "góc dưới trái",
+        "bottomRight": "góc dưới phải"
+      },
+      "resizeFrameAria": "Kéo {{corner}} để đổi kích thước khung",
+      "contextMenu": {
+        "rotate180": "Xoay 180° vòng tròn",
+        "zoomIn": "Phóng to icon",
+        "zoomOut": "Thu nhỏ icon",
+        "duplicate": "Nhân đôi icon",
+        "delete": "Xóa icon"
+      },
+      "resizeHint": "Kéo một trong bốn góc để đổi kích thước; mép trên luôn cố định",
+      "fitFrame": "Vừa khung",
+      "previewHelper": "Chọn sticker hoặc chữ để xoay, kéo di chuyển và đổi kích thước.",
+      "filters": {
+        "sectionTitle": "Chọn Filter Màu Ảnh",
+        "sectionDesc": "Tùy chỉnh tông màu cho ảnh",
+        "selectedLabel": "Đang chọn: {{name}}",
+        "items": {
+          "normal": "Bình thường",
+          "bright": "Tươi Sáng",
+          "bw": "Trắng Đen",
+          "sepia": "Hoài Cổ",
+          "warm": "Ấm Áp",
+          "cool": "Mát Mẻ",
+          "vintage": "Vintage",
+          "cinematic": "Điện Ảnh",
+          "pastel": "Pastel",
+          "vivid": "Rực Rỡ",
+          "rose": "Hồng Mơ",
+          "lavender": "Tím Mộng",
+          "peach": "Đào Nắng",
+          "mint": "Bạc Hà",
+          "film-fade": "Phim Cũ",
+          "blue-hour": "Giờ Xanh",
+          "candy": "Kẹo Ngọt"
+        }
+      },
+      "bgRemoval": {
+        "sectionTitle": "Tách nền & nền ảnh từng slot",
+        "sectionDesc": "Chỉnh riêng chủ thể và nền từng ảnh",
+        "availableBadge": "AI trên thiết bị",
+        "unavailableBadge": "Không khả dụng",
+        "guide": "Tách nền riêng cho từng slot, rồi chọn màu hoặc ảnh nền riêng cho slot đó. Ảnh gốc vẫn được giữ nguyên.",
+        "applyColorLabel": "Màu áp dụng",
+        "applyColorAllAria": "Màu nền áp dụng cho tất cả slot",
+        "applyColorAllBtn": "Áp dụng màu cho tất cả",
+        "removingAll": "Đang tách nền {{percent}}%",
+        "removeAllBtn": "Tách nền tất cả",
+        "processingProgress": "Đang xử lý ảnh {{current}}/{{total}}",
+        "progressAria": "Tiến độ tách nền tất cả",
+        "slotTitle": "Ảnh {{index}}",
+        "slotProcessing": "AI đang xử lý ảnh...",
+        "slotRemoved": "Đã tách nền",
+        "slotOriginal": "Đang dùng nền gốc",
+        "slotBgAlt": "Ảnh nền slot {{index}}",
+        "colorLabel": "Màu",
+        "slotColorAria": "Màu nền ảnh {{index}}",
+        "changeBgImage": "Đổi ảnh nền",
+        "addBgImage": "Thêm ảnh nền",
+        "chooseBgImageAria": "Chọn ảnh nền cho slot {{index}}",
+        "removeBgImage": "Gỡ ảnh nền",
+        "originalBtn": "Ảnh gốc",
+        "processingBtn": "Đang xử lý...",
+        "removeBtn": "Tách nền",
+        "notSupported": "Tính năng này không áp dụng cho kiểu phiên chụp hoặc khung ảnh hiện tại."
+      },
+      "stickers": {
+        "sectionTitle": "Kho Icon & Sticker",
+        "sectionDesc": "Chọn sticker có sẵn hoặc tạo icon riêng",
+        "countBadge": "{{count}} mục",
+        "customTab": "Tạo Riêng",
+        "styles": {
+          "retro-groovy": {
+            "label": "Retro Groovy",
+            "badge": "Y2K & 70s Vibe",
+            "desc": "Phong cách cổ điển rực rỡ, hoa cúc daisy, hòa bình, disco, màu sắc vui tươi"
+          },
+          "isometric": {
+            "label": "Isometric",
+            "badge": "3D Trục Đo",
+            "desc": "Khối hộp không gian 3 chiều góc nghiêng isometric, kiến trúc, gaming & đồ họa kỹ thuật"
+          },
+          "hand-drawn": {
+            "label": "Vẽ Tay – Chân Thực",
+            "badge": "Hand-Drawn & Doodle",
+            "desc": "Nét vẽ phác thảo mộc mạc, gần gũi, ngộ nghĩnh như bút chì màu và sticker sổ tay"
+          },
+          "3d-depth": {
+            "label": "Chiều Sâu 3D",
+            "badge": "Depth & Glossy",
+            "desc": "Hiệu ứng nổi khối 3D đổ bóng mềm, ánh sáng chiều sâu sống động, căng mọng"
+          }
+        },
+        "searchPlaceholder": "Tìm icon trong style {{style}}...",
+        "searchBtn": "Tìm",
+        "resetBtn": "Đặt lại",
+        "scrollListAria": "Danh sách icon có thể cuộn",
+        "searching": "Đang tìm kiếm sticker...",
+        "loadingPack": "Đang tải bộ icon...",
+        "retryBtn": "Thử lại",
+        "emptySearch": "Không tìm thấy icon phù hợp. Thử từ khóa khác như \"flower\", \"heart\", \"star\"...",
+        "custom": {
+          "removingBg": "Đang tự động tách nền AI...",
+          "processingDetails": "Đang xử lý chi tiết hình ảnh",
+          "uploadTitle": "Kéo thả ảnh hoặc click để tải lên",
+          "uploadDesc": "Hệ thống sẽ tự động tách nền bằng AI",
+          "outlineHeader": "✏️ Tùy chỉnh viền icon trước khi thêm",
+          "outlineColor": "Màu viền:",
+          "customColorTitle": "Chọn màu tùy biến",
+          "outlineWidth": "Độ dày viền:",
+          "cancelBtn": "❌ Hủy",
+          "addBtn": "✅ Thêm icon vào ảnh"
+        },
+        "controls": {
+          "editing": "✨ Đang chỉnh icon:",
+          "deselect": "Bỏ chọn ✕",
+          "rotationLabel": "Góc xoay:",
+          "rotateLeftTitle": "Xoay ngược chiều kim đồng hồ 15°",
+          "rotateRightTitle": "Xoay thuận chiều kim đồng hồ 15°",
+          "sizeLabel": "Cỡ to nhỏ:",
+          "zoomOutTitle": "Thu nhỏ",
+          "zoomInTitle": "Phóng to",
+          "rotate180Title": "Xoay 180° theo vòng tròn",
+          "resetAngleTitle": "Đặt lại góc thẳng 0°",
+          "resetAngleBtn": "0° Reset",
+          "duplicateBtn": "📋 Nhân đôi",
+          "deleteBtn": "🗑️ Xóa"
+        },
+        "summary": "📌 {{count}} mục trang trí — Kéo để di chuyển, nhấp để xoay và resize",
+        "clearAll": "Xóa tất cả"
+      },
+      "text": {
+        "sectionTitle": "Tạo chữ kỷ niệm",
+        "drafting": "Đang soạn: {{text}}",
+        "sectionDesc": "Thêm lời nhắn, ngày đáng nhớ và chọn kiểu chữ",
+        "contentLabel": "Nội dung",
+        "placeholder": "Ví dụ: Kỷ niệm 2 đứa...",
+        "contentAria": "Nội dung chữ trên ảnh",
+        "colorTitle": "Chọn màu chữ",
+        "colorLabel": "Màu chữ",
+        "colorAria": "Màu chữ",
+        "hint": "Thêm chữ ký, lời nhắn hoặc ngày đáng nhớ",
+        "chooseFont": "Chọn kiểu chữ",
+        "chooseFontHint": "Nhấn vào font để tải và xem trước",
+        "fontCategoryAll": "Tất cả",
+        "fontSearchPlaceholder": "Tìm font, ví dụ: Pacifico, Be Vietnam Pro...",
+        "fontSearchAria": "Tìm font Google Fonts",
+        "noFonts": "Không có font trong danh sách này.",
+        "tryLoadGoogleFont": "Thử tải “{{name}}” từ Google Fonts",
+        "defaultFontName": "tên font",
+        "selectedFontLabel": "Đang chọn",
+        "fontWeightAria": "Độ đậm chữ",
+        "weights": {
+          "light": "Mảnh",
+          "medium": "Vừa",
+          "semibold": "Đậm vừa",
+          "bold": "Đậm",
+          "extrabold": "Rất đậm"
+        },
+        "loadingFont": "Đang tải font...",
+        "addBtn": "＋ Thêm chữ vào ảnh"
+      },
+      "backBtn": "QUAY LẠI",
+      "finishBtn": "HOÀN THÀNH & XUẤT ẢNH"
+    }
+  },
+  "aiAssistant": {
+    "quickPrompts": {
+      "solo4Label": "Frame đơn 4 ảnh",
+      "solo4Prompt": "Chụp đơn 4 ảnh thì frame nào phù hợp?",
+      "grid6Label": "Frame 6 ảnh",
+      "grid6Prompt": "Gợi ý frame chụp 6 ảnh",
+      "mostLikedLabel": "Bài nhiều lượt tim",
+      "mostLikedPrompt": "Bài viết nào nhiều lượt tim nhất?",
+      "mostUsedLabel": "Frame dùng nhiều",
+      "mostUsedPrompt": "Frame nào được áp dụng nhiều nhất?"
+    },
+    "defaultAuthor": "Thành viên KH Booth",
+    "tipBadge": "💡 MẸO",
+    "welcomeFull": "Chào bạn, mình là KH AI Studio. Mình có thể gợi ý frame theo số ảnh, cho biết kích thước/layout và tổng hợp bài viết đang có nhiều tương tác.",
+    "welcomeShort": "Chào bạn, mình là KH AI Studio. Hãy đặt câu hỏi để mình gợi ý nhé!",
+    "historyClearedGreeting": "Đã xóa toàn bộ lịch sử trò chuyện. Bạn có thể bắt đầu cuộc trò chuyện mới!",
+    "handoffSessionTitle": "Yêu cầu hỗ trợ Admin",
+    "createSessionError": "Không thể tạo phiên chat",
+    "loginToContactAdmin": "Vui lòng đăng nhập để kết nối với Admin",
+    "handoffDefaultReason": "Khách yêu cầu hỗ trợ",
+    "handoffButtonReason": "Khách nhấn nút Gặp Admin",
+    "handoffSuccess": "Đã gửi yêu cầu kết nối Admin thành công!",
+    "handoffError": "Không thể kết nối Admin lúc này",
+    "cancelHandoffInfo": "Đã tiếp tục trò chuyện với AI",
+    "cancelHandoffError": "Không thể hủy kết nối",
+    "newSessionTitle": "Cuộc trò chuyện mới",
+    "sessionDeleted": "Đã xóa đoạn hội thoại",
+    "sessionDeleteError": "Không thể xóa đoạn hội thoại",
+    "allHistoryDeleted": "Đã xóa toàn bộ lịch sử",
+    "allHistoryDeleteError": "Không thể xóa toàn bộ lịch sử",
+    "messageDeleted": "Đã xóa tin nhắn",
+    "postLoadError": "Mình chưa tải được feed đánh giá. Bạn thử làm mới dữ liệu rồi hỏi lại nhé.",
+    "postEmpty": "Feed hiện chưa có bài đánh giá để mình thống kê.",
+    "postRankingIntro": "Trong {{count}} bài gần nhất mà feed trả về, đây là các bài dẫn đầu theo từng chỉ số:",
+    "postRankingNote": "Thống kê dựa trên counter hiện có; chưa phải bảng xếp hạng thịnh hành theo thời gian.",
+    "processedByAi": "Xử lý bởi AI: {{provider}}{{model}}",
+    "emptyReplyError": "Không nhận được câu trả lời từ AI",
+    "timeoutError": "Thời gian chờ AI phản hồi quá lâu (Timeout). Bạn vui lòng thử lại nhé!",
+    "connectionError": "Không thể kết nối đến Trợ lý AI. Bạn hãy thử kiểm tra lại kết nối mạng hoặc thử lại sau nhé!",
+    "connectionErrorNote": "Lỗi kết nối Trợ lý AI",
+    "panelAria": "Trợ lý KH AI Studio",
+    "presence": "AI Stylist & Photobooth Copilot · Sẵn sàng",
+    "contactAdminTitle": "Gặp nhân viên hỗ trợ (Admin)",
+    "contactAdminAria": "Gặp nhân viên hỗ trợ",
+    "newChatTitle": "Tạo hội thoại mới",
+    "backToChatTitle": "Quay lại cuộc trò chuyện",
+    "openHistoryTitle": "Mở lịch sử hội thoại",
+    "expandLabelChat": "Chat",
+    "expandLabelHistory": "Lịch sử",
+    "closeChatTitle": "Đóng chat",
+    "newChatBtn": "Đoạn chat mới",
+    "untitledSession": "Cuộc trò chuyện",
+    "modeAdmin": "Admin",
+    "modeWaitingAdmin": "Chờ Admin",
+    "modeResolved": "Đã xong",
+    "modeAi": "AI",
+    "deleteSessionTitle": "Xóa đoạn hội thoại",
+    "emptyHistory": "Chưa có lịch sử hội thoại nào",
+    "loginToSync": "Đăng nhập để đồng bộ lịch sử hội thoại",
+    "loginNow": "Đăng nhập ngay",
+    "clearAllHistoryBtn": "Xóa toàn bộ lịch sử",
+    "contextBarTitle": "PHÂN TÍCH FRAME & ĐÁNH GIÁ",
+    "refreshDataTitle": "Làm mới dữ liệu",
+    "adminSupportLabel": "Admin hỗ trợ",
+    "chatWithAdminBtn": "Chat với Admin",
+    "continueWithAiBtn": "Tiếp tục với AI",
+    "recommendedBadge": "GỢI Ý",
+    "slotsCount": "{{count}} ảnh",
+    "sizeNotUpdated": "Kích thước chưa cập nhật",
+    "ratingsCount": "{{count}} đánh giá",
+    "usageCount": "{{count}} lượt dùng",
+    "selectFrameAria": "Chọn frame {{name}}",
+    "selectFrameTitle": "Chọn frame",
+    "postImageAlt": "Ảnh bài đánh giá",
+    "defaultPostCaption": "Bài đánh giá của cộng đồng KH Booth",
+    "metrics": {
+      "views": "lượt xem",
+      "comments": "bình luận",
+      "likes": "lượt tim"
+    },
+    "metricHeadings": {
+      "views": "Lượt xem",
+      "comments": "Bình luận",
+      "likes": "Lượt tim"
+    },
+    "deleteMessageMenu": "Xóa tin nhắn",
+    "messageOptionsTitle": "Tùy chọn tin nhắn",
+    "thinking": "AI đang suy nghĩ và phân tích kịch bản...",
+    "quickPromptsAria": "Câu hỏi gợi ý",
+    "waitingAdminBanner": "Đang kết nối Admin... Vui lòng đợi",
+    "adminActiveBanner": "Admin đang trực tiếp hỗ trợ bạn",
+    "resolvedBanner": "Cuộc tư vấn với Admin đã hoàn tất",
+    "newChatShort": "+ Đoạn chat mới",
+    "inputPlaceholder": "Hỏi về frame, số ảnh, kích thước...",
+    "inputAria": "Nhập câu hỏi cho KH AI Studio",
+    "sendAria": "Gửi câu hỏi",
+    "sendTitle": "Gửi",
+    "footerConnected": "Kết nối dữ liệu studio",
+    "clearAllModalTitle": "Xóa toàn bộ lịch sử trò chuyện?",
+    "clearAllModalOk": "Xóa tất cả",
+    "clearAllModalCancel": "Hủy",
+    "clearAllModalDesc": "Bạn có chắc chắn muốn xóa toàn bộ lịch sử các cuộc hội thoại không? Thao tác này sẽ xóa vĩnh viễn tất cả tin nhắn trên tài khoản của bạn.",
+    "launcherAria": "Mở KH AI Studio",
+    "launcherTitle": "Hỏi KH AI Studio",
+    "launcherLabel": "Hỏi KH AI"
+  },
+  "captureExtra": {
+    "composer": {
+      "invalidLayout": "Frame \"{{name}}\" không có layout_config hợp lệ",
+      "noSlots": "Frame \"{{name}}\" không có slots",
+      "debugSummary": "{{photos}} ảnh - {{slots}} slot - {{width}}x{{height}}",
+      "overlayLoadError": "Không thể tải ảnh viền khung (frame). Lỗi: {{error}}. Vui lòng kiểm tra lại đường truyền hoặc link ảnh: {{url}}",
+      "missingImageUrl": "Frame này chưa có ảnh viền (image_url trống), nên không thể ghép khung được.",
+      "composeFailed": "Ghép ảnh thất bại",
+      "retryFromStart": "Vui lòng thử lại từ đầu",
+      "rendering": "Đang kết xuất ảnh hoàn chỉnh...",
+      "stickerAria": "Trang trí {{label}}",
+      "rotateDragTitle": "Kéo chuột vòng tròn để xoay 360°",
+      "rotate180Title": "Xoay 180° vòng tròn",
+      "zoomOutTitle": "Thu nhỏ",
+      "zoomInTitle": "Phóng to",
+      "duplicateTitle": "Nhân đôi",
+      "deleteTitle": "Xóa"
+    },
+    "cameraLegacy": {
+      "cameraError": "Không thể truy cập camera. Vui lòng cấp quyền camera trình duyệt và thử lại.",
+      "backToStyle": "← Quay lại chọn style",
+      "changeFrame": "Đổi Mẫu Khung",
+      "mirrorTitle": "Lật hình dạng gương",
+      "mirrorLabel": "🪞 Gương: {{status}}",
+      "mirrorOn": "Bật",
+      "mirrorOff": "Tắt",
+      "timerLabel": "⏱️ Hẹn giờ:",
+      "startingCamera": "Đang bật camera...",
+      "capturingStatus": "Đang chụp ảnh {{current}} / {{total}}",
+      "readyStatus": "Sẵn sàng ({{total}} ảnh)",
+      "capturedTitle": "Ảnh Đã Chụp ({{count}}/{{total}})",
+      "shotAlt": "Ảnh {{index}}",
+      "countingDownBtn": "📸 Đang đếm ngược chụp ảnh {{current}}/{{total}}...",
+      "startCaptureBtn": "BẮT ĐẦU CHỤP ẢNH",
+      "retakeAllBtn": "CHỤP LẠI TOÀN BỘ",
+      "autoProceedHint": "Màn hình sẽ tự động chuyển sang bước Review & Xếp Slot sau khi hoàn thành chụp {{total}} ảnh."
+    },
+    "resultLegacy": {
+      "saveError": "Lưu ảnh lên server thất bại. Ảnh đã được tải về máy của bạn!",
+      "title": "Bước 6: Nhận Ảnh Kỷ Niệm & QR Code 🎁",
+      "subtitle": "Quét mã QR để lưu ảnh về điện thoại hoặc bấm Tải ảnh về máy lập tức",
+      "mobilePreview": "✨ Xem trước trên thiết bị di động",
+      "scanQrTitle": "Quét mã QR tải ngay",
+      "scanQrHint": "Dùng ứng dụng Camera trên smartphone",
+      "savingBtn": "⏳ Đang lưu ảnh lên hệ thống...",
+      "downloadAndSaveBtn": "⬇️ TẢI ẢNH PNG VỀ MÁY & LƯU LỊCH SỬ",
+      "savedSuccess": "✅ Ảnh đã được lưu thành công vào lịch sử!",
+      "shareTokenLabel": "Mã Token: {{token}}",
+      "downloadAgainBtn": "⬇️ Tải Lại File PNG",
+      "newSessionBtn": "🔄 Bắt Đầu Lượt Chụp Mới"
+    },
+    "postProductionStore": {
+      "openDbError": "Không thể mở kho lưu tiến trình hậu kỳ",
+      "missingMediaError": "Một số ảnh hậu kỳ đã lưu bị thiếu, không thể khôi phục đầy đủ",
+      "readMediaError": "Không thể đọc ảnh hậu kỳ đã lưu",
+      "readSessionError": "Không thể đọc tiến trình hậu kỳ đã lưu",
+      "saveSessionError": "Không thể lưu tiến trình hậu kỳ",
+      "saveAbortedError": "Lưu tiến trình hậu kỳ bị hủy",
+      "deleteSessionError": "Không thể xóa tiến trình hậu kỳ đã lưu",
+      "deleteAbortedError": "Xóa tiến trình hậu kỳ bị hủy",
+      "quotaExceededError": "Dung lượng lưu trữ trên thiết bị không đủ để lưu bản nháp hậu kỳ",
+      "readTempImageError": "Không thể đọc ảnh tạm để lưu ({{status}})"
+    }
+  },
+  "frameMeta": {
+    "custom": "Tùy chỉnh",
+    "ratios": {
+      "1x4": {
+        "label": "Dải 1×4 (4 ô dọc)",
+        "shortLabel": "1×4 (4 ô)"
+      },
+      "2x2": {
+        "label": "Lưới 2×2 (4 ô vuông)",
+        "shortLabel": "2×2 (4 ô)"
+      },
+      "2x3": {
+        "label": "Lưới 2×3 (6 ô dọc)",
+        "shortLabel": "2×3 (6 ô)"
+      },
+      "3x2": {
+        "label": "Lưới 3×2 (6 ô ngang)",
+        "shortLabel": "3×2 (6 ô)"
+      },
+      "3x3": {
+        "label": "Lưới 3×3 (9 ô)",
+        "shortLabel": "3×3 (9 ô)"
+      },
+      "2x4": {
+        "label": "Lưới 2×4 (8 ô dọc)",
+        "shortLabel": "2×4 (8 ô)"
+      },
+      "4x2": {
+        "label": "Lưới 4×2 (8 ô ngang)",
+        "shortLabel": "4×2 (8 ô)"
+      },
+      "2x4_vertical": {
+        "label": "Lưới 2×4 dọc (8 ô)",
+        "shortLabel": "2×4 dọc"
+      },
+      "2x4_horizontal": {
+        "label": "Lưới 2×4 ngang (8 ô)",
+        "shortLabel": "2×4 ngang"
+      },
+      "5_3_2": {
+        "label": "5 ô · 3 trên 2 dưới (5_3_2)",
+        "shortLabel": "5 ô (3-2)"
+      },
+      "5_2_3": {
+        "label": "5 ô · 2 trên 3 dưới (5_2_3)",
+        "shortLabel": "5 ô (2-3)"
+      },
+      "7_4_3": {
+        "label": "7 ô · 4 trên 3 dưới (7_4_3)",
+        "shortLabel": "7 ô (4-3)"
+      },
+      "7_3_4": {
+        "label": "7 ô · 3 trên 4 dưới (7_3_4)",
+        "shortLabel": "7 ô (3-4)"
+      }
+    },
+    "presets": {
+      "1x4": "Dải 1×4 (Strip dọc)",
+      "1x3": "Dải 1×3 (Strip dọc)",
+      "2x2": "Lưới 2×2 (Square/Grid)",
+      "5_3_2": "5 Ô (3 trên · 2 dưới)",
+      "5_2_3": "5 Ô (2 trên · 3 dưới)",
+      "2x3": "Lưới 2×3 (2 cột 3 hàng)",
+      "3x2": "Lưới 3×2 (3 cột 2 hàng)",
+      "7_4_3": "7 Ô (4 trên · 3 dưới)",
+      "7_3_4": "7 Ô (3 trên · 4 dưới)",
+      "4x2": "Lưới 4×2 (4 cột 2 hàng)",
+      "2x4": "Lưới 2×4 (2 cột 4 hàng)",
+      "1x1": "1 Ô Đơn (Polaroid / Full)"
+    },
+    "autoPrepare": {
+      "markerColors": {
+        "white": "Trắng (#FFFFFF)",
+        "green": "Xanh Lá (#00FF00)",
+        "magenta": "Hồng Tím (#FF00FF)",
+        "blue": "Xanh Dương (#0000FF)"
+      },
+      "loadImageError": "Không thể tải hình ảnh từ URL: {{url}}",
+      "noSlotsWarning": "Không tự động phát hiện được ô slot nào. Bạn có thể chọn màu khác hoặc áp dụng Preset.",
+      "coveredSlotWarning": "Lỗ tại ({{x}}, {{y}}) bị chi tiết thiết kế che {{percent}}%: phần che sẽ được giữ nguyên đè lên ảnh.",
+      "exportPngError": "Không thể xuất PNG từ canvas"
+    }
+  }
+}

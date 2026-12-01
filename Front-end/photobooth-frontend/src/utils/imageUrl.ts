@@ -1,4 +1,6 @@
 import { API_BASE_URL } from '@/api/apiConfig';
+import i18n from '@/i18n';
+import { isEnglishLang } from '@/i18n/backend-i18n';
 
 const DEFAULT_R2_PUBLIC_URL = 'https://pub-4eb303709ef24609a3b420990203812a.r2.dev';
 
@@ -114,7 +116,7 @@ export async function loadCorsImage(
           if (settled) return;
           settled = true;
           cleanup();
-          reject(new Error(`Lỗi tải ảnh (${candidate})`));
+          reject(new Error(isEnglishLang(i18n.language) ? `Failed to load image (${candidate})` : `Lỗi tải ảnh (${candidate})`));
         };
 
         const timeoutId = window.setTimeout(() => {
@@ -122,7 +124,7 @@ export async function loadCorsImage(
           settled = true;
           cleanup();
           img.src = '';
-          reject(new Error(`Timeout chờ ảnh (${candidate})`));
+          reject(new Error(isEnglishLang(i18n.language) ? `Timed out loading image (${candidate})` : `Timeout chờ ảnh (${candidate})`));
         }, timeoutMs);
 
         if (/^https?:\/\//i.test(candidate) || candidate.startsWith('/')) {
@@ -137,5 +139,5 @@ export async function loadCorsImage(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Lỗi tải ảnh');
+  throw lastError instanceof Error ? lastError : new Error(isEnglishLang(i18n.language) ? 'Failed to load image' : 'Lỗi tải ảnh');
 }

@@ -32,7 +32,14 @@ async function bootstrap() {
   app.enableCors({
     origin: true, // Cho phép tất cả các origin để fix lỗi CORS từ frontend
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Idempotency-Key',
+      'Accept',
+      'Accept-Language',
+      'X-Requested-With',
+    ],
     credentials: true,
   });
 

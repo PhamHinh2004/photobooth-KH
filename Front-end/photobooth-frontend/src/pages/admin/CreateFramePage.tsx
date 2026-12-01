@@ -22,7 +22,7 @@ const CreateFramePage: React.FC = () => {
   // Step 2 State
   const [selectedSoloLayout, setSelectedSoloLayout] = useState<string>('2x3');
   const [groupGuests, setGroupGuests] = useState<number>(5);
-  const [selectedGroupLayout, setSelectedGroupLayout] = useState<string>('5-special');
+  const [selectedGroupLayout, setSelectedGroupLayout] = useState<string>('5_3_2');
 
   // Step 3 State
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);

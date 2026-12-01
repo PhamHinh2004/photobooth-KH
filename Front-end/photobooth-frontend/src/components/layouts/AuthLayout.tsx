@@ -1,11 +1,15 @@
 import React, { useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth.store'
+import { changeAppLanguage } from '@/i18n'
 
 const AuthLayout: React.FC = () => {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { isAuthenticated, user } = useAuthStore()
+  const { t, i18n } = useTranslation()
+  const isEn = i18n.language?.startsWith('en')
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -34,15 +38,22 @@ const AuthLayout: React.FC = () => {
         </span>
       </div>
 
+      {/* Language Switcher */}
+      <div className="fixed top-4 right-4 z-20 flex items-center gap-1.5 px-2.5 py-1 bg-surface/80 backdrop-blur-md rounded-full border border-outline-variant shadow-sm font-label-mono text-label-mono">
+        <button type="button" onClick={() => void changeAppLanguage('vi')} className={`bg-transparent border-0 cursor-pointer ${!isEn ? 'text-secondary font-bold' : 'text-on-surface-variant'}`}>VI</button>
+        <span className="text-outline">|</span>
+        <button type="button" onClick={() => void changeAppLanguage('en')} className={`bg-transparent border-0 cursor-pointer ${isEn ? 'text-secondary font-bold' : 'text-on-surface-variant'}`}>EN</button>
+      </div>
+
       {/* Main Container */}
-      <main className="w-full max-w-lg z-10 relative">
+      <main className="w-full max-w-[420px] z-10 relative">
         {/* Brand Header */}
-        <div className="text-center mb-6 cursor-pointer select-none" onClick={() => navigate('/')}>
-          <h1 className="font-display-bubble text-4xl md:text-display-bubble text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] hover:scale-105 transition-transform">
+        <div className="text-center mb-4 cursor-pointer select-none" onClick={() => navigate('/')}>
+          <h1 className="font-display-bubble text-3xl md:text-[34px] text-secondary drop-shadow-[0_2px_2px_rgba(255,255,255,0.8)] hover:scale-105 transition-transform">
             KH Booth
           </h1>
-          <p className="font-label-mono text-label-mono text-on-surface-variant mt-1 uppercase tracking-widest">
-            AI Photobooth Studio
+          <p className="font-label-mono text-label-mono text-on-surface-variant mt-0.5 uppercase tracking-widest">
+            {t('auth.studioSubtitle')}
           </p>
         </div>
 

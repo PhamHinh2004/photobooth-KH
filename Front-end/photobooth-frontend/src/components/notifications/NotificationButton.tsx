@@ -22,28 +22,14 @@ import {
   Headphones,
   UserCheck,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/auth.store';
 import { useNotificationStore } from '@/stores/notification.store';
 import { NotificationType, type NotificationItem } from '@/types/notification.types';
-
-// Helper tính khoảng thời gian tương đối giống Facebook
-const formatRelativeTime = (dateStr: string): string => {
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffSec = Math.floor(diffMs / 1000);
-  const diffMin = Math.floor(diffSec / 60);
-  const diffHour = Math.floor(diffMin / 60);
-  const diffDay = Math.floor(diffHour / 24);
-
-  if (diffSec < 45) return 'Vừa xong';
-  if (diffMin < 60) return `${diffMin} phút trước`;
-  if (diffHour < 24) return `${diffHour} giờ trước`;
-  if (diffDay === 1) return 'Hôm qua';
-  if (diffDay < 7) return `${diffDay} ngày trước`;
-  if (diffDay < 30) return `${Math.floor(diffDay / 7)} tuần trước`;
-  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-};
+import {
+  formatNotificationRelativeTime,
+  localizeNotificationMessage,
+} from '@/i18n/notification-i18n';
 
 // Icon nhỏ hiển thị góc dưới của Avatar theo kiểu Facebook
 const getActionBadgeIcon = (type: NotificationType) => {
@@ -180,6 +166,8 @@ const getActionBadgeIcon = (type: NotificationType) => {
 };
 
 export const NotificationButton: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const isEn = Boolean(i18n.language?.startsWith('en'));
   const navigate = useNavigate();
   const { token, isAuthenticated } = useAuthStore();
   const {
@@ -266,16 +254,16 @@ export const NotificationButton: React.FC = () => {
       <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between border-b border-gray-100 dark:border-neutral-800/80">
         <div className="flex items-center gap-2">
           <h3 className="text-xl font-bold tracking-tight m-0 text-gray-900 dark:text-white">
-            Thông báo
+            {t('notifications.title')}
           </h3>
           {unreadCount > 0 && (
             <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">
-              {unreadCount} mới
+              {t('notifications.newCount', { count: unreadCount })}
             </span>
           )}
         </div>
 
-        <Tooltip title="Đánh dấu tất cả là đã đọc">
+        <Tooltip title={t('notifications.markAllRead')}>
           <button
             onClick={() => markAllAsRead()}
             className="p-1.5 rounded-full text-gray-500 hover:text-gray-800 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-neutral-700 transition-colors cursor-pointer border-0 bg-transparent flex items-center justify-center"
@@ -295,7 +283,7 @@ export const NotificationButton: React.FC = () => {
               : 'bg-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-200/60 dark:hover:bg-neutral-800'
           }`}
         >
-          Tất cả
+          {t('notifications.tabAll')}
         </button>
         <button
           onClick={() => setFilterTab('unread')}
@@ -305,7 +293,7 @@ export const NotificationButton: React.FC = () => {
               : 'bg-transparent text-gray-600 dark:text-gray-400 hover:bg-gray-200/60 dark:hover:bg-neutral-800'
           }`}
         >
-          <span>Chưa đọc</span>
+          <span>{t('notifications.tabUnread')}</span>
           {unreadCount > 0 && (
             <span
               className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-bold ${
@@ -325,7 +313,7 @@ export const NotificationButton: React.FC = () => {
         {loading && notifications.length === 0 ? (
           <div className="py-12 flex flex-col items-center justify-center text-gray-400 gap-2">
             <Spin size="small" />
-            <span className="text-xs">Đang tải thông báo...</span>
+            <span className="text-xs">{t('notifications.loading')}</span>
           </div>
         ) : displayedNotifications.length === 0 ? (
           <div className="py-12 px-6 flex flex-col items-center justify-center text-center">
@@ -334,11 +322,11 @@ export const NotificationButton: React.FC = () => {
             </div>
             <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 m-0">
               {filterTab === 'unread'
-                ? 'Không có thông báo chưa đọc nào'
-                : 'Bạn chưa có thông báo nào'}
+                ? t('notifications.emptyUnread')
+                : t('notifications.emptyAll')}
             </p>
             <p className="text-xs text-gray-400 mt-1 mb-0 max-w-[240px]">
-              Khi có khung ảnh mới phát hành, mở lại hoặc bài viết tương tác, bạn sẽ nhận được thông báo tại đây.
+              {t('notifications.emptyHint')}
             </p>
           </div>
         ) : (
@@ -362,7 +350,7 @@ export const NotificationButton: React.FC = () => {
             const itemMenu: MenuProps['items'] = [
               {
                 key: 'toggle-read',
-                label: item.is_read ? 'Đánh dấu chưa đọc' : 'Đánh dấu đã đọc',
+                label: item.is_read ? t('notifications.markAsUnread') : t('notifications.markAsRead'),
                 icon: <CheckCheck className="w-4 h-4" />,
                 onClick: (e) => {
                   e.domEvent.stopPropagation();
@@ -371,7 +359,7 @@ export const NotificationButton: React.FC = () => {
               },
               {
                 key: 'delete',
-                label: 'Xóa thông báo này',
+                label: t('notifications.deleteThis'),
                 danger: true,
                 icon: <Trash2 className="w-4 h-4" />,
                 onClick: (e) => {
@@ -419,10 +407,10 @@ export const NotificationButton: React.FC = () => {
                 <div className="flex-1 min-w-0 pr-6">
                   <div className="text-[13.5px] leading-snug text-gray-800 dark:text-gray-200">
                     <span className="font-semibold text-gray-900 dark:text-white mr-1.5">
-                      {isFrameNotif ? 'KH Photobooth:' : (item.actor ? `${actorName}:` : 'Hệ thống:')}
+                      {isFrameNotif ? 'KH Photobooth:' : (item.actor ? `${actorName}:` : t('notifications.systemSender'))}
                     </span>
                     <span className={!item.is_read ? 'font-medium' : 'text-gray-600 dark:text-gray-300'}>
-                      {item.message || item.title}
+                      {localizeNotificationMessage(item, isEn)}
                     </span>
                   </div>
 
@@ -432,7 +420,7 @@ export const NotificationButton: React.FC = () => {
                       item.type === NotificationType.FRAME_ACTIVATED) && (
                       <div className="mt-1.5 flex items-center">
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-sm hover:opacity-90 transition-all">
-                          <Camera className="w-3.5 h-3.5" /> Chụp đơn với frame này
+                          <Camera className="w-3.5 h-3.5" /> {t('notifications.shootWithFrame')}
                         </span>
                       </div>
                     )}
@@ -446,7 +434,7 @@ export const NotificationButton: React.FC = () => {
                           : 'text-gray-400 dark:text-gray-500'
                       }`}
                     >
-                      {formatRelativeTime(item.created_at)}
+                      {formatNotificationRelativeTime(item.created_at, t, isEn)}
                     </span>
                   </div>
                 </div>
@@ -483,7 +471,7 @@ export const NotificationButton: React.FC = () => {
               disabled={loading}
               className="text-xs font-semibold text-secondary hover:underline cursor-pointer border-0 bg-transparent py-1.5"
             >
-              {loading ? 'Đang tải thêm...' : 'Xem thông báo cũ hơn'}
+              {loading ? t('notifications.loadingMore') : t('notifications.loadOlder')}
             </button>
           </div>
         )}
@@ -502,7 +490,7 @@ export const NotificationButton: React.FC = () => {
       arrow={false}
     >
       <button
-        aria-label="Thông báo"
+        aria-label={t('notifications.title')}
         className={`relative w-9 h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center transition-all cursor-pointer border border-outline-variant bg-surface-container/60 hover:bg-surface-container hover:scale-105 active:scale-95 shadow-sm text-on-surface ${
           isOpen ? 'bg-secondary/20 ring-2 ring-secondary/30' : ''
         }`}

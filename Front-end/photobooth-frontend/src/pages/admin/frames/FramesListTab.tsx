@@ -36,6 +36,7 @@ import {
   type AdminFrameItem,
   type AdminFrameQueryParams,
 } from '@/api/frames.admin.api';
+import { getAspectRatioLabel, getAspectRatioSelectOptions } from '@/types/frame-aspect-ratio';
 import { typeStylesAdminApi } from '@/api/type-styles.admin.api';
 import { FramePreviewModal } from './FramePreviewModal';
 import { FrameQuickEditModal } from './FrameQuickEditModal';
@@ -260,7 +261,7 @@ export const FramesListTab: React.FC = () => {
             {record.name}
           </div>
           <div className="text-xs text-gray-400 font-mono mt-0.5">
-            {record.width} × {record.height} px · {record.aspect_ratio || 'Tùy chỉnh'}
+            {record.width} × {record.height} px · {getAspectRatioLabel(record.aspect_ratio)}
           </div>
         </div>
       ),
@@ -560,13 +561,7 @@ export const FramesListTab: React.FC = () => {
             }}
             options={[
               { label: 'Tất cả tỷ lệ', value: '' },
-              { label: 'Dải dọc 1x4', value: '1x4' },
-              { label: 'Lưới 2x2', value: '2x2' },
-              { label: 'Lưới 2x3', value: '2x3' },
-              { label: 'Lưới 3x2', value: '3x2' },
-              { label: 'Lưới 4x2', value: '4x2' },
-              { label: 'Nhóm 5_3_2', value: '5_3_2' },
-              { label: 'Nhóm 7_4_3', value: '7_4_3' },
+              ...getAspectRatioSelectOptions({ includeLegacy2x4: true, include3x3: true }),
             ]}
             className="w-full text-xs"
           />

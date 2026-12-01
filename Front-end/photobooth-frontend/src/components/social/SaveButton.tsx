@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Bookmark } from 'lucide-react';
 import { message } from 'antd';
 import { socialApi } from '../../api/social.api';
@@ -12,6 +13,7 @@ interface SaveButtonProps {
 }
 
 export function SaveButton({ postId, initialSaved = false, initialCount = 0, onSavedChange }: SaveButtonProps) {
+  const { t } = useTranslation();
   const [saved, setSaved] = useState(initialSaved);
   const [count, setCount] = useState(initialCount);
   const [saving, setSaving] = useState(false);
@@ -47,7 +49,7 @@ export function SaveButton({ postId, initialSaved = false, initialCount = 0, onS
 
     try {
       await socialApi.toggleSave(postId);
-      message.success(newSaved ? 'Đã lưu bài viết.' : 'Đã bỏ lưu bài viết.');
+      message.success(newSaved ? t('socialFull.savedSuccess') : t('socialFull.unsavedSuccess'));
     } catch (error) {
       console.error('Failed to toggle save', error);
       // Revert on error
@@ -60,7 +62,7 @@ export function SaveButton({ postId, initialSaved = false, initialCount = 0, onS
       } else {
         useSocialStore.setState({ savedPostIds: [...new Set([...useSocialStore.getState().savedPostIds, postId])] });
       }
-      message.error(newSaved ? 'Không thể lưu bài viết.' : 'Không thể bỏ lưu bài viết.');
+      message.error(newSaved ? t('socialFull.saveError') : t('socialFull.unsaveError'));
     } finally {
       setSaving(false);
     }
@@ -70,7 +72,7 @@ export function SaveButton({ postId, initialSaved = false, initialCount = 0, onS
     <button 
       onClick={handleClick} 
       disabled={saving}
-      aria-label={saved ? 'Bỏ lưu bài viết' : 'Lưu bài viết'}
+      aria-label={saved ? t('socialFull.unsaveAria') : t('socialFull.saveAria')}
       className={`flex items-center gap-1 text-[12px] font-bold px-2 py-1.5 rounded transition-all duration-200 ${
         saved 
           ? 'text-blue-600 bg-blue-50 hover:bg-blue-100' 

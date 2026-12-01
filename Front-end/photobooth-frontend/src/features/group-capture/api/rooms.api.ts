@@ -1,5 +1,6 @@
 import { Room, type RoomEditPolicy } from '../types';
 import axios from 'axios';
+import i18n from '@/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import { API_BASE_URL } from '@/api/apiConfig';
 
@@ -95,6 +96,8 @@ export interface SharedEditDocument {
   status: 'editing' | 'finalized';
   editEndsAt: string;
   finalImageUrl: string | null;
+  serverNow?: string;
+  isExpired?: boolean;
 }
 
 function getToken() {
@@ -147,7 +150,13 @@ export const roomsApi = {
       body: JSON.stringify({ policy }),
     }),
 
-  livekitToken: (id: string) => req<{ token: string; url: string }>(`/rooms/${id}/livekit-token`, json({})),
+  livekitToken: (id: string) =>
+    req<{
+      token: string;
+      url: string;
+      voiceAllowed?: boolean;
+      voiceEndReason?: string | null;
+    }>(`/rooms/${id}/livekit-token`, json({})),
 
   startCountdown: (id: string) => req(`/rooms/${id}/start-countdown`, json({})),
 
@@ -166,7 +175,7 @@ export const roomsApi = {
     const res = await fetch(`${API}/rooms/${id}/captures/${slotIndex}`, {
       headers: { Authorization: `Bearer ${getToken()}` }
     });
-    if (!res.ok) throw new ApiError(res.status, res.status === 410 ? 'Ảnh raw đã hết hạn' : 'Lỗi tải ảnh');
+    if (!res.ok) throw new ApiError(res.status, res.status === 410 ? i18n.t('groupCapture.api.rawExpired') : i18n.t('groupCapture.api.downloadImageFailed'));
     return res.blob();
   },
 

@@ -1,5 +1,6 @@
 import { IsEnum, IsNumber, IsOptional, IsString, IsUUID, IsBoolean } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { TransformOptionalBoolean } from '../../../common/transformers/boolean.transform';
 import { SessionTypeSupported, FrameAspectRatio, SubscriptionTier } from '../entities/frame.entity';
 
 export class CreateFrameDto {
@@ -24,20 +25,12 @@ export class CreateFrameDto {
   sort_order?: number = 0;
 
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value;
-  })
+  @TransformOptionalBoolean()
   @IsBoolean()
   is_active?: boolean = false;
 
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return value as boolean | undefined;
-  })
+  @TransformOptionalBoolean()
   @IsBoolean()
   is_booking_only?: boolean = false;
 

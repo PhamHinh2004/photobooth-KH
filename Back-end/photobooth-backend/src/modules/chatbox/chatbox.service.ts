@@ -26,6 +26,7 @@ import { PhotoboothKnowledgeService } from './services/photobooth-knowledge.serv
 import { HandoffDetectorService } from './services/handoff-detector.service';
 import { ChatMode, ChatSession, HandoffCategory } from './entities/chat-session.entity';
 import { ChatMessage, ChatMessageRole } from './entities/chat-message.entity';
+import { RequestLang } from '../../common/request-lang.util';
 
 @Injectable()
 export class ChatboxService {
@@ -84,10 +85,15 @@ export class ChatboxService {
   /**
    * Tạo phiên trò chuyện mới
    */
-  async createSession(accountId: string, title?: string, bookingId?: string) {
+  async createSession(
+    accountId: string,
+    title?: string,
+    bookingId?: string,
+    lang: RequestLang = 'vi',
+  ) {
     const session = this.sessionRepository.create({
       accountId,
-      title: title?.trim() || 'Cuộc trò chuyện mới',
+      title: title?.trim() || (lang === 'en' ? 'New conversation' : 'Cuộc trò chuyện mới'),
       bookingId: bookingId || null,
       mode: ChatMode.AI,
       lastMessageAt: new Date(),
@@ -184,24 +190,42 @@ export class ChatboxService {
   /**
    * User yêu cầu chuyển giao sang Admin (Handoff)
    */
-  async requestHandoff(sessionId: string, accountId: string, dto: RequestHandoffDto) {
+  async requestHandoff(
+    sessionId: string,
+    accountId: string,
+    dto: RequestHandoffDto,
+    lang: RequestLang = 'vi',
+  ) {
+    const isEn = lang === 'en';
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId, accountId },
       relations: { account: true },
     });
 
     if (!session) {
-      throw new NotFoundException('Không tìm thấy phiên chat');
+      throw new NotFoundException(
+        isEn ? 'Chat session not found' : 'Không tìm thấy phiên chat',
+      );
     }
 
     // Nếu đã ở hàng chờ hoặc đang có admin phụ trách, giữ nguyên trạng thái
     if (session.mode === ChatMode.WAITING_ADMIN || session.mode === ChatMode.ADMIN) {
-      return { success: true, session, message: 'Yêu cầu của bạn đang được xử lý' };
+      return {
+        success: true,
+        session,
+        message: isEn
+          ? 'Your support request is already being processed'
+          : 'Yêu cầu của bạn đang được xử lý',
+      };
     }
 
     session.mode = ChatMode.WAITING_ADMIN;
     session.handoffCategory = dto.category || HandoffCategory.OTHER;
-    session.handoffReason = dto.reason || 'Khách hàng yêu cầu hỗ trợ trực tiếp';
+    session.handoffReason =
+      dto.reason ||
+      (isEn
+        ? 'Customer requested direct support'
+        : 'Khách hàng yêu cầu hỗ trợ trực tiếp');
     session.handoffRequestedAt = new Date();
     session.lastMessageAt = new Date();
     if (dto.bookingId) session.bookingId = dto.bookingId;
@@ -225,7 +249,9 @@ export class ChatboxService {
     const sysMsg = this.messageRepository.create({
       sessionId: session.id,
       role: ChatMessageRole.SYSTEM,
-      content: 'Yêu cầu hỗ trợ đã được chuyển tiếp tới Admin. Vui lòng đợi trong giây lát...',
+      content: isEn
+        ? 'Your support request has been forwarded to an Admin. Please wait a moment...'
+        : 'Yêu cầu hỗ trợ đã được chuyển tiếp tới Admin. Vui lòng đợi trong giây lát...',
       metadata: { event: 'handoff_requested', category: session.handoffCategory },
     });
     await this.messageRepository.save(sysMsg);
@@ -240,14 +266,21 @@ export class ChatboxService {
   /**
    * User hủy yêu cầu hoặc chọn "Tiếp tục với AI"
    */
-  async cancelHandoff(sessionId: string, accountId: string) {
+  async cancelHandoff(
+    sessionId: string,
+    accountId: string,
+    lang: RequestLang = 'vi',
+  ) {
+    const isEn = lang === 'en';
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId, accountId },
       relations: { assignedAdmin: true, account: true },
     });
 
     if (!session) {
-      throw new NotFoundException('Không tìm thấy phiên chat');
+      throw new NotFoundException(
+        isEn ? 'Chat session not found' : 'Không tìm thấy phiên chat',
+      );
     }
 
     const previousMode = session.mode;
@@ -274,8 +307,12 @@ export class ChatboxService {
 
     const noticeText =
       previousMode === ChatMode.ADMIN
-        ? 'Khách hàng đã chuyển sang tiếp tục trò chuyện cùng Trợ lý AI Photobooth. Phiên hỗ trợ trực tiếp đã hoàn tất.'
-        : 'Bạn đã tiếp tục trò chuyện cùng Trợ lý AI Photobooth.';
+        ? isEn
+          ? 'Switched back to KH Booth AI Assistant. The live support session has ended.'
+          : 'Khách hàng đã chuyển sang tiếp tục trò chuyện cùng Trợ lý AI Photobooth. Phiên hỗ trợ trực tiếp đã hoàn tất.'
+        : isEn
+          ? 'You have resumed chatting with KH Booth AI Assistant.'
+          : 'Bạn đã tiếp tục trò chuyện cùng Trợ lý AI Photobooth.';
 
     const sysMsg = this.messageRepository.create({
       sessionId: session.id,
@@ -294,7 +331,12 @@ export class ChatboxService {
   /**
    * Xử lý tin nhắn chat của User
    */
-  async handleChatMessage(dto: SendChatMessageDto, accountId?: string) {
+  async handleChatMessage(
+    dto: SendChatMessageDto,
+    accountId?: string,
+    lang: RequestLang = 'vi',
+  ) {
+    const isEn = lang === 'en';
     let session: ChatSession | null = null;
     let userMsg: ChatMessage | null = null;
 
@@ -305,7 +347,9 @@ export class ChatboxService {
         });
       }
       if (!session) {
-        const autoTitle = dto.message.trim().slice(0, 45) || 'Cuộc trò chuyện mới';
+        const autoTitle =
+          dto.message.trim().slice(0, 45) ||
+          (isEn ? 'New conversation' : 'Cuộc trò chuyện mới');
         session = this.sessionRepository.create({
           accountId,
           title: autoTitle,
@@ -361,8 +405,12 @@ export class ChatboxService {
 
       const isWaiting = session.mode === ChatMode.WAITING_ADMIN;
       const notificationText = isWaiting
-        ? 'Tin nhắn của bạn đã được ghi nhận. Admin sẽ tiếp nhận và phản hồi sớm nhất!'
-        : 'Tin nhắn của bạn đã được gửi trực tiếp tới Admin.';
+        ? isEn
+          ? 'Your message has been received. An Admin will join and reply shortly!'
+          : 'Tin nhắn của bạn đã được ghi nhận. Admin sẽ tiếp nhận và phản hồi sớm nhất!'
+        : isEn
+          ? 'Your message has been sent directly to the Admin.'
+          : 'Tin nhắn của bạn đã được gửi trực tiếp tới Admin.';
 
       return {
         success: true,
@@ -376,7 +424,7 @@ export class ChatboxService {
     // =========================================================================
     // NẾU ĐANG Ở MODE AI: CHẠY BỘ NHẬN DIỆN TỰ ĐỘNG HANDOFF (HandoffDetector)
     // =========================================================================
-    const detection = this.handoffDetector.detect(dto.message);
+    const detection = this.handoffDetector.detect(dto.message, lang);
 
     if (session && detection) {
       // Tầng 1: Nếu người dùng yêu cầu rõ ràng (explicit: "gặp admin", "nói chuyện với người thật")
@@ -391,7 +439,9 @@ export class ChatboxService {
         const sysMsg = this.messageRepository.create({
           sessionId: session.id,
           role: ChatMessageRole.SYSTEM,
-          content: 'Đã kết nối yêu cầu gặp Admin. Chuyên viên sẽ tham gia ngay trong giây lát...',
+          content: isEn
+            ? 'Your request to speak with an Admin has been connected. A specialist will join shortly...'
+            : 'Đã kết nối yêu cầu gặp Admin. Chuyên viên sẽ tham gia ngay trong giây lát...',
           metadata: { event: 'explicit_handoff_requested' },
         });
         await this.messageRepository.save(sysMsg);
@@ -402,7 +452,9 @@ export class ChatboxService {
 
         return {
           success: true,
-          reply: 'Yêu cầu kết nối Admin của bạn đã được chuyển đến hệ thống. Vui lòng chờ nhân viên trong giây lát!',
+          reply: isEn
+            ? 'Your Admin support request has been forwarded. Please wait a moment for our team!'
+            : 'Yêu cầu kết nối Admin của bạn đã được chuyển đến hệ thống. Vui lòng chờ nhân viên trong giây lát!',
           mode: ChatMode.WAITING_ADMIN,
           sessionId: session.id,
           userMessageId: userMsg?.id,
@@ -424,7 +476,9 @@ export class ChatboxService {
         recentDeclined?.metadata?.type === 'handoff_suggestion';
 
       if (!isRecentlyDeclined) {
-        const suggestionText = `Vấn đề này liên quan đến ${detection.reason.toLowerCase()}. Bạn có muốn kết nối với Admin để được kiểm tra và xử lý trực tiếp không?`;
+        const suggestionText = isEn
+          ? `This issue relates to: ${detection.reason}. Would you like to connect with an Admin for direct verification and support?`
+          : `Vấn đề này liên quan đến ${detection.reason.toLowerCase()}. Bạn có muốn kết nối với Admin để được kiểm tra và xử lý trực tiếp không?`;
 
         const suggestionMsg = this.messageRepository.create({
           sessionId: session.id,
@@ -481,7 +535,29 @@ export class ChatboxService {
       session_type: f.session_type_supported,
     }));
 
-    const systemPrompt = `Bạn là "KH Booth AI Stylist" - Trợ lý thông minh cao cấp chuyên tư vấn cho phòng chụp ảnh Photobooth (tương tự phong cách Photobooth Hàn Quốc Life4Cuts, Haru Film).
+    const systemPrompt = isEn
+      ? `You are "KH Booth AI Stylist" - an expert Photobooth AI assistant (inspired by Korean photobooths like Life4Cuts and Haru Film).
+You understand studio photography, lighting, frame layouts, group coordination, and photobooth posing.
+IMPORTANT: Always reply clearly in English.
+
+AVAILABLE PHOTOBOOTH FRAMES CURRENTLY IN THE SYSTEM:
+${JSON.stringify(framesSummary, null, 2)}
+
+${
+  selectedFrame
+    ? `CURRENTLY SELECTED FRAME:
+Name: ${selectedFrame.name} (ID: ${selectedFrame.id})
+Canvas size: ${selectedFrame.width}x${selectedFrame.height}px
+Aspect ratio: ${selectedFrame.aspect_ratio}
+Photo slots: ${selectedFrame.layout_config?.slots?.length || 4} slots
+Session mode: ${selectedFrame.session_type_supported}`
+    : 'No specific frame selected yet.'
+}
+
+GUIDELINES & SAFETY RULES:
+1. NEVER promise booking cancellations, refunds, or confirm specific payment statuses directly. For transaction issues, advise the user to click "Chat with Admin".
+2. Format cleanly with short sections and friendly, professional phrasing in English.`
+      : `Bạn là "KH Booth AI Stylist" - Trợ lý thông minh cao cấp chuyên tư vấn cho phòng chụp ảnh Photobooth (tương tự phong cách Photobooth Hàn Quốc Life4Cuts, Haru Film).
 Bạn có tư duy sâu sắc về nhiếp ảnh studio, bố cục khung hình, điều phối nhóm và nắm rõ tâm lý người chụp.
 
 DỮ LIỆU CÁC FRAME THỰC TẾ TRONG HỆ THỐNG HIỆN TẠI:
@@ -530,13 +606,19 @@ NGUYÊN TẮC TƯ VẤN & BẢO MẬT:
 
     let userPromptWithContext = dto.message;
     if (dto.memberCount) {
-      userPromptWithContext += `\n(Ngữ cảnh bổ sung: Số lượng người chụp là ${dto.memberCount} người)`;
+      userPromptWithContext += isEn
+        ? `\n(Additional context: Number of people shooting is ${dto.memberCount})`
+        : `\n(Ngữ cảnh bổ sung: Số lượng người chụp là ${dto.memberCount} người)`;
     }
     if (dto.style) {
-      userPromptWithContext += `\n(Phong cách mong muốn: ${dto.style})`;
+      userPromptWithContext += isEn
+        ? `\n(Preferred style: ${dto.style})`
+        : `\n(Phong cách mong muốn: ${dto.style})`;
     }
     if (dto.theme) {
-      userPromptWithContext += `\n(Chủ đề/Sự kiện: ${dto.theme})`;
+      userPromptWithContext += isEn
+        ? `\n(Theme/Event: ${dto.theme})`
+        : `\n(Chủ đề/Sự kiện: ${dto.theme})`;
     }
 
     messages.push({
@@ -558,7 +640,7 @@ NGUYÊN TẮC TƯ VẤN & BẢO MẬT:
       finalProvider = aiResult.provider;
       finalModel = aiResult.modelUsed;
     } else {
-      finalReply = this.buildSmartFallbackResponse(dto, selectedFrame);
+      finalReply = this.buildSmartFallbackResponse(dto, selectedFrame, lang);
       finalProvider = 'local_fallback';
       finalModel = 'photobooth-expert-v1';
     }
@@ -927,7 +1009,8 @@ NGUYÊN TẮC TƯ VẤN & BẢO MẬT:
   // CÁC TÍNH NĂNG GỢI Ý CỦA PHOTOBOOTH (POSE, FRAME, CAPTION...)
   // =========================================================================
 
-  async suggestPose(dto: SuggestPoseDto) {
+  async suggestPose(dto: SuggestPoseDto, lang: RequestLang = 'vi') {
+    const isEn = lang === 'en';
     let frame: Frame | null = null;
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
       dto.frameIdOrRatio,
@@ -941,7 +1024,14 @@ NGUYÊN TẮC TƯ VẤN & BẢO MẬT:
 
     const ratioStr = frame?.aspect_ratio || dto.frameIdOrRatio || '4x2';
 
-    const systemPrompt = `Bạn là đạo diễn hình ảnh và Stylist chuyên nghiệp của Photobooth. Hãy xây dựng một kịch bản tạo dáng (Posing Script) hoàn chỉnh từng shot chụp.
+    const systemPrompt = isEn
+      ? `You are a professional Photobooth creative director and stylist. Build a complete shot-by-shot posing script in English.
+Rules:
+- Number of people: ${dto.memberCount}
+- Frame aspect ratio: ${ratioStr} (if 4x2 or 2x4, plan 8 shots across 2 rounds)
+- Style: ${dto.style || 'fun'}
+- Requirements: Specify standing/seated formation, facial expressions, hand gestures, and framing tips so nobody gets blocked.`
+      : `Bạn là đạo diễn hình ảnh và Stylist chuyên nghiệp của Photobooth. Hãy xây dựng một kịch bản tạo dáng (Posing Script) hoàn chỉnh từng shot chụp.
 Quy tắc:
 - Số người: ${dto.memberCount} người
 - Tỷ lệ khung: ${ratioStr} (Nếu 4x2 hoặc 2x4 thì là 8 shot chia làm 2 hiệp)
@@ -952,7 +1042,9 @@ Quy tắc:
       [
         {
           role: 'user',
-          content: `Hãy lập kịch bản pose chi tiết cho nhóm ${dto.memberCount} người chụp với frame ${ratioStr}, phong cách ${dto.style}. ${dto.notes ? `Ghi chú thêm: ${dto.notes}` : ''}`,
+          content: isEn
+            ? `Create a detailed posing script in English for ${dto.memberCount} people using a ${ratioStr} frame, style ${dto.style || 'fun'}.${dto.notes ? ` Notes: ${dto.notes}` : ''}`
+            : `Hãy lập kịch bản pose chi tiết cho nhóm ${dto.memberCount} người chụp với frame ${ratioStr}, phong cách ${dto.style}. ${dto.notes ? `Ghi chú thêm: ${dto.notes}` : ''}`,
         },
       ],
       systemPrompt,
@@ -962,6 +1054,7 @@ Quy tắc:
       ratioStr,
       dto.memberCount,
       dto.style,
+      lang,
     );
 
     return {
@@ -973,7 +1066,8 @@ Quy tắc:
     };
   }
 
-  async suggestFrame(dto: SuggestFrameDto) {
+  async suggestFrame(dto: SuggestFrameDto, lang: RequestLang = 'vi') {
+    const isEn = lang === 'en';
     const qb = this.frameRepository.createQueryBuilder('frame').where('frame.is_active = true');
 
     if (dto.sessionType) {
@@ -986,7 +1080,7 @@ Quy tắc:
     const activeFrames = await qb.orderBy('frame.rating', 'DESC').getMany();
 
     const analyzedFrames = activeFrames.map((frame) => {
-      const analysis = this.knowledgeService.analyzeFrame(frame);
+      const analysis = this.knowledgeService.analyzeFrame(frame, lang);
       let suitabilityScore = 7;
       let suitabilityReason = '';
 
@@ -1021,20 +1115,35 @@ Quy tắc:
       success: true,
       memberCount: dto.memberCount,
       recommendedFrames: analyzedFrames.slice(0, 5),
-      advice:
-        dto.memberCount >= 4
+      advice: isEn
+        ? dto.memberCount >= 4
+          ? 'For groups of 4 or more, 4x2, 2x4, or 3x2 grid frames are best so everyone fits comfortably without obscuring faces.'
+          : 'For solo shoots or duos, classic 1x4 vertical strips and 2x2 square grids showcase facial expressions cleanly.'
+        : dto.memberCount >= 4
           ? 'Đối với nhóm 4 người trở lên, các frame dạng lưới 4x2, 2x4 hoặc 3x2 là lựa chọn tối ưu nhất để tránh che mặt và tạo nhiều khoảnh khắc đáng nhớ.'
           : 'Đối với chụp đơn hoặc đôi bạn thân, các frame dải 1x4 (Strip) và lưới 2x2 vuông sẽ tôn trọn biểu cảm và góc mặt cận cảnh.',
     };
   }
 
-  async suggestCaption(dto: SuggestCaptionDto) {
-    const systemPrompt = `Bạn là chuyên gia sáng tạo nội dung mạng xã hội (TikTok, Instagram, Threads, Facebook) chuyên về photobooth.
+  async suggestCaption(dto: SuggestCaptionDto, lang: RequestLang = 'vi') {
+    const isEn = lang === 'en';
+    const systemPrompt = isEn
+      ? `You are a social-media copywriter for TikTok, Instagram, Threads, and Facebook specializing in photobooth moments.
+Write 3–4 catchy English captions for theme "${dto.concept}", mood ${dto.mood}.
+Include short punchy options, playful/witty lines, and trending hashtags.`
+      : `Bạn là chuyên gia sáng tạo nội dung mạng xã hội (TikTok, Instagram, Threads, Facebook) chuyên về photobooth.
 Hãy viết 3-4 captions cực chất, hấp dẫn theo chủ đề: "${dto.concept}", phong cách: ${dto.mood}.
 Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính và bộ hashtags thịnh hành.`;
 
     const aiResult = await this.aiProviderService.generateCompletionWithFallback(
-      [{ role: 'user', content: `Viết caption photobooth cho concept: ${dto.concept}, mood: ${dto.mood}, keywords: ${dto.keywords || 'không có'}` }],
+      [
+        {
+          role: 'user',
+          content: isEn
+            ? `Write English photobooth captions for concept: ${dto.concept}, mood: ${dto.mood}, keywords: ${dto.keywords || 'none'}`
+            : `Viết caption photobooth cho concept: ${dto.concept}, mood: ${dto.mood}, keywords: ${dto.keywords || 'không có'}`,
+        },
+      ],
       systemPrompt,
     );
 
@@ -1042,6 +1151,7 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
       dto.concept,
       dto.mood,
       dto.memberCount,
+      lang,
     );
 
     return {
@@ -1052,16 +1162,19 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
     };
   }
 
-  async getFrameSpecsAnalysis(frameId: string) {
+  async getFrameSpecsAnalysis(frameId: string, lang: RequestLang = 'vi') {
+    const isEn = lang === 'en';
     const frame = await this.frameRepository.findOne({
       where: { id: frameId },
     });
 
     if (!frame) {
-      throw new NotFoundException('Không tìm thấy khung ảnh');
+      throw new NotFoundException(
+        isEn ? 'Frame not found' : 'Không tìm thấy khung ảnh',
+      );
     }
 
-    const analysis = this.knowledgeService.analyzeFrame(frame);
+    const analysis = this.knowledgeService.analyzeFrame(frame, lang);
 
     return {
       success: true,
@@ -1079,28 +1192,50 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
     };
   }
 
-  private buildSmartFallbackResponse(dto: SendChatMessageDto, frame: Frame | null): string {
+  private buildSmartFallbackResponse(
+    dto: SendChatMessageDto,
+    frame: Frame | null,
+    lang: RequestLang = 'vi',
+  ): string {
+    const isEn = lang === 'en';
     const msgLower = dto.message.toLowerCase();
 
     if (msgLower.includes('caption') || msgLower.includes('stt') || msgLower.includes('status')) {
-      const caps = this.knowledgeService.generateCaptions(dto.message, undefined, dto.memberCount);
-      return `### 📸 Gợi ý Caption Bắt Trend cho Bộ Ảnh:\n\n` +
+      const caps = this.knowledgeService.generateCaptions(dto.message, undefined, dto.memberCount, lang);
+      return (isEn ? `### 📸 Trending Photobooth Captions:\n\n` : `### 📸 Gợi ý Caption Bắt Trend cho Bộ Ảnh:\n\n`) +
         caps.captions.map((c, i) => `**${i + 1}. ${c.title}:**\n> "${c.text}"\n*Hashtags:* ${c.hashtags.join(' ')}\n`).join('\n');
     }
 
-    if (msgLower.includes('pose') || msgLower.includes('dáng') || msgLower.includes('tạo dáng') || msgLower.includes('chụp')) {
+    if (
+      msgLower.includes('pose') ||
+      msgLower.includes('posing') ||
+      msgLower.includes('dáng') ||
+      msgLower.includes('tạo dáng') ||
+      msgLower.includes('chụp')
+    ) {
       const ratio = frame?.aspect_ratio || (dto.memberCount && dto.memberCount >= 4 ? '4x2' : '2x2');
-      const script = this.knowledgeService.generatePoseScript(ratio, dto.memberCount || 4, dto.style);
+      const script = this.knowledgeService.generatePoseScript(ratio, dto.memberCount || 4, dto.style, lang);
 
       return `### 🎬 ${script.title}\n\n` +
-        `**Tổng quan:** ${script.overview}\n\n` +
+        `**${isEn ? 'Overview' : 'Tổng quan'}:** ${script.overview}\n\n` +
         script.rounds.map(r => `#### 🌟 ${r.description}\n` +
-          r.shots.map(s => `- **Shot ${s.shotNumber} (${s.poseName}):** ${s.instructions}\n  💡 *Mẹo:* ${s.tip}`).join('\n')
+          r.shots.map(s => `- **Shot ${s.shotNumber} (${s.poseName}):** ${s.instructions}\n  💡 *${isEn ? 'Tip' : 'Mẹo'}:* ${s.tip}`).join('\n')
         ).join('\n\n') +
-        `\n\n#### 📌 Lời khuyên chung:\n` + script.generalTips.map(t => `- ${t}`).join('\n');
+        `\n\n#### 📌 ${isEn ? 'General Tips' : 'Lời khuyên chung'}:\n` + script.generalTips.map(t => `- ${t}`).join('\n');
     }
 
-    if (msgLower.includes('frame') || msgLower.includes('khung') || msgLower.includes('chọn')) {
+    if (msgLower.includes('frame') || msgLower.includes('khung') || msgLower.includes('chọn') || msgLower.includes('choose')) {
+      if (isEn) {
+        return `### 🖼️ Frame Advisor:\n\n` +
+          `1. **For solo shoots (1 person):**\n` +
+          `   - Recommended: **1x4 Strip Frame** or **2x2 Square Grid**.\n` +
+          `   - Why: Keeps the focus on close-up expressions across 4 distinct angles without wasted space.\n\n` +
+          `2. **For groups of 4+ friends:**\n` +
+          `   - Recommended: **4x2 Frame** (8 shots) or **3x2 Frame** (6 shots).\n` +
+          `   - Why: A 4x2 frame lets your crew split naturally into 2 rounds of 4 shots—mixing group shots and duos cleanly without blocking anyone's face.\n\n` +
+          `Share your preferred style (fun, cool, editorial) or group size and I will build a custom script for you!`;
+      }
+
       return `### 🖼️ Tư vấn Chọn Khung Ảnh (Frame Advisor):\n\n` +
         `1. **Nếu bạn chụp 1 người (Đơn):**\n` +
         `   - Khuyên dùng: **Frame 1x4 (Strip)** hoặc **Frame 2x2 vuông**.\n` +
@@ -1109,6 +1244,16 @@ Bao gồm cả phiên bản ngắn gọn, phiên bản hài hước/thả thính
         `   - Khuyên dùng: **Frame 4x2** (8 ô ảnh) hoặc **Frame 3x2** (6 ô).\n` +
         `   - Lý do: Với nhóm 4 người, Frame 4x2 cho phép chia làm 2 hiệp chụp (mỗi hiệp 4 shot). Cả 4 bạn có thể vừa chụp tập thể vừa chia cặp đôi 2-2 cực kỳ đa dạng và không lo bị che khuất mặt nhau!\n\n` +
         `Bạn có thể gửi ID frame cụ thể hoặc nhắn mình phong cách (vui vẻ, ngầu, nghiêm túc) để mình lên kịch bản chi tiết nhé!`;
+    }
+
+    if (isEn) {
+      return `Hello! I'm **KH Booth AI Stylist** 📸✨\n\n` +
+        `I can help you with:\n` +
+        `- 🎯 **Frame Selection**: Best templates for solo shoots or groups (1x4 Strip, 2x2, 4x2).\n` +
+        `- 🕺 **Shot-by-Shot Pose Scripts**: Step-by-step group formations and expressions for any vibe.\n` +
+        `- ✍️ **Captions & Hashtags**: Trendy English, Gen Z, or bilingual social captions.\n` +
+        `- 📐 **Frame Specs**: Canvas dimensions, aspect ratios, and slot suitability.\n\n` +
+        `Try asking: *"Suggest 4-person group poses for a 4x2 frame in a fun style"*!`;
     }
 
     return `Chào bạn! Mình là **KH Booth AI Stylist** 📸✨\n\n` +

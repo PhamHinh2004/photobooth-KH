@@ -96,4 +96,30 @@ describe('RoomGateway editing preparation barrier', () => {
       ...media,
     });
   });
+
+  it('forwards room.shared_edit_expired and room.voice_ended to the room channel', () => {
+    const { gateway, emit } = createGateway(false);
+
+    gateway.onSharedEditExpired({
+      roomId: 'room-1',
+      editEndsAt: '2026-11-30T15:00:00.000Z',
+      serverNow: '2026-11-30T15:00:01.000Z',
+    });
+    gateway.onVoiceEnded({
+      roomId: 'room-1',
+      reason: 'shared_edit_expired',
+      endedAt: '2026-11-30T15:00:01.000Z',
+    });
+
+    expect(emit).toHaveBeenCalledWith('room:shared_edit_expired', {
+      roomId: 'room-1',
+      editEndsAt: '2026-11-30T15:00:00.000Z',
+      serverNow: '2026-11-30T15:00:01.000Z',
+    });
+    expect(emit).toHaveBeenCalledWith('room:voice_ended', {
+      roomId: 'room-1',
+      reason: 'shared_edit_expired',
+      endedAt: '2026-11-30T15:00:01.000Z',
+    });
+  });
 });

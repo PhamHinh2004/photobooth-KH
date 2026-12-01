@@ -70,5 +70,53 @@
     "category": "large",
     "orientation": "CHIỀU DỌC",
     "isPopular": false
+  },
+  {
+    "id": "5_3_2",
+    "title": "Grid 5 Ô · 3-2 (5 Slot)",
+    "subtitle": "Bố cục 5 ô so le (3 trên · 2 dưới) hài hòa",
+    "slotsCount": 5,
+    "shotsCount": 5,
+    "dimensions": "10x15 cm",
+    "icon": "🧩",
+    "category": "grid",
+    "orientation": "CHIỀU NGANG",
+    "isPopular": false
+  },
+  {
+    "id": "5_2_3",
+    "title": "Grid 5 Ô · 2-3 (5 Slot)",
+    "subtitle": "Bố cục 5 ô so le (2 trên · 3 dưới) độc đáo",
+    "slotsCount": 5,
+    "shotsCount": 5,
+    "dimensions": "10x15 cm",
+    "icon": "🧩",
+    "category": "grid",
+    "orientation": "CHIỀU NGANG",
+    "isPopular": false
+  },
+  {
+    "id": "7_4_3",
+    "title": "Grid 7 Ô · 4-3 (7 Slot)",
+    "subtitle": "Bố cục 7 ô so le (4 trên · 3 dưới) cho nhóm đông",
+    "slotsCount": 7,
+    "shotsCount": 7,
+    "dimensions": "10x15 cm",
+    "icon": "✨",
+    "category": "large",
+    "orientation": "CHIỀU NGANG",
+    "isPopular": false
+  },
+  {
+    "id": "7_3_4",
+    "title": "Grid 7 Ô · 3-4 (7 Slot)",
+    "subtitle": "Bố cục 7 ô so le (3 trên · 4 dưới) đa góc chụp",
+    "slotsCount": 7,
+    "shotsCount": 7,
+    "dimensions": "10x15 cm",
+    "icon": "✨",
+    "category": "large",
+    "orientation": "CHIỀU NGANG",
+    "isPopular": false
   }
 ]

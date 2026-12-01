@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import i18n from '@/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { roomsApi } from '../api/rooms.api';
 import { Button, Typography, message, Spin, Empty } from 'antd';
@@ -34,6 +36,7 @@ function getFrameBackground(frame: Frame, isSelected: boolean) {
 }
 
 export default function GroupFramePage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { draft, selectedLayoutId, selectedFrameId, setSelectedFrameId, setCurrentRoom } = useGroupCaptureStore();
   const [isCreating, setIsCreating] = useState(false);
@@ -62,7 +65,7 @@ export default function GroupFramePage() {
           setSelectedFrameId((firstUsable || groupFrames[0])?.id ?? null);
         }
       } catch (error) {
-        if (isCurrent) message.error('Lỗi tải danh sách style cho kích thước frame này');
+        if (isCurrent) message.error(i18n.t('groupCapture.frame.loadError'));
       } finally {
         if (isCurrent) setIsLoading(false);
       }
@@ -75,7 +78,7 @@ export default function GroupFramePage() {
 
   const handleCreateRoom = async () => {
     if (!selectedLayoutId || !selectedFrameId) {
-      message.error('Vui lòng chọn một khung hình');
+      message.error(t('groupCapture.frame.selectRequired'));
       return;
     }
 
@@ -83,7 +86,7 @@ export default function GroupFramePage() {
       setIsCreating(true);
       // 1. Create Room
       const room = await roomsApi.create({
-        name: draft.name.trim() || 'Phòng nhóm',
+        name: draft.name.trim() || t('groupCapture.frame.defaultRoomName'),
         max_participants: draft.maxParticipants,
         countdown_seconds: 5, // Default for MVP
         lobby_timeout_seconds: Math.round(draft.lobbyMinutes * 60),
@@ -93,10 +96,10 @@ export default function GroupFramePage() {
       await roomsApi.selectFrame(room.id, selectedFrameId);
       
       setCurrentRoom(room);
-      message.success('Tạo phòng thành công!');
+      message.success(t('groupCapture.frame.createSuccess'));
       navigate(`/group/${room.room_code}/lobby`);
     } catch (error: any) {
-      message.error(error.message || 'Lỗi khi tạo phòng');
+      message.error(error.message || t('groupCapture.frame.createError'));
     } finally {
       setIsCreating(false);
     }
@@ -112,29 +115,36 @@ export default function GroupFramePage() {
         }}
       />
       <header className="mb-7 text-center">
-        <Title level={2} className="!mb-2">Bước 3: Chọn style frame</Title>
-        <Text type="secondary">Style dành cho {selectedLayout?.title ?? selectedLayoutId} · nhóm {draft.maxParticipants} người</Text>
+        <Title level={2} className="!mb-2">{t('groupCapture.frame.title')}</Title>
+        <Text type="secondary">
+          {t('groupCapture.frame.subtitle', {
+            layout: selectedLayout?.title ?? selectedLayoutId,
+            count: draft.maxParticipants,
+          })}
+        </Text>
       </header>
 
       {isLoading ? (
         <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl bg-white/80">
           <Spin size="large" />
-          <Text type="secondary">Đang tải style frame...</Text>
+          <Text type="secondary">{t('groupCapture.frame.loading')}</Text>
         </div>
       ) : availableFrames.length === 0 ? (
         <div className="rounded-2xl border border-white bg-white/85 py-12 shadow-sm">
-          <Empty description={`Chưa có style cho kích thước ${selectedLayoutId}. Hãy quay lại chọn kích thước khác.`}>
-            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/group/new/size')}>Quay lại chọn kích thước</Button>
+          <Empty description={t('groupCapture.frame.emptyDesc', { layoutId: selectedLayoutId })}>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/group/new/size')}>{t('groupCapture.frame.backToSizeBtn')}</Button>
           </Empty>
         </div>
       ) : (
         <section className="rounded-2xl border border-white bg-white/85 p-4 shadow-sm md:p-6">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Chọn họa tiết khung</h2>
-              <p className="mt-1 text-sm text-slate-500">{availableFrames.length} style phù hợp với kích thước đã chọn</p>
+              <h2 className="text-lg font-bold text-slate-900">{t('groupCapture.frame.sectionTitle')}</h2>
+              <p className="mt-1 text-sm text-slate-500">{t('groupCapture.frame.sectionSubtitle', { count: availableFrames.length })}</p>
             </div>
-            <span className="rounded-full bg-fuchsia-50 px-3 py-1 text-xs font-semibold text-fuchsia-700">{selectedLayout?.slotsCount} ảnh / frame</span>
+            <span className="rounded-full bg-fuchsia-50 px-3 py-1 text-xs font-semibold text-fuchsia-700">
+              {t('groupCapture.frame.slotsPerFrame', { count: selectedLayout?.slotsCount })}
+            </span>
           </div>
           <div className="mb-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6">
             {availableFrames.map((frame, index) => {
@@ -153,7 +163,12 @@ export default function GroupFramePage() {
                     aria-pressed={isSelected}
                     onClick={() => {
                       if (isLocked) {
-                        message.warning(`Frame "${frame.name}" yêu cầu gói ${requiredTier.toUpperCase()}. Chủ phòng chỉ cần nâng cấp gói là cả nhóm đều dùng được!`);
+                        message.warning(
+                          t('groupCapture.frame.lockedWarning', {
+                            name: frame.name,
+                            tier: requiredTier.toUpperCase(),
+                          }),
+                        );
                         return;
                       }
                       setSelectedFrameId(frame.id);
@@ -165,7 +180,7 @@ export default function GroupFramePage() {
                         {isSelected ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-600 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-sm">
                             <span className="h-1.5 w-1.5 rounded-full bg-white" />
-                            ĐANG CHỌN
+                            {t('groupCapture.frame.selectedBadge')}
                           </span>
                         ) : (
                           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${badge.className}`}>
@@ -184,7 +199,7 @@ export default function GroupFramePage() {
                             <span className="font-normal text-gray-400">({frame.rating_count})</span>
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium text-gray-400">Chưa có ĐG</span>
+                          <span className="text-[10px] font-medium text-gray-400">{t('groupCapture.frame.noRating')}</span>
                         )}
                       </div>
                       <span className="shrink-0 font-mono text-[10px] font-medium text-gray-400">#KH-{String(index + 1).padStart(3, '0')}</span>
@@ -202,7 +217,7 @@ export default function GroupFramePage() {
                             <LockOutlined />
                           </span>
                           <span className="rounded-full bg-slate-900/85 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider">
-                            Cần gói {requiredTier.toUpperCase()}
+                            {t('groupCapture.frame.requiresTier', { tier: requiredTier.toUpperCase() })}
                           </span>
                         </div>
                       )}
@@ -220,7 +235,11 @@ export default function GroupFramePage() {
                         )}
                       </div>
                       <p className="line-clamp-2 text-xs leading-relaxed text-gray-500">
-                        Bố cục {selectedLayout?.title ?? selectedLayoutId}, gồm {frame.layout_config.slots.length} ô ảnh cho nhóm {draft.maxParticipants} người.
+                        {t('groupCapture.frame.cardDesc', {
+                          layout: selectedLayout?.title ?? selectedLayoutId,
+                          slots: frame.layout_config.slots.length,
+                          count: draft.maxParticipants,
+                        })}
                       </p>
                     </div>
                   </button>
@@ -246,16 +265,16 @@ export default function GroupFramePage() {
                     {isLocked ? (
                       <>
                         <CrownOutlined />
-                        Mở khóa với gói {requiredTier.toUpperCase()}
+                        {t('groupCapture.frame.unlockWithTier', { tier: requiredTier.toUpperCase() })}
                       </>
                     ) : isSelected ? (
                       <>
                         <CheckOutlined />
-                        Đã áp dụng
+                        {t('groupCapture.frame.appliedBtn')}
                       </>
                     ) : (
                       <>
-                        Áp dụng style <span aria-hidden="true">→</span>
+                        {t('groupCapture.frame.applyBtn')} <span aria-hidden="true">→</span>
                       </>
                     )}
                   </button>
@@ -271,8 +290,13 @@ export default function GroupFramePage() {
           <div className="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-fuchsia-600" />
             <div className="min-w-0">
-              <Text type="secondary" className="block text-[10px] uppercase tracking-wide">Đang thiết lập</Text>
-              <Text strong className="block truncate">Nhóm {draft.maxParticipants} người · {selectedLayout?.title ?? selectedLayoutId}</Text>
+              <Text type="secondary" className="block text-[10px] uppercase tracking-wide">{t('groupCapture.frame.settingUpLabel')}</Text>
+              <Text strong className="block truncate">
+                {t('groupCapture.frame.settingUpMeta', {
+                  count: draft.maxParticipants,
+                  layout: selectedLayout?.title ?? selectedLayoutId,
+                })}
+              </Text>
             </div>
           </div>
           <Button
@@ -280,8 +304,8 @@ export default function GroupFramePage() {
             onClick={() => navigate('/group/new/size')}
             className="w-full !px-2 !text-xs md:w-auto md:!px-4 md:!text-sm"
           >
-            <span className="md:hidden">Đổi size</span>
-            <span className="hidden md:inline">Đổi kích thước</span>
+            <span className="md:hidden">{t('groupCapture.frame.changeSizeShort')}</span>
+            <span className="hidden md:inline">{t('groupCapture.frame.changeSizeLong')}</span>
           </Button>
           <Button
             type="primary"
@@ -291,8 +315,8 @@ export default function GroupFramePage() {
             disabled={!selectedFrameId || isLoading || availableFrames.length === 0 || isCreating}
           >
             {isCreating ? <Spin size="small" className="mr-2" /> : null}
-            <span className="md:hidden">Tạo phòng</span>
-            <span className="hidden md:inline">XÁC NHẬN STYLE &amp; TẠO PHÒNG</span>
+            <span className="md:hidden">{t('groupCapture.frame.createRoomShort')}</span>
+            <span className="hidden md:inline">{t('groupCapture.frame.createRoomLong')}</span>
           </Button>
         </div>
       </div>

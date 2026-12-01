@@ -52,6 +52,7 @@ import GroupJoinPage from '../features/group-capture/pages/GroupJoinPage'
 import GroupLobbyPage from '../features/group-capture/pages/GroupLobbyPage'
 import GroupStudioPage from '../features/group-capture/pages/GroupStudioPage'
 import GroupSharedEditPage from '../features/group-capture/pages/GroupSharedEditPage'
+import GroupVoiceLayout from '../features/group-capture/pages/GroupVoiceLayout'
 import GroupResultPage from '../features/group-capture/pages/GroupResultPage'
 import GroupAlbumPage from '../features/group-capture/pages/GroupAlbumPage'
 
@@ -290,16 +291,22 @@ const routes: RouteObject[] = [
         element: <PublicLayout><GroupJoinPage /></PublicLayout>,
       },
       {
-        path: 'group/:code/lobby',
-        element: <PublicLayout><GroupLobbyPage /></PublicLayout>,
-      },
-      {
-        path: 'group/:code/studio',
-        element: <PublicLayout><GroupStudioPage /></PublicLayout>,
-      },
-      {
-        path: 'group/:code/shared-edit',
-        element: <PublicLayout><GroupSharedEditPage /></PublicLayout>,
+        path: 'group/:code',
+        element: <PublicLayout><GroupVoiceLayout /></PublicLayout>,
+        children: [
+          {
+            path: 'lobby',
+            element: <GroupLobbyPage />,
+          },
+          {
+            path: 'studio',
+            element: <GroupStudioPage />,
+          },
+          {
+            path: 'shared-edit',
+            element: <GroupSharedEditPage />,
+          },
+        ],
       },
       {
         path: 'group/:code/result',

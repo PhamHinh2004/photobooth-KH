@@ -28,6 +28,7 @@ import { AddBookingFrameDto, SetBookingFramesDto } from './dto/set-booking-frame
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { resolveRequestLang } from '../../common/request-lang.util';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -59,8 +60,15 @@ export class BookingsController {
   @Public()
   @Post('check-availability')
   @ApiOperation({ summary: 'Kiểm tra khung giờ có trống lịch (kèm buffer 30 phút)' })
-  async checkAvailability(@Body() body: { start_at: string; end_at: string }) {
-    return this.bookingsService.checkAvailability(body.start_at, body.end_at);
+  async checkAvailability(
+    @Body() body: { start_at: string; end_at: string },
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.bookingsService.checkAvailability(
+      body.start_at,
+      body.end_at,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   /**
@@ -69,8 +77,14 @@ export class BookingsController {
   @Public()
   @Get('occupied-slots')
   @ApiOperation({ summary: 'Lấy các khung giờ bận và đang giữ chỗ trong ngày cho Calendar' })
-  async getOccupiedSlots(@Query('date') date: string) {
-    return this.bookingsService.getOccupiedSlots(date);
+  async getOccupiedSlots(
+    @Query('date') date: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.bookingsService.getOccupiedSlots(
+      date,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   /**

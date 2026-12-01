@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../../common/guards/optional-jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { resolveRequestLang } from '../../common/request-lang.util';
 import { ChatboxService } from './chatbox.service';
 import { CreateChatSessionDto, RequestHandoffDto, SendChatMessageDto } from './dto/chat-message.dto';
 import { SuggestPoseDto } from './dto/suggest-pose.dto';
@@ -24,8 +25,13 @@ export class ChatboxController {
   sendMessage(
     @Body() dto: SendChatMessageDto,
     @CurrentUser() user?: { id: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.chatboxService.handleChatMessage(dto, user?.id);
+    return this.chatboxService.handleChatMessage(
+      dto,
+      user?.id,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @ApiBearerAuth()
@@ -43,8 +49,14 @@ export class ChatboxController {
   createSession(
     @CurrentUser() user: { id: string },
     @Body() dto: CreateChatSessionDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.chatboxService.createSession(user.id, dto.title);
+    return this.chatboxService.createSession(
+      user.id,
+      dto.title,
+      dto.bookingId,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @ApiBearerAuth()
@@ -66,8 +78,14 @@ export class ChatboxController {
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
     @Body() dto: RequestHandoffDto,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.chatboxService.requestHandoff(id, user.id, dto);
+    return this.chatboxService.requestHandoff(
+      id,
+      user.id,
+      dto,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @ApiBearerAuth()
@@ -77,8 +95,13 @@ export class ChatboxController {
   cancelHandoff(
     @CurrentUser() user: { id: string },
     @Param('id') id: string,
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.chatboxService.cancelHandoff(id, user.id);
+    return this.chatboxService.cancelHandoff(
+      id,
+      user.id,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   @ApiBearerAuth()
@@ -128,8 +151,14 @@ export class ChatboxController {
     summary: 'Gợi ý kịch bản tạo dáng (Posing Script) chi tiết theo Frame và số người',
     description: 'Sinh kịch bản chia theo từng lượt chụp (hiệp 1, hiệp 2), phân bổ vị trí từng người và style (vui vẻ, nghiêm túc, ngầu...).',
   })
-  suggestPose(@Body() dto: SuggestPoseDto) {
-    return this.chatboxService.suggestPose(dto);
+  suggestPose(
+    @Body() dto: SuggestPoseDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.chatboxService.suggestPose(
+      dto,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @Public()
@@ -138,8 +167,14 @@ export class ChatboxController {
     summary: 'Gợi ý Frame tối ưu nhất từ Database dựa trên số lượng người và concept',
     description: 'Phân tích tỷ lệ, số lượng slots, kích thước canvas để đưa ra lựa chọn ổn định nhất và lý do chi tiết.',
   })
-  suggestFrame(@Body() dto: SuggestFrameDto) {
-    return this.chatboxService.suggestFrame(dto);
+  suggestFrame(
+    @Body() dto: SuggestFrameDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.chatboxService.suggestFrame(
+      dto,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @Public()
@@ -148,8 +183,14 @@ export class ChatboxController {
     summary: 'Gợi ý Caption & Hashtags chia sẻ mạng xã hội',
     description: 'Sinh caption bắt trend Gen Z, hài hước, thả thính hoặc song ngữ.',
   })
-  suggestCaption(@Body() dto: SuggestCaptionDto) {
-    return this.chatboxService.suggestCaption(dto);
+  suggestCaption(
+    @Body() dto: SuggestCaptionDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.chatboxService.suggestCaption(
+      dto,
+      resolveRequestLang(acceptLanguage, dto.language),
+    );
   }
 
   @Public()
@@ -158,7 +199,13 @@ export class ChatboxController {
     summary: 'Tra cứu thông số kỹ thuật và phân tích độ phù hợp của Frame',
     description: 'Bao gồm kích thước canvas, tỷ lệ aspect_ratio, tọa độ các slot, rating và đánh giá cho chụp đơn/nhóm.',
   })
-  getFrameSpecs(@Param('frameId') frameId: string) {
-    return this.chatboxService.getFrameSpecsAnalysis(frameId);
+  getFrameSpecs(
+    @Param('frameId') frameId: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    return this.chatboxService.getFrameSpecsAnalysis(
+      frameId,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 }

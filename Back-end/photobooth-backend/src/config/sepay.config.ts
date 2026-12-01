@@ -47,9 +47,8 @@ export default registerAs('sepay', () => ({
   ).trim(),
 
   /**
-   * Hardcode tạm thời 1.000đ cho chức năng Booking ở đợt deploy 1 để kiểm thử thanh toán thật.
-   * Sang đợt deploy 2: đặt SEPAY_BOOKING_AMOUNT_OVERRIDE=0 trong .env (hoặc đổi default về 0)
-   * để hệ thống thu đúng tổng số tiền thực tế của đơn booking.
+   * Tuỳ chọn ghi đè số tiền thanh toán cho Booking (mặc định 0 = thu đúng tổng số tiền thực tế của đơn).
+   * Chỉ đặt > 0 khi cần test luồng chuyển khoản với mệnh giá nhỏ.
    */
-  bookingAmountOverride: parseOptionalNumber(process.env.SEPAY_BOOKING_AMOUNT_OVERRIDE, 1000),
+  bookingAmountOverride: parseOptionalNumber(process.env.SEPAY_BOOKING_AMOUNT_OVERRIDE, 0),
 }));
