@@ -9,6 +9,7 @@ const FACE_OVAL = [
   10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377,
   152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109,
 ]
+const UPPER_FACE_CONTOUR = new Set([10, 338, 297, 332, 284, 251, 389, 356, 127, 162, 21, 54, 103, 67, 109])
 const LEFT_EYE = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246]
 const RIGHT_EYE = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398]
 const LIPS = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
@@ -84,12 +85,22 @@ function drawFaceMask(
   landmarks: Point[],
   mapPoint: (point: Point) => Point,
 ) {
+  const eyebrowLine = landmarks[9]?.y
+  const maskLandmarks = eyebrowLine === undefined
+    ? landmarks
+    : landmarks.map((point, index) => {
+      if (!UPPER_FACE_CONTOUR.has(index) || point.y >= eyebrowLine) return point
+      return { ...point, y: Math.max(0, point.y - (eyebrowLine - point.y) * 0.35) }
+    })
+
   ctx.fillStyle = '#fff'
-  drawPolygon(ctx, landmarks, FACE_OVAL, mapPoint)
+  drawPolygon(ctx, maskLandmarks, FACE_OVAL, mapPoint)
+  ctx.globalCompositeOperation = 'destination-out'
   ctx.fillStyle = '#000'
-  drawPolygon(ctx, landmarks, LEFT_EYE, mapPoint)
-  drawPolygon(ctx, landmarks, RIGHT_EYE, mapPoint)
-  drawPolygon(ctx, landmarks, LIPS, mapPoint)
+  drawPolygon(ctx, maskLandmarks, LEFT_EYE, mapPoint)
+  drawPolygon(ctx, maskLandmarks, RIGHT_EYE, mapPoint)
+  drawPolygon(ctx, maskLandmarks, LIPS, mapPoint)
+  ctx.globalCompositeOperation = 'source-over'
 }
 
 function mapLandmarkToSlot(
@@ -155,7 +166,7 @@ export async function retouchSkin(
     throw new Error('Không thể khởi tạo canvas để làm đẹp da')
   }
 
-  const cacheKey = `${imageUrl}:${width}x${height}:${filterId}`
+  const cacheKey = `${imageUrl}:${width}x${height}:${filterId}:full-face-v2`
   let prepared = preparedRetouchCache.get(cacheKey)
   if (!prepared) {
     const imageWidth = originalImage.naturalWidth || originalImage.width
@@ -212,9 +223,16 @@ export async function retouchSkin(
     const cb = 128 - 0.168736 * red - 0.331264 * green + 0.5 * blue
     const cr = 128 + 0.5 * red - 0.418688 * green - 0.081312 * blue
     const luminance = 0.299 * red + 0.587 * green + 0.114 * blue
-    const isSkinTone = cb >= 65 && cb <= 155 && cr >= 115 && cr <= 190
+    const faceCoverage = prepared.mask[offset / 4] / 255
+    const lift = (255 - luminance) * 0.18 * intensity * faceCoverage
+    const isSkinTone = cb >= 45 && cb <= 170 && cr >= 100 && cr <= 205
       && luminance > 20 && luminance < 250 && red >= green * 0.82
-    if (!isSkinTone) continue
+    if (!isSkinTone) {
+      pixels[offset] = Math.min(255, red + lift)
+      pixels[offset + 1] = Math.min(255, green + lift)
+      pixels[offset + 2] = Math.min(255, blue + lift)
+      continue
+    }
 
     const softRed = prepared.softened[offset]
     const softGreen = prepared.softened[offset + 1]
@@ -224,7 +242,6 @@ export async function retouchSkin(
     const spotContrast = Math.max(Math.abs(luminanceDifference), rednessDifference * 0.8)
     const blemishBlend = Math.min(0.92, Math.max(0, (spotContrast - 5) / 24))
     const blend = maskAmount * (0.32 + blemishBlend * 0.6)
-    const lift = Math.min(16, (255 - luminance) * 0.065 * intensity)
     pixels[offset] = Math.min(255, red * (1 - blend) + softRed * blend + lift)
     pixels[offset + 1] = Math.min(255, green * (1 - blend) + softGreen * blend + lift)
     pixels[offset + 2] = Math.min(255, blue * (1 - blend) + softBlue * blend + lift)
