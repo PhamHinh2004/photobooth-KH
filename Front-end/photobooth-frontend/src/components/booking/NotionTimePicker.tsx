@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Calendar, Camera, Clock, CreditCard, Lock, Sparkles, Wrench } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, isEnglishLang } from '@/i18n/backend-i18n'
 
 export interface OccupiedSlot {
   id?: string
@@ -72,6 +74,8 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   isRealtimeConnected = false,
   onConflictChange,
 }) => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
 
   const hasHoldingSlot = disabledSlots.some((s) => s.status === 'holding' && s.expires_at)
@@ -130,9 +134,18 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   )
 
   const conflictMessage = currentConflict
-    ? `Khung giờ ${startTime} - ${endTime} (cần ${setupStartTime} - ${cleanupEndTime} cho Setup & Dọn dẹp) đang trùng với lịch ${
-        currentConflict.status === 'holding' ? 'đang giữ chỗ 15p' : 'đã có khách đặt'
-      } (${currentConflict.start_time} - ${currentConflict.end_time}).`
+    ? t('bookingFull.timePicker.conflictMsg', {
+        start: startTime,
+        end: endTime,
+        setup: setupStartTime,
+        cleanup: cleanupEndTime,
+        statusLabel:
+          currentConflict.status === 'holding'
+            ? t('bookingFull.timePicker.statusHolding')
+            : t('bookingFull.timePicker.statusBooked'),
+        occStart: currentConflict.start_time,
+        occEnd: currentConflict.end_time,
+      })
     : null
 
   const hasConflict = Boolean(currentConflict)
@@ -221,13 +234,13 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   const formattedDate = useMemo(() => {
     if (!date) return ''
     const d = new Date(`${date}T00:00:00+07:00`)
-    return d.toLocaleDateString('vi-VN', {
+    return d.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'vi-VN', {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric'
     })
-  }, [date])
+  }, [date, i18n.language])
 
   return (
     <div className="bg-slate-50/70 rounded-2xl p-4 md:p-5 border border-slate-200/80 font-body">
@@ -247,8 +260,8 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
               }`}
               title={
                 isRealtimeConnected
-                  ? 'Đang kết nối WebSocket — cập nhật lịch bận theo thời gian thực'
-                  : 'Đang kết nối lại máy chủ realtime...'
+                  ? t('bookingFull.timePicker.wsConnectedTitle')
+                  : t('bookingFull.timePicker.wsConnectingTitle')
               }
             >
               <span
@@ -256,17 +269,17 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                   isRealtimeConnected ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'
                 }`}
               />
-              {isRealtimeConnected ? 'LIVE SYNC' : 'CONNECTING'}
+              {isRealtimeConnected ? t('bookingFull.timePicker.liveSync') : t('bookingFull.timePicker.connecting')}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Chọn nhanh gói giờ hoặc bấm mốc giờ bên dưới (tối thiểu 2 tiếng). Lịch trùng sẽ tự động cảnh báo.
+            {t('bookingFull.timePicker.subtitle')}
           </p>
         </div>
 
         {/* Nút chọn nhanh thời lượng */}
         <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">Gói giờ:</span>
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">{t('bookingFull.timePicker.durationLabel')}</span>
           {[2, 3, 4, 5, 6].map((h) => {
             const isSelected = durationHours === h
             return (
@@ -296,7 +309,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
             <Wrench className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Setup & Dọn dẹp</div>
+            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">{t('bookingFull.timePicker.setupCardTitle')}</div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold font-mono text-amber-950">
               <span className="bg-amber-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
                 {setupStartTime}–{startTime}
@@ -307,7 +320,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
               </span>
             </div>
             <div className="text-[11px] text-amber-700/90 mt-1 whitespace-nowrap">
-              90p setup + 30p thu dọn (Miễn phí)
+              {t('bookingFull.timePicker.setupCardNote')}
             </div>
           </div>
         </div>
@@ -331,7 +344,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 currentConflict ? 'text-rose-700' : 'text-purple-700'
               }`}
             >
-              {currentConflict ? 'Khung giờ bị trùng' : 'Khung giờ chụp chính'}
+              {currentConflict ? t('bookingFull.timePicker.mainSlotConflict') : t('bookingFull.timePicker.mainSlotTitle')}
             </div>
             <div
               className={`text-base font-black font-mono mt-0.5 whitespace-nowrap ${
@@ -345,7 +358,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 currentConflict ? 'text-rose-600' : 'text-purple-600'
               }`}
             >
-              {durationHours} tiếng chụp không giới hạn
+              {t('bookingFull.timePicker.unlimitedHours', { hours: durationHours })}
             </div>
           </div>
         </div>
@@ -356,12 +369,12 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
             <CreditCard className="w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Phí thuê buồng chụp</div>
+            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{t('bookingFull.timePicker.rentalCardTitle')}</div>
             <div className="text-base font-black text-emerald-950 font-mono mt-0.5 whitespace-nowrap">
-              {(durationHours * 1200000).toLocaleString('vi-VN')} đ
+              {formatCurrency(durationHours * 1200000, isEn)}
             </div>
             <div className="text-[11px] text-emerald-700 mt-0.5 whitespace-nowrap">
-              1.200.000 đ/giờ × {durationHours}h
+              {t('bookingFull.timePicker.hourlyFormula', { hours: durationHours })}
             </div>
           </div>
         </div>
@@ -373,10 +386,10 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <Clock className="w-3.5 h-3.5 text-rose-500" />
-              <span>Khung giờ đã có khách đặt trong ngày ({normalizedOccupied.length})</span>
+              <span>{t('bookingFull.timePicker.occupiedHeader', { count: normalizedOccupied.length })}</span>
             </div>
             <span className="text-[11px] text-slate-500">
-              Đã bao gồm 90p setup trước & 30p dọn dẹp sau
+              {t('bookingFull.timePicker.occupiedNote')}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -403,14 +416,14 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                     {occ.start_time} – {occ.end_time}
                   </span>
                   <span className="text-[10px] opacity-75 font-mono">
-                    (Khóa: {bStart}–{bEnd})
+                    {t('bookingFull.timePicker.lockedRange', { start: bStart, end: bEnd })}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                       isHolding ? 'bg-amber-200/70 text-amber-900' : 'bg-rose-200/70 text-rose-900'
                     }`}
                   >
-                    {isHolding ? `Giữ chỗ${countdown ? ` ${countdown}` : ''}` : 'Đã đặt'}
+                    {isHolding ? t('bookingFull.timePicker.holdingBadge', { countdown: countdown ? ` ${countdown}` : '' }) : t('bookingFull.timePicker.bookedBadge')}
                   </span>
                 </div>
               )
@@ -428,7 +441,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           <div className="flex items-start gap-2.5 text-xs text-rose-800">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-bold">Khung giờ bạn chọn đang xung đột với lịch đã đặt</div>
+              <div className="font-bold">{t('bookingFull.timePicker.conflictBannerTitle')}</div>
               <div className="mt-0.5 leading-relaxed">{conflictMessage}</div>
             </div>
           </div>
@@ -439,7 +452,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer border-0 shadow-sm transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Chọn giờ trống: {suggestedSlot.start} – {suggestedSlot.end}</span>
+              <span>{t('bookingFull.timePicker.suggestSlotBtn', { start: suggestedSlot.start, end: suggestedSlot.end })}</span>
             </button>
           )}
         </div>
@@ -447,26 +460,26 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
 
       {/* CHÚ THÍCH TRẠNG THÁI MÀU SẮC (LEGEND) */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 px-3.5 bg-white rounded-xl border border-slate-200/80 text-xs mb-4">
-        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Chú thích:</span>
+        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('bookingFull.timePicker.legendLabel')}</span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-          <span className="text-slate-600">Còn trống</span>
+          <span className="text-slate-600">{t('bookingFull.timePicker.legendAvailable')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-          <span className="text-amber-800 font-medium">Giữ chỗ 15p</span>
+          <span className="text-amber-800 font-medium">{t('bookingFull.timePicker.legendHolding')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-          <span className="text-rose-800 font-medium">Đã chốt lịch</span>
+          <span className="text-rose-800 font-medium">{t('bookingFull.timePicker.legendBooked')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-amber-200 border border-amber-400" />
-          <span className="text-slate-600">Setup 90p / Dọn 30p</span>
+          <span className="text-slate-600">{t('bookingFull.timePicker.legendBuffer')}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-          <span className="text-purple-700 font-bold">Đang chọn</span>
+          <span className="text-purple-700 font-bold">{t('bookingFull.timePicker.legendSelected')}</span>
         </div>
       </div>
 
@@ -484,7 +497,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           >
             <Camera className="w-3 h-3" />
             <span>
-              {startTime} – {endTime} ({durationHours} tiếng)
+              {t('bookingFull.timePicker.floatingPill', { start: startTime, end: endTime, hours: durationHours })}
             </span>
           </div>
         </div>
@@ -548,7 +561,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 <div
                   className="absolute top-2 bottom-2 rounded-md bg-slate-200/80 border border-dashed border-slate-300 z-[4]"
                   style={{ left: `${bufLeft}%`, width: `${bufWidth}%` }}
-                  title={`Khóa setup & dọn dẹp: ${d.blocked_start_time || minutesToTime(d.blockedStartM)} - ${d.blocked_end_time || minutesToTime(d.blockedEndM)}`}
+                  title={t('bookingFull.timePicker.bufferTitle', { start: d.blocked_start_time || minutesToTime(d.blockedStartM), end: d.blocked_end_time || minutesToTime(d.blockedEndM) })}
                 />
                 <div
                   className={`absolute top-1.5 bottom-1.5 rounded-lg border flex items-center justify-center overflow-hidden z-[6] px-1 ${
@@ -584,7 +597,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 left: `${setupLeftPercent}%`,
                 width: `${setupWidthPercent}%`,
               }}
-              title={`Setup KTV: ${setupStartTime} – ${startTime}`}
+              title={t('bookingFull.timePicker.setupTitle', { start: setupStartTime, end: startTime })}
             >
               {setupWidthPercent >= 8 && (
                 <span className="text-[10px] font-bold text-amber-900 whitespace-nowrap px-1 hidden md:inline">
@@ -602,7 +615,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 left: `${cleanupLeftPercent}%`,
                 width: `${cleanupWidthPercent}%`,
               }}
-              title={`Thu dọn: ${endTime} – ${cleanupEndTime}`}
+              title={t('bookingFull.timePicker.cleanupTitle', { start: endTime, end: cleanupEndTime })}
             />
           )}
 
@@ -677,18 +690,18 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 }`}
                 title={
                   isHolding
-                    ? `Đang giữ chỗ (${occupation?.occ.start_time} - ${occupation?.occ.end_time})`
+                    ? t('bookingFull.timePicker.slotHoldingTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
                     : isBooked
-                    ? `Đã có khách đặt (${occupation?.occ.start_time} - ${occupation?.occ.end_time})`
+                    ? t('bookingFull.timePicker.slotBookedTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
                     : isBufferBlocked
-                    ? `Thời gian setup/dọn dẹp của đơn ${occupation?.occ.start_time} - ${occupation?.occ.end_time}`
-                    : `Chọn mốc ${slot}`
+                    ? t('bookingFull.timePicker.slotBufferTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
+                    : t('bookingFull.timePicker.slotSelectTitle', { slot })
                 }
               >
                 <span>{slot}</span>
                 {(isStart || isEnd) && (
                   <span className="text-[9px] font-sans font-semibold opacity-90 uppercase tracking-tight">
-                    {isStart ? 'Bắt đầu' : 'Kết thúc'}
+                    {isStart ? t('bookingFull.timePicker.startShort') : t('bookingFull.timePicker.endShort')}
                   </span>
                 )}
               </button>
@@ -700,7 +713,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold">Bắt đầu:</span>
+              <span className="text-slate-600 font-semibold">{t('bookingFull.timePicker.startLabel')}</span>
               <select
                 value={startTime}
                 onChange={(e) => {
@@ -715,11 +728,11 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 }}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
               >
-                {TIME_SLOTS.slice(0, -2).map((t) => {
-                  const occ = getSlotOccupation(t)
+                {TIME_SLOTS.slice(0, -2).map((slotTime) => {
+                  const occ = getSlotOccupation(slotTime)
                   return (
-                    <option key={t} value={t} disabled={Boolean(occ)}>
-                      {t} {occ ? (occ.occ.status === 'holding' ? '(Giữ chỗ)' : occ.kind === 'buffer' ? '(Setup/Dọn)' : '(Đã đặt)') : ''}
+                    <option key={slotTime} value={slotTime} disabled={Boolean(occ)}>
+                      {slotTime} {occ ? (occ.occ.status === 'holding' ? t('bookingFull.timePicker.optHolding') : occ.kind === 'buffer' ? t('bookingFull.timePicker.optBuffer') : t('bookingFull.timePicker.optBooked')) : ''}
                     </option>
                   )
                 })}
@@ -727,7 +740,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
             </label>
 
             <label className="flex items-center gap-2">
-              <span className="text-slate-600 font-semibold">Kết thúc:</span>
+              <span className="text-slate-600 font-semibold">{t('bookingFull.timePicker.endLabel')}</span>
               <select
                 value={endTime}
                 onChange={(e) => {
@@ -742,13 +755,13 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 }}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
               >
-                {TIME_SLOTS.slice(2).map((t) => {
-                  const tM = timeToMinutes(t)
+                {TIME_SLOTS.slice(2).map((slotTime) => {
+                  const tM = timeToMinutes(slotTime)
                   const hasRangeConflict =
                     tM > startMins && Boolean(findConflictForRange(startMins, tM))
                   return (
-                    <option key={t} value={t} disabled={hasRangeConflict}>
-                      {t} {hasRangeConflict ? '(Trùng lịch)' : ''}
+                    <option key={slotTime} value={slotTime} disabled={hasRangeConflict}>
+                      {slotTime} {hasRangeConflict ? t('bookingFull.timePicker.optConflict') : ''}
                     </option>
                   )
                 })}
@@ -757,7 +770,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           </div>
 
           <div className="text-slate-500 text-[11px]">
-            * Đã bao gồm 90 phút setup trước tiệc & 30 phút thu dọn sau tiệc
+            {t('bookingFull.timePicker.footerNote')}
           </div>
         </div>
       </div>

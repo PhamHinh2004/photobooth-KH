@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { PackageOption } from '@/types/capture.types'
@@ -31,29 +32,43 @@ export default function PackageSelector({
   heading,
   description,
   eyebrow = '',
-  backLabel = 'Quay lại Trang Chủ',
-  continueLabel = 'Tiếp Tục: Chọn Style (Bước 2)',
+  backLabel,
+  continueLabel,
   onBack,
 }: PackageSelectorProps) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [selectedId, setSelectedId] = useState<string>(initialSelectedId || options[0].id)
   const [activeCategory, setActiveCategory] = useState<string>('all')
   const [searchQuery, setSearchQuery] = useState<string>('')
 
+  const resolvedBackLabel = backLabel ?? t('studioFull.step1.defaultBackLabel')
+  const resolvedContinueLabel = continueLabel ?? t('studioFull.step1.defaultContinueLabel')
+
+  const getPackageTitle = (option: PackageOption) =>
+    t(`studioFull.step1.packages.${option.id}.title`, { defaultValue: option.title })
+
+  const getPackageSubtitle = (option: PackageOption) =>
+    t(`studioFull.step1.packages.${option.id}.subtitle`, { defaultValue: option.subtitle })
+
   const categories = [
-    { key: 'all', label: 'Tất cả gói' },
-    { key: 'strip', label: 'Strip Dải Dài (1x4, 2x2)' },
-    { key: 'grid', label: 'Khung Vuông / Đôi' },
-    { key: 'large', label: 'Khung Lớn (5-8 ảnh)' },
+    { key: 'all', label: t('studioFull.step1.categories.all') },
+    { key: 'strip', label: t('studioFull.step1.categories.strip') },
+    { key: 'grid', label: t('studioFull.step1.categories.grid') },
+    { key: 'large', label: t('studioFull.step1.categories.large') },
   ]
 
   const filteredPackages = options.filter((p) => {
     const matchesCategory = activeCategory === 'all' || p.category === activeCategory
     const query = searchQuery.trim().toLowerCase()
+    const localizedTitle = getPackageTitle(p).toLowerCase()
+    const localizedSubtitle = getPackageSubtitle(p).toLowerCase()
     const matchesSearch =
       !query ||
       p.title.toLowerCase().includes(query) ||
       p.subtitle.toLowerCase().includes(query) ||
+      localizedTitle.includes(query) ||
+      localizedSubtitle.includes(query) ||
       p.dimensions.toLowerCase().includes(query) ||
       p.id.toLowerCase().includes(query)
     return matchesCategory && matchesSearch
@@ -63,7 +78,7 @@ export default function PackageSelector({
 
   const getOrientationLabel = (option: PackageOption) => {
     if (option.orientation === 'vertical' || option.id === '1x4' || option.id === '2x3' || option.id === '2x4') {
-      return 'KÍCH THƯỚC: CHIỀU DỌC'
+      return t('studioFull.step1.orientation.vertical')
     }
     if (
       option.orientation === 'horizontal' ||
@@ -74,9 +89,9 @@ export default function PackageSelector({
       option.id === '7_4_3' ||
       option.id === '7_3_4'
     ) {
-      return 'KÍCH THƯỚC: CHIỀU NGANG'
+      return t('studioFull.step1.orientation.horizontal')
     }
-    return 'KÍCH THƯỚC: CÂN BẰNG'
+    return t('studioFull.step1.orientation.balanced')
   }
 
   return (
@@ -94,11 +109,11 @@ export default function PackageSelector({
             style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
           >
             <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
-              {heading || 'Bước 1: Chọn Kích Thước Frame'}
+              {heading || t('studioFull.step1.defaultHeading')}
             </span>
           </h1>
           <p className="text-gray-500 text-xs md:text-sm max-w-xl leading-relaxed">
-            {description || 'Tìm kiếm và lựa chọn mẫu bố cục khung hình phù hợp cho buổi chụp đơn của bạn. Hỗ trợ xuất ảnh in Kiosk tự động &amp; video Motion Live Y2K.'}
+            {description || t('studioFull.step1.defaultDescription')}
           </p>
         </div>
 
@@ -108,7 +123,7 @@ export default function PackageSelector({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Gõ tìm kiếm size (vd: 4x6, 2x3)..."
+            placeholder={t('capture.searchSizePlaceholder')}
             className="w-full bg-white/90 backdrop-blur-sm border border-[#E5E4E2] focus:border-[#89CFF0] rounded-full px-5 py-2.5 text-xs text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#89CFF0]/30 shadow-sm transition-all"
           />
           {searchQuery && (
@@ -171,7 +186,7 @@ export default function PackageSelector({
                   <div className="flex items-center gap-1.5">
                     {isPopular && (
                       <span className="px-2 py-0.5 rounded-full text-[9px] font-normal bg-gradient-to-r from-[#FF00FF] to-[#c026d3] text-white uppercase tracking-normal shadow-sm">
-                        PHỔ BIẾN
+                        {t('studioFull.step1.popularBadge')}
                       </span>
                     )}
                     {isSelected && (
@@ -184,10 +199,10 @@ export default function PackageSelector({
 
                 <div>
                   <h3 className="text-base md:text-lg font-black text-gray-900 mb-0.5 tracking-tight">
-                    {option.title}
+                    {getPackageTitle(option)}
                   </h3>
                   <p className="text-gray-500 text-xs leading-relaxed mb-4">
-                    {option.subtitle}
+                    {getPackageSubtitle(option)}
                   </p>
                 </div>
 
@@ -260,7 +275,7 @@ export default function PackageSelector({
                     <span>🖼️</span> {option.dimensions}
                   </span>
                   <span className="bg-white/80 px-2 py-0.5 rounded-lg border border-[#E5E4E2] text-gray-700 font-bold">
-                    {option.shotsCount} Shots
+                    {t('studioFull.step1.shotsBadge', { count: option.shotsCount })}
                   </span>
                 </div>
               </div>
@@ -272,10 +287,10 @@ export default function PackageSelector({
         <div className="lg:col-span-5 bg-white/90 backdrop-blur-sm border border-[#E5E4E2] rounded-3xl p-6 shadow-sm flex flex-col items-center sticky top-24">
           <div className="text-center mb-4">
             <span className="text-[11px] font-bold text-gray-400 uppercase tracking-widest">
-              Xem Trước Dạng In Thực Tế
+              {t('studioFull.step1.printPreviewLabel')}
             </span>
             <h4 className="text-base font-extrabold text-gray-900 mt-0.5">
-              {selectedoption.title}
+              {getPackageTitle(selectedoption)}
             </h4>
           </div>
 
@@ -365,7 +380,7 @@ export default function PackageSelector({
 
           <div className="mt-4 text-center">
             <span className="text-[#c026d3] font-bold text-xs bg-fuchsia-50 px-3.5 py-1.5 rounded-full border border-fuchsia-200">
-              Số lượt chụp: {selectedoption.shotsCount} ảnh liên tiếp
+              {t('studioFull.step1.shotsSequence', { count: selectedoption.shotsCount })}
             </span>
           </div>
         </div>
@@ -384,13 +399,13 @@ export default function PackageSelector({
             </div>
             <div className="min-w-0 text-left">
               <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                LỰA CHỌN CỦA BẠN
+                {t('capture.yourChoice')}
               </div>
               <div className="truncate text-xs font-bold text-gray-900 md:text-sm">
-                <span>{selectedoption.title}</span>
+                <span>{getPackageTitle(selectedoption)}</span>
                 <span className="mx-1 text-gray-300">•</span>
-                <span className="font-bold text-[#d946ef]">{selectedoption.shotsCount || selectedoption.slotsCount} ảnh</span>
-                <span className="ml-1 hidden font-normal text-gray-500 sm:inline">({selectedoption.subtitle})</span>
+                <span className="font-bold text-[#d946ef]">{t('studioFull.step1.photosCount', { count: selectedoption.shotsCount || selectedoption.slotsCount })}</span>
+                <span className="ml-1 hidden font-normal text-gray-500 sm:inline">({getPackageSubtitle(selectedoption)})</span>
               </div>
             </div>
           </div>
@@ -400,15 +415,15 @@ export default function PackageSelector({
             className="order-2 flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-3 py-2 text-[11px] font-semibold text-gray-700 transition-all hover:bg-[#e4e4e7] md:order-1 md:min-h-0 md:flex-shrink-0 md:px-5 md:text-sm"
           >
             <span aria-hidden="true">←</span>
-            <span className="truncate">{backLabel}</span>
+            <span className="truncate">{resolvedBackLabel}</span>
           </button>
 
           <button
             onClick={() => onSelectPackage(selectedoption)}
             className="order-3 flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-full bg-gradient-to-r from-[#d946ef] via-[#a855f7] to-[#4f86a8] px-3 py-2 text-xs font-bold text-white shadow-[0_4px_20px_rgba(217,70,239,0.35)] transition-all hover:opacity-95 hover:shadow-[0_6px_25px_rgba(217,70,239,0.5)] active:scale-[0.98] md:min-h-0 md:flex-shrink-0 md:px-6 md:text-sm lg:px-8"
           >
-            <span className="truncate md:hidden">Tiếp tục</span>
-            <span className="hidden truncate md:inline">{continueLabel}</span>
+            <span className="truncate md:hidden">{t('common.continue')}</span>
+            <span className="hidden truncate md:inline">{resolvedContinueLabel}</span>
             <span aria-hidden="true" className="flex-shrink-0 text-base">→</span>
           </button>
         </div>

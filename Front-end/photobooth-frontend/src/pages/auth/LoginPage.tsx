@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { message } from 'antd'
+import { useTranslation } from 'react-i18next'
 import { authApi } from '@/api/auth.api'
 import { useAuthStore } from '@/stores/auth.store'
 import './LoginPage.css'
 
 const LoginPage: React.FC = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const setAuth = useAuthStore((state) => state.setAuth)
 
@@ -23,11 +25,11 @@ const LoginPage: React.FC = () => {
     setInvalidCredentials(false)
 
     if (!email.trim()) {
-      message.warning('Vui lòng nhập Email hoặc SĐT!')
+      message.warning(t('authFull.enterEmailOrPhone'))
       return
     }
     if (!password) {
-      message.warning('Vui lòng nhập Mật khẩu!')
+      message.warning(t('authFull.enterPassword'))
       return
     }
 
@@ -35,19 +37,19 @@ const LoginPage: React.FC = () => {
     try {
       const response = await authApi.login({ email, password })
       setAuth(response.user, response.accessToken)
-      message.success('Đăng nhập thành công!')
+      message.success(t('authFull.loginSuccess'))
       navigate(response.user.role?.toLowerCase() === 'admin' ? '/admin' : '/', { replace: true })
     } catch (err: unknown) {
       const axiosError = err as { response?: { status?: number; data?: { message?: string | string[] } } }
       const apiMessage = axiosError.response?.data?.message
       const messageText = Array.isArray(apiMessage) ? apiMessage.join(', ') : apiMessage
       const fallbackMessage = axiosError.response
-        ? 'Đăng nhập thất bại, vui lòng kiểm tra lại thông tin'
-        : 'Không thể kết nối máy chủ. Vui lòng kiểm tra backend và thử lại.'
+        ? t('authFull.loginFailed')
+        : t('authFull.serverUnreachable')
       const isInvalidCredentials = axiosError.response?.status === 401
-        && messageText?.toLowerCase().includes('mật khẩu không chính xác')
+        && /m\u1eadt kh\u1ea9u kh\u00f4ng ch\u00ednh x\u00e1c|invalid credentials|incorrect (?:email\/username or )?password/i.test(messageText || '')
       const displayMessage = isInvalidCredentials
-        ? 'Sai tài khoản hoặc mật khẩu. Vui lòng nhập lại.'
+        ? t('authFull.invalidCredentials')
         : messageText || fallbackMessage
       setInvalidCredentials(Boolean(isInvalidCredentials))
       setErrorMsg(displayMessage)
@@ -62,8 +64,8 @@ const LoginPage: React.FC = () => {
     <div className="bg-surface/60 backdrop-blur-2xl rounded-xl p-6 md:p-8 chrome-border relative overflow-hidden shadow-2xl">
       <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
         <div className="text-center mb-1">
-          <h2 className="font-headline-lg text-2xl text-secondary">Chào mừng trở lại!</h2>
-          <p className="text-sm text-on-surface-variant">Đăng nhập tài khoản Photobooth AI của bạn</p>
+          <h2 className="font-headline-lg text-2xl text-secondary">{t('auth.loginTitle')}</h2>
+          <p className="text-sm text-on-surface-variant">{t('auth.loginSubtitle')}</p>
         </div>
 
         {errorMsg && (
@@ -75,7 +77,7 @@ const LoginPage: React.FC = () => {
         {/* Email / Username */}
         <div>
           <label className="block font-label-mono text-label-mono text-on-surface-variant mb-1.5" htmlFor="loginEmail">
-            Email hoặc Số điện thoại
+            {t('auth.emailOrPhone')}
           </label>
           <div className="relative">
             <input
@@ -99,7 +101,7 @@ const LoginPage: React.FC = () => {
         {/* Password */}
         <div>
           <label className="block font-label-mono text-label-mono text-on-surface-variant mb-1.5" htmlFor="loginPassword">
-            Mật khẩu
+            {t('auth.password')}
           </label>
           <div className="relative">
             <input
@@ -120,7 +122,7 @@ const LoginPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
               aria-pressed={showPassword}
               className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-on-surface-variant hover:text-secondary transition-colors"
             >
@@ -138,10 +140,10 @@ const LoginPage: React.FC = () => {
               onChange={(e) => setRememberMe(e.target.checked)}
               className="w-4 h-4 text-secondary rounded border-outline-variant focus:ring-secondary"
             />
-            <span className="text-on-surface-variant font-medium">Ghi nhớ đăng nhập</span>
+            <span className="text-on-surface-variant font-medium">{t('auth.rememberMe')}</span>
           </label>
           <Link to="/forgot-password" className="text-secondary font-bold hover:underline">
-            Quên mật khẩu?
+            {t('auth.forgotPassword')}
           </Link>
         </div>
 
@@ -151,13 +153,13 @@ const LoginPage: React.FC = () => {
           disabled={loading}
           className="mt-1 w-full glossy-btn rounded-full py-3.5 px-6 font-headline-lg-mobile text-headline-lg-mobile text-white hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 flex justify-center items-center border border-white/50 shadow-lg cursor-pointer disabled:opacity-50"
         >
-          <span>{loading ? 'ĐANG ĐĂNG NHẬP...' : 'ĐĂNG NHẬP'}</span>
+          <span>{loading ? t('auth.loggingIn') : t('auth.loginBtn')}</span>
         </button>
 
         {/* Social Login Divider */}
         <div className="flex items-center gap-3 my-2">
           <div className="flex-1 h-[1px] bg-outline-variant/50"></div>
-          <span className="font-label-mono text-[11px] text-tertiary uppercase tracking-wider">Hoặc đăng nhập bằng</span>
+          <span className="font-label-mono text-[11px] text-tertiary uppercase tracking-wider">{t('auth.orLoginWith')}</span>
           <div className="flex-1 h-[1px] bg-outline-variant/50"></div>
         </div>
 
@@ -202,10 +204,10 @@ const LoginPage: React.FC = () => {
         </div>
 
         {/* Redirect link */}
-        <div className="text-center mt-3">
-          <span className="text-sm text-on-surface-variant">Chưa có tài khoản? </span>
-          <Link to="/register" className="text-sm text-secondary font-bold hover:underline">
-            Đăng ký ngay
+        <div className="text-center mt-1.5">
+          <span className="text-xs sm:text-sm text-on-surface-variant">{t('auth.noAccount')} </span>
+          <Link to="/register" className="text-xs sm:text-sm text-secondary font-bold hover:underline">
+            {t('auth.registerNow')}
           </Link>
         </div>
       </form>

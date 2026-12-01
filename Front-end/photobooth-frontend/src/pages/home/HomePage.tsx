@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { message, Modal } from 'antd'
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import { useAuthStore } from '@/stores/auth.store'
 import PublicLayout from '@/components/layouts/PublicLayout'
 import './HomePage.css'
@@ -26,33 +28,36 @@ function getCameraErrorMessage(error: unknown, cameraPermissionGranted = false):
 
   if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
     if (cameraPermissionGranted) {
-      return 'Camera đã được cấp quyền nhưng trình duyệt không phát được video. Hãy thử lại hoặc kiểm tra cài đặt phát video của trình duyệt.'
+      return i18n.t('homeExtra.cameraPermVideoError')
     }
-    return 'Bạn chưa cấp quyền camera. Hãy cho phép truy cập camera trong trình duyệt rồi thử lại.'
+    return i18n.t('homeExtra.cameraPermDenied')
   }
   if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
-    return 'Không tìm thấy camera trên thiết bị này.'
+    return i18n.t('homeExtra.cameraNotFound')
   }
   if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
-    return 'Camera đang được ứng dụng khác sử dụng. Hãy đóng ứng dụng đó rồi thử lại.'
+    return i18n.t('homeExtra.cameraInUse')
   }
   if (errorName === 'SecurityError') {
-    return 'Trình duyệt chỉ cho phép dùng camera trên kết nối HTTPS an toàn.'
+    return i18n.t('homeExtra.cameraHttpsOnly')
   }
   if (errorName === 'OverconstrainedError') {
-    return 'Camera sau không khả dụng. Hãy thử lại để dùng camera mặc định của thiết bị.'
+    return i18n.t('homeExtra.cameraRearUnavailable')
   }
   if (errorName === 'AbortError') {
-    return 'Yêu cầu mở camera bị gián đoạn. Hãy thử lại.'
+    return i18n.t('homeExtra.cameraAborted')
   }
   if (error === false) {
-    return 'Đã có quyền camera nhưng trình duyệt không phát được hình ảnh. Hãy thử lại hoặc đóng ứng dụng khác đang dùng camera.'
+    return i18n.t('homeExtra.cameraNoImage')
   }
   if (error instanceof Error) {
-    return `Không thể mở camera (${error.name}): ${error.message || 'hãy thử lại.'}`
+    return i18n.t('homeExtra.cameraOpenFailedWithReason', {
+      name: error.name,
+      message: error.message || i18n.t('homeExtra.tryAgainShort'),
+    })
   }
 
-  return 'Không thể mở camera. Hãy kiểm tra quyền truy cập và thử lại.'
+  return i18n.t('homeExtra.cameraOpenFailed')
 }
 
 async function requestQrCameraStream(): Promise<MediaStream> {
@@ -77,12 +82,13 @@ async function requestQrCameraStream(): Promise<MediaStream> {
 
 function getCameraAvailabilityError(): string | null {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    return 'Camera cần trang HTTPS an toàn và trình duyệt hỗ trợ truy cập camera.'
+    return i18n.t('homeExtra.cameraHttpsRequired')
   }
   return null
 }
 
 const HomePage: React.FC = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStore()
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -96,13 +102,13 @@ const HomePage: React.FC = () => {
   const handleJoinSession = useCallback((event?: React.FormEvent, codeValue = sessionCode) => {
     event?.preventDefault()
     if (!codeValue.trim()) {
-      message.warning('Vui lòng nhập mã phòng chụp!')
+      message.warning(t('homeExtra.enterRoomCode'))
       return
     }
     const code = codeValue.trim().toUpperCase()
-    message.success(`Đang tham gia phòng: ${code}`)
+    message.success(t('homeExtra.joiningRoom', { code }))
     navigate(isAuthenticated ? `/group/join/${code}` : `/login?redirect=/group/join/${code}`)
-  }, [isAuthenticated, navigate, sessionCode])
+  }, [isAuthenticated, navigate, sessionCode, t])
 
   const openQrScanner = () => {
     const availabilityError = getCameraAvailabilityError()
@@ -157,7 +163,7 @@ const HomePage: React.FC = () => {
               mediaStream?.getTracks().forEach((track) => track.stop())
               video.srcObject = null
               setIsScannerStarting(false)
-              setScannerError('Mã QR này không chứa liên kết tham gia phòng KH Booth.')
+              setScannerError(t('homeExtra.invalidQrRoom'))
               return
             }
 
@@ -190,7 +196,7 @@ const HomePage: React.FC = () => {
       mediaStream?.getTracks().forEach((track) => track.stop())
       if (video.srcObject === mediaStream) video.srcObject = null
     }
-  }, [handleJoinSession, isQrScannerOpen, scannerAttempt])
+  }, [handleJoinSession, isQrScannerOpen, scannerAttempt, t])
 
   const handleStartShooting = () => {
     if (!isAuthenticated) {
@@ -221,9 +227,9 @@ const HomePage: React.FC = () => {
         footer={null}
         centered
         width={620}
-        title={<span className="font-headline-lg-mobile text-xl">Bạn muốn chụp như thế nào?</span>}
+        title={<span className="font-headline-lg-mobile text-xl">{t('home.modeChooserTitle')}</span>}
       >
-        <p className="mb-5 text-sm text-on-surface-variant">Chọn cách bắt đầu buổi chụp của bạn.</p>
+        <p className="mb-5 text-sm text-on-surface-variant">{t('home.modeChooserDesc')}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
@@ -232,8 +238,8 @@ const HomePage: React.FC = () => {
           >
             <span className="material-symbols-outlined text-3xl text-sky-700">photo_camera</span>
             <span>
-              <span className="block text-lg font-semibold text-slate-900">Chụp đơn</span>
-              <span className="mt-1 block text-sm text-slate-600">Tự chọn khung và phong cách ảnh.</span>
+              <span className="block text-lg font-semibold text-slate-900">{t('home.modeSoloTitle')}</span>
+              <span className="mt-1 block text-sm text-slate-600">{t('home.modeSoloDesc')}</span>
             </span>
           </button>
           <button
@@ -243,8 +249,8 @@ const HomePage: React.FC = () => {
           >
             <span className="material-symbols-outlined text-3xl text-pink-700">groups</span>
             <span>
-              <span className="block text-lg font-semibold text-slate-900">Chụp nhóm</span>
-              <span className="mt-1 block text-sm text-slate-600">Tạo phòng và mời mọi người tham gia.</span>
+              <span className="block text-lg font-semibold text-slate-900">{t('home.modeGroupTitle')}</span>
+              <span className="mt-1 block text-sm text-slate-600">{t('home.modeGroupDesc')}</span>
             </span>
           </button>
         </div>
@@ -257,14 +263,14 @@ const HomePage: React.FC = () => {
         centered
         forceRender
         width="min(560px, calc(100vw - 24px))"
-        title="Quét mã QR vào phòng"
+        title={t('homeExtra.qrModalTitle')}
         className="home-qr-modal"
       >
         <div className="flex flex-col gap-4">
           <div className="home-qr-camera relative overflow-hidden rounded-2xl bg-slate-950">
             <video
               ref={videoRef}
-              aria-label="Hình ảnh camera để quét mã QR"
+              aria-label={t('homeExtra.qrVideoAria')}
               autoPlay
               muted
               playsInline
@@ -273,7 +279,7 @@ const HomePage: React.FC = () => {
             />
             {isScannerStarting && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-950/70 text-sm font-medium text-white">
-                Đang mở camera...
+                {t('home.qrCameraLoading')}
               </div>
             )}
             {!isScannerStarting && !scannerError && (
@@ -283,7 +289,7 @@ const HomePage: React.FC = () => {
             )}
           </div>
           <p className="text-center text-sm text-on-surface-variant">
-            Đưa mã QR phòng chụp vào giữa khung hình. Camera chỉ bật sau khi bạn mở chức năng này.
+            {t('home.qrCameraHint')}
           </p>
           {scannerError && (
             <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -297,7 +303,7 @@ const HomePage: React.FC = () => {
                 onClick={retryQrScanner}
                 className="min-h-11 flex-1 rounded-full border border-sky-200 bg-sky-50 px-4 font-semibold text-sky-800 transition hover:bg-sky-100"
               >
-                Thử lại
+                {t('common.retry')}
               </button>
             )}
             <button
@@ -305,7 +311,7 @@ const HomePage: React.FC = () => {
               onClick={() => setIsQrScannerOpen(false)}
               className="min-h-11 flex-1 rounded-full bg-sky-700 px-4 font-semibold text-white transition hover:bg-sky-800"
             >
-              Đóng camera
+              {t('home.qrCloseBtn')}
             </button>
           </div>
         </div>
@@ -320,29 +326,29 @@ const HomePage: React.FC = () => {
       <main className="flex-grow flex flex-col items-center justify-start pt-32 pb-16 w-full max-w-container-max mx-auto z-10 relative">
         <section id="hero-section" className="home-welcome text-center mb-12 flex flex-col items-center px-4 md:px-margin-desktop">
           <h1 className="home-welcome-title">
-            Chào mừng đến với <span>KHBooth</span>
+            {t('home.welcomePrefix')} <span>KHBooth</span>
           </h1>
           <p className="home-welcome-copy">
-            Mỗi người một phong cách, mỗi người một gu. Nên cứ tự tin khoe cá tính thông qua các bức ảnh mà mình đã tạo ra. Và cùng nhau tạo ra thật nhiều khung ảnh mang nhiều ý nghĩa và tình cảm nhé.
+            {t('home.welcomeCopy')}
           </p>
           <button onClick={handleStartShooting} className="home-start-button btn-glossy group relative overflow-hidden rounded-full py-5 flex items-center gap-4 transition-transform hover:scale-105 active:scale-95 cursor-pointer border border-white/50 shadow-xl">
             <div className="absolute inset-0 bg-gradient-to-b from-white/40 to-transparent h-1/2 rounded-t-full pointer-events-none" />
             <span aria-hidden="true" className="material-symbols-outlined text-white text-[32px] md:text-[40px]" style={{ fontVariationSettings: "'FILL' 1" }}>camera</span>
-            <span className="font-headline-lg text-white text-2xl md:text-headline-lg tracking-tight">BẮT ĐẦU CHỤP</span>
+            <span className="font-headline-lg text-white text-2xl md:text-headline-lg tracking-tight">{t('home.startShooting')}</span>
           </button>
         </section>
 
         <form onSubmit={handleJoinSession} className="home-session-form bg-surface-container/60 backdrop-blur-2xl rounded-2xl p-6 border-2 border-white/50 shadow-[4px_0_15px_rgba(0,0,0,0.05)] flex flex-col gap-4 mb-16 relative">
           <div className="absolute top-0 left-0 right-0 h-6 bg-gradient-to-r from-white/40 to-surface-variant/20 rounded-t-xl border-b border-white/30 flex items-center px-3 gap-2"><div className="w-2.5 h-2.5 rounded-full bg-outline-variant" /><div className="w-2.5 h-2.5 rounded-full bg-outline-variant" /></div>
-          <label className="font-label-mono text-label-mono text-on-surface-variant uppercase mt-4 tracking-widest pl-2">Join a Session</label>
-          <div className="home-session-code-entry flex gap-2"><input value={sessionCode} onChange={(event) => setSessionCode(event.target.value)} className="min-w-0 flex-1 bg-surface-container-low border-none rounded-full py-3 px-6 text-on-surface outline-none" placeholder="Nhập Mã Phòng Chụp" type="text" /><button type="submit" className="bg-gradient-to-r from-secondary-fixed to-secondary-fixed-dim text-on-secondary-container font-headline-lg-mobile px-6 py-3 rounded-full border border-white/50 whitespace-nowrap">Tham Gia</button></div>
+          <label className="font-label-mono text-label-mono text-on-surface-variant uppercase mt-4 tracking-widest pl-2">{t('home.joinSessionLabel')}</label>
+          <div className="home-session-code-entry flex gap-2"><input value={sessionCode} onChange={(event) => setSessionCode(event.target.value)} className="min-w-0 flex-1 bg-surface-container-low border-none rounded-full py-3 px-6 text-on-surface outline-none" placeholder={t('home.roomCodePlaceholder')} type="text" /><button type="submit" className="bg-gradient-to-r from-secondary-fixed to-secondary-fixed-dim text-on-secondary-container font-headline-lg-mobile px-6 py-3 rounded-full border border-white/50 whitespace-nowrap">{t('home.joinBtn')}</button></div>
           <button
             type="button"
             onClick={openQrScanner}
             className="home-qr-scan md:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-white/70 bg-white/55 px-5 py-3 font-semibold text-secondary shadow-sm backdrop-blur transition hover:bg-white/80 active:scale-[0.99]"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-xl">qr_code_scanner</span>
-            Quét mã QR để vào phòng
+            {t('home.scanQrBtn')}
           </button>
         </form>
 
@@ -350,12 +356,12 @@ const HomePage: React.FC = () => {
           {photos.map((photo, index) => <div key={photo} className={`film-card bg-white p-3 pb-10 shadow-2xl border border-surface-variant rounded-sm flex-shrink-0 ${index === 2 ? 'w-48 md:w-56 mt-[-40px]' : 'w-44 md:w-48'} ${index === 1 || index === 3 ? 'mt-[-20px]' : ''}`}><div className={`${index === 2 ? 'h-60 md:h-64' : 'h-52 md:h-56'} w-full bg-cover bg-center bg-surface-container-highest`} style={{ backgroundImage: `url('${photo}')` }} /></div>)}
         </div></div>
 
-        <section id="features-section" className="w-full px-4 md:px-margin-desktop mb-28 flex flex-col items-center"><h2 className="font-display-bubble text-3xl md:text-display-bubble text-secondary drop-shadow-md mb-12 text-center">TÍNH NĂNG NỔI BẬT</h2><div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-5xl">
-          {[['auto_awesome', 'AI Filter Magic', 'Biến hình phong cách Y2K với các bộ lọc AI siêu thực, chuẩn vibe năm 2000s.'], ['groups', 'Real-time Group', 'Chụp cùng bạn bè trong phòng ảo theo thời gian thực, tương tác cực vui.'], ['download', 'Instant Download', 'Tải ảnh cực nhanh với độ phân giải cao, sẵn sàng khoe lên mạng xã hội.']].map(([icon, title, text]) => <article key={title} className="silver-card rounded-2xl p-8 flex flex-col items-center text-center gap-4"><div className="w-16 h-16 rounded-full bg-gradient-to-tr from-secondary-fixed to-primary-fixed flex items-center justify-center shadow-inner border border-white"><span className="material-symbols-outlined text-secondary text-3xl">{icon}</span></div><h3 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">{title}</h3><p className="text-on-surface-variant">{text}</p></article>)}
+        <section id="features-section" className="w-full px-4 md:px-margin-desktop mb-28 flex flex-col items-center"><h2 className="font-display-bubble text-3xl md:text-display-bubble text-secondary drop-shadow-md mb-12 text-center">{t('home.featuresTitle')}</h2><div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-5xl">
+          {[['auto_awesome', t('home.feature1Title'), t('home.feature1Desc')], ['groups', t('home.feature2Title'), t('home.feature2Desc')], ['download', t('home.feature3Title'), t('home.feature3Desc')]].map(([icon, title, text]) => <article key={title} className="silver-card rounded-2xl p-8 flex flex-col items-center text-center gap-4"><div className="w-16 h-16 rounded-full bg-gradient-to-tr from-secondary-fixed to-primary-fixed flex items-center justify-center shadow-inner border border-white"><span className="material-symbols-outlined text-secondary text-3xl">{icon}</span></div><h3 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">{title}</h3><p className="text-on-surface-variant">{text}</p></article>)}
         </div></section>
 
-        <section id="how-it-works-section" className="w-full px-4 md:px-margin-desktop mb-24 flex flex-col items-center"><h2 className="font-display-bubble text-3xl md:text-display-bubble text-on-surface drop-shadow-sm mb-16 text-center">CÁCH HOẠT ĐỘNG</h2><div className="flex flex-col md:flex-row gap-12 w-full max-w-4xl relative">
-          {['Chọn Chế Độ', 'Chỉnh Style', 'Nhận Ảnh Xịn'].map((title, index) => <div key={title} className="flex-1 flex flex-col items-center text-center z-10"><div className="w-20 h-20 bg-primary rounded-full flex items-center justify-center text-white font-display-bubble text-3xl shadow-lg border-4 border-surface mb-6">{index + 1}</div><h3 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface mb-2">{title}</h3><p className="text-on-surface-variant">{['Tạo phòng chụp đơn hoặc mời bạn bè tham gia cùng lúc.', 'Áp dụng các filter Y2K cực chất và tùy chỉnh sticker.', 'Lưu ảnh về máy nhanh chóng và khoe với mọi người.'][index]}</p></div>)}
+        <section id="how-it-works-section" className="w-full px-4 md:px-margin-desktop mb-24 flex flex-col items-center"><h2 className="font-display-bubble text-3xl md:text-display-bubble text-on-surface drop-shadow-sm mb-16 text-center">{t('home.howItWorksTitle')}</h2><div className="flex flex-col md:flex-row gap-12 w-full max-w-4xl relative">
+          {[t('home.step1Title'), t('home.step2Title'), t('home.step3Title')].map((title, index) => <div key={title} className="flex-1 flex flex-col items-center text-center z-10"><div className="w-20 h-20 bg-primary rounded-full flex items-center justify-center text-white font-display-bubble text-3xl shadow-lg border-4 border-surface mb-6">{index + 1}</div><h3 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface mb-2">{title}</h3><p className="text-on-surface-variant">{[t('home.step1Desc'), t('home.step2Desc'), t('home.step3Desc')][index]}</p></div>)}
         </div></section>
       </main>
     </PublicLayout>

@@ -1,5 +1,6 @@
 import { Room, type RoomEditPolicy } from '../types';
 import axios from 'axios';
+import i18n from '@/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import { API_BASE_URL } from '@/api/apiConfig';
 
@@ -174,7 +175,7 @@ export const roomsApi = {
     const res = await fetch(`${API}/rooms/${id}/captures/${slotIndex}`, {
       headers: { Authorization: `Bearer ${getToken()}` }
     });
-    if (!res.ok) throw new ApiError(res.status, res.status === 410 ? 'Ảnh raw đã hết hạn' : 'Lỗi tải ảnh');
+    if (!res.ok) throw new ApiError(res.status, res.status === 410 ? i18n.t('groupCapture.api.rawExpired') : i18n.t('groupCapture.api.downloadImageFailed'));
     return res.blob();
   },
 

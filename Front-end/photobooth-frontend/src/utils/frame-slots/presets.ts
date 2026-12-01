@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { Slot } from './detect-slots';
 
 export interface PresetOptions {
@@ -58,17 +59,17 @@ export interface CommonPreset {
 }
 
 export const COMMON_PRESETS: CommonPreset[] = [
-  { id: '1x4', label: 'Dải 1×4 (Strip dọc)', rows: 4, cols: 1 },
-  { id: '1x3', label: 'Dải 1×3 (Strip dọc)', rows: 3, cols: 1 },
-  { id: '2x2', label: 'Lưới 2×2 (Square/Grid)', rows: 2, cols: 2 },
-  { id: '5_3_2', label: '5 Ô (3 trên · 2 dưới)', rows: 2, cols: 3, rowCounts: [3, 2] },
-  { id: '5_2_3', label: '5 Ô (2 trên · 3 dưới)', rows: 2, cols: 3, rowCounts: [2, 3] },
-  { id: '2x3', label: 'Lưới 2×3 (2 cột 3 hàng)', rows: 3, cols: 2 },
-  { id: '3x2', label: 'Lưới 3×2 (3 cột 2 hàng)', rows: 2, cols: 3 },
-  { id: '7_4_3', label: '7 Ô (4 trên · 3 dưới)', rows: 2, cols: 4, rowCounts: [4, 3] },
-  { id: '7_3_4', label: '7 Ô (3 trên · 4 dưới)', rows: 2, cols: 4, rowCounts: [3, 4] },
-  { id: '4x2', label: 'Lưới 4×2 (4 cột 2 hàng)', rows: 2, cols: 4 },
-  { id: '2x4', label: 'Lưới 2×4 (2 cột 4 hàng)', rows: 4, cols: 2 },
-  { id: '1x1', label: '1 Ô Đơn (Polaroid / Full)', rows: 1, cols: 1 },
+  { id: '1x4', get label() { return i18n.t('frameMeta.presets.1x4'); }, rows: 4, cols: 1 },
+  { id: '1x3', get label() { return i18n.t('frameMeta.presets.1x3'); }, rows: 3, cols: 1 },
+  { id: '2x2', get label() { return i18n.t('frameMeta.presets.2x2'); }, rows: 2, cols: 2 },
+  { id: '5_3_2', get label() { return i18n.t('frameMeta.presets.5_3_2'); }, rows: 2, cols: 3, rowCounts: [3, 2] },
+  { id: '5_2_3', get label() { return i18n.t('frameMeta.presets.5_2_3'); }, rows: 2, cols: 3, rowCounts: [2, 3] },
+  { id: '2x3', get label() { return i18n.t('frameMeta.presets.2x3'); }, rows: 3, cols: 2 },
+  { id: '3x2', get label() { return i18n.t('frameMeta.presets.3x2'); }, rows: 2, cols: 3 },
+  { id: '7_4_3', get label() { return i18n.t('frameMeta.presets.7_4_3'); }, rows: 2, cols: 4, rowCounts: [4, 3] },
+  { id: '7_3_4', get label() { return i18n.t('frameMeta.presets.7_3_4'); }, rows: 2, cols: 4, rowCounts: [3, 4] },
+  { id: '4x2', get label() { return i18n.t('frameMeta.presets.4x2'); }, rows: 2, cols: 4 },
+  { id: '2x4', get label() { return i18n.t('frameMeta.presets.2x4'); }, rows: 4, cols: 2 },
+  { id: '1x1', get label() { return i18n.t('frameMeta.presets.1x1'); }, rows: 1, cols: 1 },
 ];
 

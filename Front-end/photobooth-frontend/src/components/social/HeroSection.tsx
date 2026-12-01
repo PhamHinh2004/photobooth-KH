@@ -1,5 +1,6 @@
 import React from 'react';
 import { Star, Eye, Heart } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface StatItemProps {
   icon: React.ReactNode;
@@ -28,36 +29,37 @@ function StatItem({ icon, value, label, iconBg, iconColor }: StatItemProps) {
 }
 
 export function HeroSection({ stats }: { stats: { rating: number; views: string; satisfaction: string } }) {
+  const { t } = useTranslation();
   return (
     <section className="text-center pt-16 pb-8 px-4 bg-transparent mt-20">
       <h1 className="text-4xl font-extrabold mb-3 text-zinc-800 tracking-tight">
-        Cộng Đồng Đánh Giá &{' '}
+        {t('social.heroTitlePrefix')}{' '}
         <span className="bg-gradient-to-r from-purple-600 via-pink-500 to-pink-500 bg-clip-text text-transparent">
-          Cảm Hứng KH BOOTH
+          {t('social.heroTitleHighlight')}
         </span>
       </h1> 
       <p className="text-zinc-600/90 max-w-xl mx-auto mb-10 text-[15px] leading-relaxed">
-        Khám phá những khoảnh khắc rực rỡ và cảm hứng chân thực từ cộng đồng, nơi mỗi tấm ảnh kể một câu chuyện riêng. Xem cảm nhận chân thực, chia sẻ cảm xúc yêu thích và lựa ngay mẫu frame ưng ý để áp dụng cho lượt chụp của bạn nhé!
+        {t('social.heroDesc')}
       </p>
       <div className="flex justify-center flex-wrap gap-4 max-w-3xl mx-auto">
         <StatItem 
           icon={<Star size={20} className="fill-current" />} 
           value={stats.rating} 
-          label="/5.0 Đánh giá" 
+          label={`/5.0 ${t('social.statRating')}`} 
           iconBg="bg-purple-100" 
           iconColor="text-purple-600" 
         />
         <StatItem 
           icon={<Eye size={20} />} 
           value={stats.views} 
-          label="Tổng lượt xem" 
+          label={t('social.statViews')} 
           iconBg="bg-cyan-100" 
           iconColor="text-cyan-600" 
         />
         <StatItem 
           icon={<Heart size={20} className="fill-current" />} 
           value={stats.satisfaction} 
-          label="Khách hàng hài lòng" 
+          label={t('social.statSatisfaction')} 
           iconBg="bg-pink-100" 
           iconColor="text-pink-500" 
         />

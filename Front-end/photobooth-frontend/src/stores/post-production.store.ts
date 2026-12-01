@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import i18n from '@/i18n'
 import type { FilterPreset, Frame, PhotoEditorDraft } from '@/types/capture.types'
 import type { RoomEditPolicy } from '@/features/group-capture/types'
 import filtersData from '@/data/filters.json'
@@ -102,7 +103,7 @@ function openDatabase(): Promise<IDBDatabase> {
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => {
         databasePromise = null
-        reject(request.error ?? new Error('Không thể mở kho lưu tiến trình hậu kỳ'))
+        reject(request.error ?? new Error(i18n.t('captureExtra.postProductionStore.openDbError')))
       }
     })
   }
@@ -136,7 +137,7 @@ async function readPersistedSession(ownerAccountId: string): Promise<LoadedPostP
           const resource = resourceRequest.result as PersistedPostProductionResource | undefined
           const blob = resource?.blob ?? (resource?.data ? new Blob([resource.data]) : undefined)
           if (!resource || !blob) {
-            reject(new Error('Một số ảnh hậu kỳ đã lưu bị thiếu, không thể khôi phục đầy đủ'))
+            reject(new Error(i18n.t('captureExtra.postProductionStore.missingMediaError')))
             return
           }
           resources[index] = { url: resource.url, blob }
@@ -146,11 +147,11 @@ async function readPersistedSession(ownerAccountId: string): Promise<LoadedPostP
             resolve({ ...persisted, resources })
           }
         }
-        resourceRequest.onerror = () => reject(resourceRequest.error ?? new Error('Không thể đọc ảnh hậu kỳ đã lưu'))
+        resourceRequest.onerror = () => reject(resourceRequest.error ?? new Error(i18n.t('captureExtra.postProductionStore.readMediaError')))
       })
     }
-    request.onerror = () => reject(request.error ?? new Error('Không thể đọc tiến trình hậu kỳ đã lưu'))
-    transaction.onerror = () => reject(transaction.error ?? new Error('Không thể đọc tiến trình hậu kỳ đã lưu'))
+    request.onerror = () => reject(request.error ?? new Error(i18n.t('captureExtra.postProductionStore.readSessionError')))
+    transaction.onerror = () => reject(transaction.error ?? new Error(i18n.t('captureExtra.postProductionStore.readSessionError')))
   })
 }
 
@@ -195,9 +196,9 @@ async function writePersistedSession(
     }
     transaction.onerror = (event) => {
       const requestError = event.target instanceof IDBRequest ? event.target.error : null
-      reject(requestError ?? transaction.error ?? new Error('Không thể lưu tiến trình hậu kỳ'))
+      reject(requestError ?? transaction.error ?? new Error(i18n.t('captureExtra.postProductionStore.saveSessionError')))
     }
-    transaction.onabort = () => reject(transaction.error ?? new Error('Lưu tiến trình hậu kỳ bị hủy'))
+    transaction.onabort = () => reject(transaction.error ?? new Error(i18n.t('captureExtra.postProductionStore.saveAbortedError')))
   })
 }
 
@@ -222,8 +223,8 @@ async function deletePersistedSession(ownerAccountId: string): Promise<void> {
       deletedKeys.forEach((key) => persistedResourceKeys.delete(key))
       resolve()
     }
-    transaction.onerror = () => reject(transaction.error ?? new Error('Không thể xóa tiến trình hậu kỳ đã lưu'))
-    transaction.onabort = () => reject(transaction.error ?? new Error('Xóa tiến trình hậu kỳ bị hủy'))
+    transaction.onerror = () => reject(transaction.error ?? new Error(i18n.t('captureExtra.postProductionStore.deleteSessionError')))
+    transaction.onabort = () => reject(transaction.error ?? new Error(i18n.t('captureExtra.postProductionStore.deleteAbortedError')))
   })
 }
 
@@ -263,12 +264,12 @@ function replaceBlobUrls<T>(value: T, replacements: Map<string, string>): T {
 function getPersistenceErrorMessage(error: unknown) {
   if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
     if (error.name === 'QuotaExceededError') {
-      return 'Dung lượng lưu trữ trên thiết bị không đủ để lưu bản nháp hậu kỳ'
+      return i18n.t('captureExtra.postProductionStore.quotaExceededError')
     }
     return error.message ? `${error.name}: ${error.message}` : error.name
   }
   if (error instanceof Error && error.message) return error.message
-  return 'Không thể lưu tiến trình hậu kỳ'
+  return i18n.t('captureExtra.postProductionStore.saveSessionError')
 }
 
 function schedulePersistence(
@@ -300,7 +301,7 @@ async function persistSession(getState: () => PostProductionState, version: numb
     let blob = resourceBlobCache.get(url)
     if (!blob) {
       const response = await fetch(url)
-      if (!response.ok) throw new Error(`Không thể đọc ảnh tạm để lưu (${response.status})`)
+      if (!response.ok) throw new Error(i18n.t('captureExtra.postProductionStore.readTempImageError', { status: response.status }))
       blob = await response.blob()
       resourceBlobCache.set(url, blob)
     }

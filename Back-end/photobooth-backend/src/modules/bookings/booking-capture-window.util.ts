@@ -1,3 +1,5 @@
+import { RequestLang } from '../../common/request-lang.util';
+
 export interface BookingCaptureWindowResult {
   opensAt: Date;
   closesAt: Date;
@@ -20,8 +22,8 @@ export function getBookingCaptureGraceMinutes(configured?: unknown): number {
   return Number.isFinite(n) && n >= 0 ? n : 15;
 }
 
-function formatDateTimeVN(date: Date): string {
-  return new Intl.DateTimeFormat('vi-VN', {
+function formatDateTimeForWindow(date: Date, lang: RequestLang = 'vi'): string {
+  return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
@@ -37,6 +39,7 @@ export function evaluateBookingCaptureWindow(
   now: Date = new Date(),
   earlyMinutes = 15,
   graceAfterEndMinutes = 15,
+  lang: RequestLang = 'vi',
 ): BookingCaptureWindowResult {
   const startAt = new Date(booking.start_at);
   const endAt = new Date(booking.end_at);
@@ -51,9 +54,17 @@ export function evaluateBookingCaptureWindow(
 
   let reason: string | null = null;
   if (isBeforeWindow) {
-    reason = `Chưa đến giờ mở Booth. Chỉ được phép chụp trước giờ hẹn ${earlyMinutes} phút (mở từ ${formatDateTimeVN(opensAt)}).`;
+    const openStr = formatDateTimeForWindow(opensAt, lang);
+    reason =
+      lang === 'en'
+        ? `Booth is not open yet. Shooting is allowed ${earlyMinutes} minutes before the scheduled start (opens at ${openStr}).`
+        : `Chưa đến giờ mở Booth. Chỉ được phép chụp trước giờ hẹn ${earlyMinutes} phút (mở từ ${openStr}).`;
   } else if (isAfterWindow) {
-    reason = `Đã quá thời gian chụp của đơn đặt lịch (kết thúc lúc ${formatDateTimeVN(endAt)}).`;
+    const endStr = formatDateTimeForWindow(endAt, lang);
+    reason =
+      lang === 'en'
+        ? `The booking capture window has ended (closed at ${endStr}).`
+        : `Đã quá thời gian chụp của đơn đặt lịch (kết thúc lúc ${endStr}).`;
   }
 
   return {

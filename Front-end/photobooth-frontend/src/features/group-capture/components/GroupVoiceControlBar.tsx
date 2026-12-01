@@ -1,5 +1,6 @@
 import { AudioMutedOutlined, AudioOutlined, SoundOutlined, WarningOutlined } from '@ant-design/icons';
 import { Alert, Button, Tag } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { ConnectionState } from 'livekit-client';
 import type { Participant } from '../types';
 import { useGroupVoice, type VoiceEndReason } from '../voice/GroupVoiceContext';
@@ -11,25 +12,13 @@ interface GroupVoiceControlBarProps {
   className?: string;
 }
 
-function getVoiceEndLabel(reason: VoiceEndReason | null): string {
-  switch (reason) {
-    case 'shared_edit_expired':
-      return 'Hết thời gian chỉnh sửa chung · Mic thoại đã dừng';
-    case 'shared_edit_finalized':
-      return 'Ảnh nhóm đã được chốt · Mic thoại đã dừng';
-    case 'room_expired':
-      return 'Phòng đã hết hạn · Mic thoại đã dừng';
-    default:
-      return 'Phiên thoại đã kết thúc';
-  }
-}
-
 export default function GroupVoiceControlBar({
   participants = [],
   showParticipantBadges = false,
   compact = false,
   className = '',
 }: GroupVoiceControlBarProps) {
+  const { t } = useTranslation();
   const {
     connectionState,
     micStatus,
@@ -44,27 +33,40 @@ export default function GroupVoiceControlBar({
     clearMicError,
   } = useGroupVoice();
 
+  const getVoiceEndLabel = (reason: VoiceEndReason | null): string => {
+    switch (reason) {
+      case 'shared_edit_expired':
+        return t('groupCapture.voice.endReasons.sharedEditExpired');
+      case 'shared_edit_finalized':
+        return t('groupCapture.voice.endReasons.sharedEditFinalized');
+      case 'room_expired':
+        return t('groupCapture.voice.endReasons.roomExpired');
+      default:
+        return t('groupCapture.voice.endReasons.default');
+    }
+  };
+
   const isConnected = connectionState === ConnectionState.Connected;
   const isReconnecting = connectionState === ConnectionState.Reconnecting;
   const isMicOn = micStatus === 'on';
 
   const buttonLabel = (() => {
-    if (voiceEnded || micStatus === 'ended') return 'Thoại đã kết thúc';
-    if (micStatus === 'connecting') return 'Đang kết nối thoại...';
-    if (isReconnecting) return 'Đang nối lại thoại...';
-    if (isMicOn) return 'Tắt mic';
-    if (micStatus === 'permission_denied') return 'Cấp quyền mic';
-    if (micStatus === 'no_device') return 'Không có mic';
-    return 'Bật mic';
+    if (voiceEnded || micStatus === 'ended') return t('groupCapture.voice.buttons.ended');
+    if (micStatus === 'connecting') return t('groupCapture.voice.buttons.connecting');
+    if (isReconnecting) return t('groupCapture.voice.buttons.reconnecting');
+    if (isMicOn) return t('groupCapture.voice.buttons.turnOffMic');
+    if (micStatus === 'permission_denied') return t('groupCapture.voice.buttons.grantMic');
+    if (micStatus === 'no_device') return t('groupCapture.voice.buttons.noMic');
+    return t('groupCapture.voice.buttons.turnOnMic');
   })();
 
   const ariaLabel = (() => {
-    if (voiceEnded || micStatus === 'ended') return 'Thoại đã kết thúc';
-    if (micStatus === 'permission_denied') return 'Microphone chưa được cấp quyền, nhấn để thử lại';
-    if (micStatus === 'no_device') return 'Không tìm thấy thiết bị microphone';
-    if (micStatus === 'error') return 'Lỗi kết nối thoại, nhấn để thử bật mic';
-    if (isMicOn) return 'Tắt mic';
-    return 'Bật mic';
+    if (voiceEnded || micStatus === 'ended') return t('groupCapture.voice.aria.ended');
+    if (micStatus === 'permission_denied') return t('groupCapture.voice.aria.permissionDenied');
+    if (micStatus === 'no_device') return t('groupCapture.voice.aria.noDevice');
+    if (micStatus === 'error') return t('groupCapture.voice.aria.error');
+    if (isMicOn) return t('groupCapture.voice.aria.turnOffMic');
+    return t('groupCapture.voice.aria.turnOnMic');
   })();
 
   const statusTag = (() => {
@@ -72,31 +74,31 @@ export default function GroupVoiceControlBar({
       return <Tag color="default">{getVoiceEndLabel(voiceEndReason)}</Tag>;
     }
     if (isReconnecting) {
-      return <Tag color="warning">Mất kết nối thoại · Đang nối lại</Tag>;
+      return <Tag color="warning">{t('groupCapture.voice.tags.reconnecting')}</Tag>;
     }
     if (micStatus === 'connecting') {
-      return <Tag color="processing">Đang kết nối thoại...</Tag>;
+      return <Tag color="processing">{t('groupCapture.voice.tags.connecting')}</Tag>;
     }
     if (isMicOn) {
-      return <Tag color="success">Mic đang bật</Tag>;
+      return <Tag color="success">{t('groupCapture.voice.tags.micOn')}</Tag>;
     }
     if (micStatus === 'permission_denied') {
-      return <Tag color="error">Chưa cấp quyền mic</Tag>;
+      return <Tag color="error">{t('groupCapture.voice.tags.permissionDenied')}</Tag>;
     }
     if (micStatus === 'no_device') {
-      return <Tag color="warning">Không có thiết bị mic</Tag>;
+      return <Tag color="warning">{t('groupCapture.voice.tags.noDevice')}</Tag>;
     }
     if (micStatus === 'error' || !isConnected) {
-      return <Tag color="error">Mất kết nối thoại</Tag>;
+      return <Tag color="error">{t('groupCapture.voice.tags.disconnected')}</Tag>;
     }
-    return <Tag color="default">Mic đang tắt</Tag>;
+    return <Tag color="default">{t('groupCapture.voice.tags.micOff')}</Tag>;
   })();
 
   return (
     <div className={`space-y-2 ${className}`}>
       <div
         role="region"
-        aria-label="Điều khiển micro thoại nhóm"
+        aria-label={t('groupCapture.voice.aria.region')}
         className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-white/90 shadow-sm ${
           compact ? 'px-3 py-2' : 'px-4 py-2.5'
         }`}
@@ -123,19 +125,22 @@ export default function GroupVoiceControlBar({
               type="dashed"
               icon={<SoundOutlined />}
               onClick={() => void startAudioPlayback()}
-              aria-label="Bật loa để nghe thành viên khác"
+              aria-label={t('groupCapture.voice.aria.enableSpeaker')}
             >
-              Bật loa thoại
+              {t('groupCapture.voice.enableSpeakerBtn')}
             </Button>
           )}
         </div>
 
         {showParticipantBadges && participants.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="Trạng thái mic của thành viên">
+          <div className="flex flex-wrap items-center gap-1.5" aria-label={t('groupCapture.voice.aria.memberMicStatus')}>
             {participants.map((participant) => {
               const voice = participantVoiceMap[participant.account_id];
               const memberMicOn = Boolean(voice?.micOn && !voiceEnded);
               const speaking = Boolean(voice?.speaking && !voiceEnded);
+              const statusText = memberMicOn
+                ? (speaking ? t('groupCapture.voice.participantStatus.speaking') : t('groupCapture.voice.participantStatus.micOn'))
+                : t('groupCapture.voice.participantStatus.micOff');
               return (
                 <span
                   key={participant.id}
@@ -146,7 +151,10 @@ export default function GroupVoiceControlBar({
                         ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700'
                         : 'border-slate-200 bg-slate-50 text-slate-500'
                   }`}
-                  title={`${participant.account.username}: ${memberMicOn ? (speaking ? 'Đang nói' : 'Mic bật') : 'Mic tắt'}`}
+                  title={t('groupCapture.voice.participantTooltip', {
+                    username: participant.account.username,
+                    status: statusText,
+                  })}
                 >
                   {memberMicOn ? (
                     <AudioOutlined className="text-[11px]" />
@@ -170,10 +178,10 @@ export default function GroupVoiceControlBar({
           onClose={clearMicError}
           message={
             micStatus === 'permission_denied'
-              ? 'Microphone chưa được cấp quyền'
+              ? t('groupCapture.voice.alertTitle.permissionDenied')
               : micStatus === 'no_device'
-                ? 'Không tìm thấy microphone'
-                : 'Lỗi kết nối thoại'
+                ? t('groupCapture.voice.alertTitle.noDevice')
+                : t('groupCapture.voice.alertTitle.error')
           }
           description={micError}
         />

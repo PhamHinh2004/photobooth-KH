@@ -5,6 +5,58 @@ import { Addon, AddonCategory } from './entities/addon.entity';
 import { CreateAddonDto } from './dto/create-addon.dto';
 import { UpdateAddonDto } from './dto/update-addon.dto';
 import { QueryAddonDto } from './dto/query-addon.dto';
+import { RequestLang } from '../../common/request-lang.util';
+
+const ADDON_EN_BY_NAME: Record<string, { name: string; description: string; tag?: string }> = {
+  'thiết kế frame in độc quyền theo nhận diện': {
+    name: 'Custom Brand-Identity Print Frame Design',
+    description:
+      'Dedicated designer creates 3 custom demo layouts 5 days before your event with unlimited revisions',
+    tag: 'Most Popular',
+  },
+  'nâng cấp kiosk màn hình 4k 43-inch cảm ứng': {
+    name: '4K 43-Inch Touchscreen Kiosk Upgrade',
+    description:
+      'Premium metallic standing photobooth kiosk with an ultra-large 4K display and signature RGB LED trim',
+    tag: 'Luxury',
+  },
+  'ai filter độc quyền thương hiệu / tone tiệc': {
+    name: 'Exclusive Brand / Party-Tone AI Filters',
+    description:
+      'Smart studio skin-smoothing AI filters plus anime and cyberpunk transformation styles',
+    tag: 'AI Exclusive',
+  },
+  'backdrop kim tuyến lấp lánh y2k metallic hologram': {
+    name: 'Y2K Metallic Hologram Sequin Backdrop',
+    description:
+      '2.4m × 2.4m shimmering backdrop with stage-ready reflective lighting effects for party photos',
+  },
+  'cuốn album lưu niệm ký tên cho khách mời': {
+    name: 'Guestbook Keepsake Photo Album',
+    description:
+      'Foil-stamped leather or linen cover album with metallic markers and instant-photo mounting tape',
+  },
+  'màn hình phụ live slideshow chiếu trực tiếp sân khấu': {
+    name: 'Secondary Live Slideshow Stage Display',
+    description:
+      'Sync captured photos live to the event main LED screen via HDMI or Cloud',
+  },
+  'bộ phụ kiện props chụp hình độc quyền y2k': {
+    name: 'Exclusive Y2K Photobooth Props Kit',
+    description:
+      'Y2K pixel sunglasses, bunny-ear headbands, and witty handheld hashtag signs',
+    tag: 'Free',
+  },
+};
+
+const ADDON_TAG_EN: Record<string, string> = {
+  'phổ biến nhất': 'Most Popular',
+  'sang trọng': 'Luxury',
+  'độc quyền ai': 'AI Exclusive',
+  'miễn phí': 'Free',
+  'mới': 'New',
+  'nổi bật': 'Featured',
+};
 
 const DEFAULT_ADDONS: Partial<Addon>[] = [
   {
@@ -101,10 +153,31 @@ export class AddonsService implements OnModuleInit {
     }
   }
 
-  async findPublicActive(): Promise<Addon[]> {
-    return this.addonRepo.find({
+  async findPublicActive(lang: RequestLang = 'vi'): Promise<Addon[]> {
+    const addons = await this.addonRepo.find({
       where: { is_active: true },
       order: { sort_order: 'ASC', created_at: 'ASC' },
+    });
+
+    if (lang !== 'en') return addons;
+
+    return addons.map((addon) => {
+      const matched = ADDON_EN_BY_NAME[(addon.name || '').trim().toLowerCase()];
+      const tagLower = (addon.tag || '').trim().toLowerCase();
+      const localizedTag = addon.tag
+        ? matched?.tag || ADDON_TAG_EN[tagLower] || addon.tag
+        : addon.tag;
+
+      if (!matched) {
+        return { ...addon, tag: localizedTag };
+      }
+
+      return {
+        ...addon,
+        name: matched.name,
+        description: addon.description ? matched.description : addon.description,
+        tag: localizedTag,
+      };
     });
   }
 

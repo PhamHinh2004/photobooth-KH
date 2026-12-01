@@ -1,4 +1,6 @@
-const steps = ['Cấu hình phòng', 'Kích thước frame', 'Style frame', 'Phòng chờ', 'Chụp nhóm', 'Kết quả'];
+import { useTranslation } from 'react-i18next';
+
+const stepKeys = ['setup', 'size', 'frame', 'lobby', 'studio', 'result'] as const;
 
 interface GroupCaptureProgressProps {
   activeStep: number;
@@ -6,17 +8,19 @@ interface GroupCaptureProgressProps {
 }
 
 export default function GroupCaptureProgress({ activeStep, onStepClick }: GroupCaptureProgressProps) {
+  const { t } = useTranslation();
+
   return (
-    <nav aria-label="Tiến trình chụp nhóm" className="mb-6 overflow-x-auto rounded-2xl border border-white/80 bg-white/65 p-3 shadow-sm backdrop-blur md:p-4">
+    <nav aria-label={t('groupCapture.progress.navAria')} className="mb-6 overflow-x-auto rounded-2xl border border-white/80 bg-white/65 p-3 shadow-sm backdrop-blur md:p-4">
       <ol className="flex min-w-[680px] items-center gap-2 md:grid md:min-w-0 md:grid-cols-6">
-        {steps.map((step, index) => {
+        {stepKeys.map((stepKey, index) => {
           const isCurrent = index === activeStep;
           const isPast = index < activeStep;
           const isClickable = isPast && Boolean(onStepClick);
 
           return (
             <li
-              key={step}
+              key={stepKey}
               aria-current={isCurrent ? 'step' : undefined}
               onClick={() => {
                 if (isClickable && onStepClick) {
@@ -42,7 +46,7 @@ export default function GroupCaptureProgress({ activeStep, onStepClick }: GroupC
               >
                 {isPast ? '✓' : String(index + 1).padStart(2, '0')}
               </span>
-              <span className="min-w-0 truncate font-medium">{step}</span>
+              <span className="min-w-0 truncate font-medium">{t(`groupCapture.progress.steps.${stepKey}`)}</span>
             </li>
           );
         })}

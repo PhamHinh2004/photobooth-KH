@@ -1,8 +1,10 @@
 import { ArrowRightOutlined, TeamOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 
 export default function WaitingRoomReturnWidget() {
+  const { t } = useTranslation();
   const room = useGroupCaptureStore((state) => state.currentRoom);
   const location = useLocation();
   const navigate = useNavigate();
@@ -23,18 +25,22 @@ export default function WaitingRoomReturnWidget() {
       <button
         type="button"
         onClick={() => navigate(`/group/join/${room.room_code}`)}
-        aria-label={`Quay lại phòng chờ ${room.room_code}`}
+        aria-label={t('groupCapture.widgets.waitingRoom.ariaLabel', { code: room.room_code })}
         className="flex min-h-20 w-full items-center gap-3 rounded-2xl border border-sky-100 bg-white/95 p-3 text-left shadow-[0_12px_35px_rgba(15,23,42,0.2)] backdrop-blur-md transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-xl"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-lg text-sky-700">
           <TeamOutlined />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-bold text-slate-900">Phòng chờ đang mở</span>
+          <span className="block truncate text-sm font-bold text-slate-900">{t('groupCapture.widgets.waitingRoom.title')}</span>
           <span className="block truncate text-xs text-slate-500">
-            Mã {room.room_code} · {room.participants?.length ?? 0}/{room.max_participants} người
+            {t('groupCapture.widgets.waitingRoom.meta', {
+              code: room.room_code,
+              current: room.participants?.length ?? 0,
+              max: room.max_participants,
+            })}
           </span>
-          <span className="mt-1 block text-xs font-semibold text-sky-700">Chạm để quay lại phòng</span>
+          <span className="mt-1 block text-xs font-semibold text-sky-700">{t('groupCapture.widgets.waitingRoom.subtitle')}</span>
         </span>
         <ArrowRightOutlined className="shrink-0 text-sky-700" />
       </button>

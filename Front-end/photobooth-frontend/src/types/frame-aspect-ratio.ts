@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+
 /** Khớp chính xác với enum FrameAspectRatio ở backend */
 export const FRAME_ASPECT_RATIOS = [
   '1x4',
@@ -29,104 +31,104 @@ export interface FrameAspectRatioMeta {
 export const FRAME_ASPECT_RATIO_META: FrameAspectRatioMeta[] = [
   {
     value: '1x4',
-    label: 'Dải 1×4 (4 ô dọc)',
-    shortLabel: '1×4 (4 ô)',
+    get label() { return i18n.t('frameMeta.ratios.1x4.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.1x4.shortLabel'); },
     slotCount: 4,
     rowCounts: [1, 1, 1, 1],
     orientation: 'vertical',
   },
   {
     value: '2x2',
-    label: 'Lưới 2×2 (4 ô vuông)',
-    shortLabel: '2×2 (4 ô)',
+    get label() { return i18n.t('frameMeta.ratios.2x2.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.2x2.shortLabel'); },
     slotCount: 4,
     rowCounts: [2, 2],
     orientation: 'square',
   },
   {
     value: '2x3',
-    label: 'Lưới 2×3 (6 ô dọc)',
-    shortLabel: '2×3 (6 ô)',
+    get label() { return i18n.t('frameMeta.ratios.2x3.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.2x3.shortLabel'); },
     slotCount: 6,
     rowCounts: [2, 2, 2],
     orientation: 'vertical',
   },
   {
     value: '3x2',
-    label: 'Lưới 3×2 (6 ô ngang)',
-    shortLabel: '3×2 (6 ô)',
+    get label() { return i18n.t('frameMeta.ratios.3x2.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.3x2.shortLabel'); },
     slotCount: 6,
     rowCounts: [3, 3],
     orientation: 'horizontal',
   },
   {
     value: '3x3',
-    label: 'Lưới 3×3 (9 ô)',
-    shortLabel: '3×3 (9 ô)',
+    get label() { return i18n.t('frameMeta.ratios.3x3.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.3x3.shortLabel'); },
     slotCount: 9,
     rowCounts: [3, 3, 3],
     orientation: 'square',
   },
   {
     value: '2x4',
-    label: 'Lưới 2×4 (8 ô dọc)',
-    shortLabel: '2×4 (8 ô)',
+    get label() { return i18n.t('frameMeta.ratios.2x4.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.2x4.shortLabel'); },
     slotCount: 8,
     rowCounts: [2, 2, 2, 2],
     orientation: 'vertical',
   },
   {
     value: '4x2',
-    label: 'Lưới 4×2 (8 ô ngang)',
-    shortLabel: '4×2 (8 ô)',
+    get label() { return i18n.t('frameMeta.ratios.4x2.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.4x2.shortLabel'); },
     slotCount: 8,
     rowCounts: [4, 4],
     orientation: 'horizontal',
   },
   {
     value: '2x4_vertical',
-    label: 'Lưới 2×4 dọc (8 ô)',
-    shortLabel: '2×4 dọc',
+    get label() { return i18n.t('frameMeta.ratios.2x4_vertical.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.2x4_vertical.shortLabel'); },
     slotCount: 8,
     rowCounts: [2, 2, 2, 2],
     orientation: 'vertical',
   },
   {
     value: '2x4_horizontal',
-    label: 'Lưới 2×4 ngang (8 ô)',
-    shortLabel: '2×4 ngang',
+    get label() { return i18n.t('frameMeta.ratios.2x4_horizontal.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.2x4_horizontal.shortLabel'); },
     slotCount: 8,
     rowCounts: [4, 4],
     orientation: 'horizontal',
   },
   {
     value: '5_3_2',
-    label: '5 ô · 3 trên 2 dưới (5_3_2)',
-    shortLabel: '5 ô (3-2)',
+    get label() { return i18n.t('frameMeta.ratios.5_3_2.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.5_3_2.shortLabel'); },
     slotCount: 5,
     rowCounts: [3, 2],
     orientation: 'horizontal',
   },
   {
     value: '5_2_3',
-    label: '5 ô · 2 trên 3 dưới (5_2_3)',
-    shortLabel: '5 ô (2-3)',
+    get label() { return i18n.t('frameMeta.ratios.5_2_3.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.5_2_3.shortLabel'); },
     slotCount: 5,
     rowCounts: [2, 3],
     orientation: 'horizontal',
   },
   {
     value: '7_4_3',
-    label: '7 ô · 4 trên 3 dưới (7_4_3)',
-    shortLabel: '7 ô (4-3)',
+    get label() { return i18n.t('frameMeta.ratios.7_4_3.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.7_4_3.shortLabel'); },
     slotCount: 7,
     rowCounts: [4, 3],
     orientation: 'horizontal',
   },
   {
     value: '7_3_4',
-    label: '7 ô · 3 trên 4 dưới (7_3_4)',
-    shortLabel: '7 ô (3-4)',
+    get label() { return i18n.t('frameMeta.ratios.7_3_4.label'); },
+    get shortLabel() { return i18n.t('frameMeta.ratios.7_3_4.shortLabel'); },
     slotCount: 7,
     rowCounts: [3, 4],
     orientation: 'horizontal',
@@ -165,8 +167,12 @@ export function getAspectRatioMeta(ratio?: string | null): FrameAspectRatioMeta 
 }
 
 export function getAspectRatioLabel(ratio?: string | null): string {
-  if (!ratio) return 'Tùy chỉnh';
+  if (!ratio) return i18n.t('frameMeta.custom');
   return getAspectRatioMeta(ratio)?.label ?? ratio;
+}
+
+export function getLocalizedFrameAspectRatioLabel(ratio?: string | null): string {
+  return getAspectRatioLabel(ratio);
 }
 
 export function getAspectRatioRowCounts(ratio?: string | null): number[] | undefined {

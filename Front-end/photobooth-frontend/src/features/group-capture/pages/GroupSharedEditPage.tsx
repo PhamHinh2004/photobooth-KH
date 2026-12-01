@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, Input, message, Modal, Spin, Typography } from 'antd';
 import axios from 'axios';
@@ -6,6 +7,7 @@ import { removeBackground } from '@imgly/background-removal';
 import { Layer, Stage, Text as KonvaText, Image as KonvaImage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { Socket } from 'socket.io-client';
+import i18n from '@/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
@@ -18,7 +20,7 @@ import { clearSharedEditReturn, saveSharedEditReturn } from '../sharedEditReturn
 import './GroupSharedEditPage.css';
 
 const { Title, Text } = Typography;
-const FONT_CATEGORIES = ['Tất cả', 'Sans serif', 'Serif', 'Handwriting', 'Display'] as const;
+const FONT_CATEGORIES = ['all', 'Sans serif', 'Serif', 'Handwriting', 'Display'] as const;
 const GOOGLE_FONTS = [
   { name: 'Be Vietnam Pro', category: 'Sans serif' },
   { name: 'Roboto', category: 'Sans serif' },
@@ -70,12 +72,12 @@ const ICON_STYLES = [
   },
   {
     id: 'hand-drawn',
-    label: 'Vẽ tay',
+    label: 'Hand-drawn',
     icons: ['openmoji:sparkles', 'openmoji:smiling-face-with-smiling-eyes', 'openmoji:cat-face', 'openmoji:dog-face', 'openmoji:rabbit-face', 'openmoji:cherry-blossom', 'openmoji:tulip', 'openmoji:sunflower', 'openmoji:star', 'openmoji:heart-suit', 'openmoji:camera', 'openmoji:rainbow'],
   },
   {
     id: '3d',
-    label: 'Chiều sâu 3D',
+    label: '3D Depth',
     icons: ['fluent-emoji:red-heart', 'fluent-emoji:sparkles', 'fluent-emoji:fire', 'fluent-emoji:smiling-face-with-heart-eyes', 'fluent-emoji:star', 'fluent-emoji:crown', 'fluent-emoji:gem-stone', 'fluent-emoji:party-popper', 'fluent-emoji:balloon', 'fluent-emoji:camera-with-flash', 'fluent-emoji:butterfly', 'fluent-emoji:teddy-bear'],
   },
 ] as const;
@@ -89,7 +91,7 @@ function clearSharedEditReturnSafely(accountId?: string) {
     clearSharedEditReturn(accountId);
   } catch (error) {
     console.error('Không thể xóa lối tắt edit chung:', error);
-    message.error(error instanceof Error ? error.message : 'Không thể xóa lối tắt edit chung');
+    message.error(error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.clearReturnError'));
   }
 }
 
@@ -103,7 +105,7 @@ function loadGoogleFont(fontFamily: string) {
     link.onload = () => {
       void window.document.fonts.load(`700 24px "${fontFamily}"`, FONT_SAMPLE).then(() => resolve(), reject);
     };
-    link.onerror = () => reject(new Error(`Không tải được font ${fontFamily} từ Google Fonts.`));
+    link.onerror = () => reject(new Error(i18n.t('groupCapture.sharedEdit.fonts.googleLoadError', { fontFamily })));
     window.document.head.appendChild(link);
   });
   googleFontLoads.set(fontFamily, load);
@@ -147,7 +149,7 @@ function useImage(url: string | null, onError: (message: string) => void) {
       if (active) setLoadedImage({ url, image: loaded });
     }).catch((error: unknown) => {
       if (active) {
-        const detail = error instanceof Error ? error.message : 'Không tải được ảnh canvas';
+        const detail = error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.canvasImageLoadError');
         onError(detail);
         message.error(detail);
       }
@@ -174,7 +176,7 @@ function useImages(urls: string[], onError: (message: string) => void) {
       if (active) setImages(Object.fromEntries(entries));
     }).catch((error: unknown) => {
       if (!active) return;
-      const detail = error instanceof Error ? error.message : 'Không tải được icon';
+      const detail = error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.iconLoadError');
       onError(detail);
       message.error(detail);
     });
@@ -186,6 +188,7 @@ function useImages(urls: string[], onError: (message: string) => void) {
 }
 
 export default function GroupSharedEditPage() {
+  const { t } = useTranslation();
   const { code } = useParams();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
@@ -202,7 +205,7 @@ export default function GroupSharedEditPage() {
   const [textColor, setTextColor] = useState('#d946ef');
   const [textFont, setTextFont] = useState('Dancing Script');
   const [textWeight, setTextWeight] = useState(700);
-  const [fontCategory, setFontCategory] = useState<(typeof FONT_CATEGORIES)[number]>('Tất cả');
+  const [fontCategory, setFontCategory] = useState<(typeof FONT_CATEGORIES)[number]>('all');
   const [fontQuery, setFontQuery] = useState('');
   const [fontLoading, setFontLoading] = useState(false);
   const [fontError, setFontError] = useState<string | null>(null);
@@ -297,7 +300,7 @@ export default function GroupSharedEditPage() {
     : Math.max(0.75, Math.min(1.25, selectedIconScreenSize * 0.012));
   const visibleFonts = useMemo(
     () => GOOGLE_FONTS.filter((font) =>
-      (fontCategory === 'Tất cả' || font.category === fontCategory)
+      (fontCategory === 'all' || font.category === fontCategory)
       && font.name.toLocaleLowerCase().includes(fontQuery.trim().toLocaleLowerCase()),
     ),
     [fontCategory, fontQuery],
@@ -308,14 +311,14 @@ export default function GroupSharedEditPage() {
     try {
       saveSharedEditReturn(String(user.id), code);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể lưu lối tắt quay lại edit chung');
+      message.error(error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.saveReturnError'));
     }
   }, [code, user?.id]);
 
   useEffect(() => {
     if (!sharedFonts.length) return;
     void Promise.all(sharedFonts.map(loadGoogleFont)).catch((error: unknown) => {
-      message.error(error instanceof Error ? error.message : 'Không tải được font chữ đã chia sẻ.');
+      message.error(error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.sharedFontsLoadError'));
     });
   }, [sharedFonts]);
 
@@ -384,12 +387,12 @@ export default function GroupSharedEditPage() {
   const applyOperation = useCallback((operation: SharedOperation) => {
     const socket = socketRef.current;
     if (!socket) {
-      message.error('Mất kết nối canvas; vui lòng tải lại trang.');
+      message.error(i18n.t('groupCapture.sharedEdit.canvasDisconnectedOp'));
       return;
     }
     socket.emit('shared:op', { roomId: room?.id, operation }, (response: { seq?: number; message?: string }) => {
       if (!response || !Number.isInteger(response.seq)) {
-        message.error(response?.message || 'Không thể đồng bộ thao tác.');
+        message.error(response?.message || i18n.t('groupCapture.sharedEdit.syncOpError'));
       }
     });
   }, [room?.id]);
@@ -404,7 +407,7 @@ export default function GroupSharedEditPage() {
         if (cancelled) return;
         if (loadedRoom.edit_policy !== 'collaborative') {
           clearSharedEditReturnSafely(user?.id ? String(user.id) : undefined);
-          message.info('Phòng này không ở chế độ chỉnh sửa chung.');
+          message.info(i18n.t('groupCapture.sharedEdit.notCollaborativeInfo'));
           navigate(`/group/${code}/studio`, { replace: true });
           return;
         }
@@ -453,7 +456,7 @@ export default function GroupSharedEditPage() {
                 ...snapshot,
                 objects: snapshot.objects.map((object) => normalizeSharedObject(object)),
               })).catch(() => {
-                message.error('Canvas bị lệch đồng bộ. Vui lòng tải lại trang.');
+                message.error(i18n.t('groupCapture.sharedEdit.canvasOutOfSync'));
               });
               return current;
             }
@@ -509,7 +512,7 @@ export default function GroupSharedEditPage() {
         });
       } catch (error) {
         if (!cancelled) {
-          message.error(error instanceof Error ? error.message : 'Không thể mở canvas chỉnh sửa chung');
+          message.error(error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.openCanvasError'));
           navigate(`/group/${code}/studio`, { replace: true });
         }
       } finally {
@@ -574,7 +577,7 @@ export default function GroupSharedEditPage() {
     if (!isHost && !backendExpired && serverNow < new Date(document.editEndsAt).getTime()) return;
     const stage = stageRef.current;
     if (!stage || !baseImage || (document.baseIncludesFrame === false && !frameImage)) {
-      message.error('Chưa tải xong ảnh canvas để chốt.');
+      message.error(i18n.t('groupCapture.sharedEdit.canvasNotReadyFinalize'));
       return;
     }
     finalizedRef.current = true;
@@ -599,12 +602,12 @@ export default function GroupSharedEditPage() {
       outputCanvas.width = document.canvasWidth;
       outputCanvas.height = document.canvasHeight;
       const context = outputCanvas.getContext('2d');
-      if (!context) throw new Error('Không thể tạo ảnh kết quả.');
+      if (!context) throw new Error(i18n.t('groupCapture.sharedEdit.createResultError'));
       context.drawImage(renderedImage, 0, 0, outputCanvas.width, outputCanvas.height);
       const image = await new Promise<Blob>((resolve, reject) => {
         outputCanvas.toBlob((blob) => {
           if (blob) resolve(blob);
-          else reject(new Error('Không thể xuất ảnh kết quả.'));
+          else reject(new Error(i18n.t('groupCapture.sharedEdit.exportResultError')));
         }, 'image/png');
       });
       await roomsApi.finalizeSharedEditing(room.id, image, document.seq);
@@ -618,7 +621,7 @@ export default function GroupSharedEditPage() {
         : undefined;
       message.error(
         (Array.isArray(apiMessage) ? apiMessage.join(', ') : apiMessage)
-        || (error instanceof Error ? error.message : 'Không thể chốt ảnh nhóm'),
+        || (error instanceof Error ? error.message : i18n.t('groupCapture.sharedEdit.finalizeError')),
       );
     } finally {
       setFinishing(false);
@@ -688,7 +691,7 @@ export default function GroupSharedEditPage() {
       setTextValue('');
       setEditingTextId(null);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Không tải được font. Vui lòng thử lại.';
+      const detail = error instanceof Error ? error.message : t('groupCapture.sharedEdit.fonts.loadError');
       setFontError(detail);
       message.error(detail);
     } finally {
@@ -699,7 +702,7 @@ export default function GroupSharedEditPage() {
   const selectFont = async (fontFamily: string) => {
     const normalizedFont = fontFamily.trim();
     if (!/^[A-Za-z0-9][A-Za-z0-9 .-]{0,79}$/.test(normalizedFont)) {
-      message.error('Tên font chỉ được chứa chữ cái, số, dấu cách, dấu chấm và dấu gạch ngang.');
+      message.error(t('groupCapture.sharedEdit.fonts.invalidName'));
       return;
     }
     setFontLoading(true);
@@ -708,7 +711,7 @@ export default function GroupSharedEditPage() {
       await loadGoogleFont(normalizedFont);
       setTextFont(normalizedFont);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : 'Không tải được font. Vui lòng thử lại.';
+      const detail = error instanceof Error ? error.message : t('groupCapture.sharedEdit.fonts.loadError');
       setFontError(detail);
       message.error(detail);
     } finally {
@@ -725,11 +728,11 @@ export default function GroupSharedEditPage() {
     setIconSearchLoading(true);
     try {
       const response = await fetch(`https://api.iconify.design/search?query=${encodeURIComponent(query)}&limit=24`);
-      if (!response.ok) throw new Error(`Tìm icon không thành công (${response.status})`);
+      if (!response.ok) throw new Error(t('groupCapture.sharedEdit.icons.searchStatusError', { status: response.status }));
       const result = await response.json() as { icons?: string[] };
       setIconResults(result.icons ?? []);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể tìm icon');
+      message.error(error instanceof Error ? error.message : t('groupCapture.sharedEdit.icons.searchError'));
       setIconResults([]);
     } finally {
       setIconSearchLoading(false);
@@ -762,32 +765,32 @@ export default function GroupSharedEditPage() {
       const response = await fetch(`https://api.iconify.design/${iconName.replace(':', '/')}.svg`, {
         headers: { Accept: 'image/svg+xml' },
       });
-      if (!response.ok) throw new Error(`Không tải được icon (${response.status})`);
+      if (!response.ok) throw new Error(t('groupCapture.sharedEdit.icons.fetchStatusError', { status: response.status }));
       const svgText = await response.text();
       if (!/<svg[\s>]/i.test(svgText)) {
-        throw new Error('Icon nhận về không phải dữ liệu SVG hợp lệ');
+        throw new Error(t('groupCapture.sharedEdit.icons.invalidSvg'));
       }
       const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
       const svgUrl = URL.createObjectURL(svgBlob);
       const image = await new Promise<HTMLImageElement>((resolve, reject) => {
         const element = new Image();
         element.onload = () => resolve(element);
-        element.onerror = () => reject(new Error('Ảnh icon không thể giải mã'));
+        element.onerror = () => reject(new Error(t('groupCapture.sharedEdit.icons.decodeError')));
         element.src = svgUrl;
       }).finally(() => URL.revokeObjectURL(svgUrl));
       const canvas = window.document.createElement('canvas');
       canvas.width = 256;
       canvas.height = 256;
       const context = canvas.getContext('2d');
-      if (!context) throw new Error('Không thể tạo ảnh icon');
+      if (!context) throw new Error(t('groupCapture.sharedEdit.icons.createCanvasError'));
       context.clearRect(0, 0, 256, 256);
       context.drawImage(image, 16, 16, 224, 224);
       const png = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không thể chuyển icon thành PNG')), 'image/png');
+        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t('groupCapture.sharedEdit.icons.toPngError'))), 'image/png');
       });
       await uploadIconBlob(png);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể thêm icon');
+      message.error(error instanceof Error ? error.message : t('groupCapture.sharedEdit.icons.addError'));
     } finally {
       setCustomIconLoading(false);
     }
@@ -796,11 +799,11 @@ export default function GroupSharedEditPage() {
   const addCustomIcon = async (file?: File) => {
     if (!file || !document) return;
     if (!file.type.startsWith('image/')) {
-      message.error('Vui lòng chọn một tệp ảnh.');
+      message.error(t('groupCapture.sharedEdit.icons.invalidImageFile'));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      message.error('Ảnh icon phải nhỏ hơn 5 MB.');
+      message.error(t('groupCapture.sharedEdit.icons.fileTooLarge'));
       return;
     }
     setCustomIconLoading(true);
@@ -813,7 +816,7 @@ export default function GroupSharedEditPage() {
         image = await new Promise<HTMLImageElement>((resolve, reject) => {
           const element = new Image();
           element.onload = () => resolve(element);
-          element.onerror = () => reject(new Error('Không thể mở ảnh icon đã xóa nền'));
+          element.onerror = () => reject(new Error(t('groupCapture.sharedEdit.icons.openBgRemovedError')));
           element.src = processedUrl;
         });
       } finally {
@@ -823,7 +826,7 @@ export default function GroupSharedEditPage() {
       canvas.width = 256;
       canvas.height = 256;
       const context = canvas.getContext('2d');
-      if (!context) throw new Error('Không thể tạo ảnh icon');
+      if (!context) throw new Error(t('groupCapture.sharedEdit.icons.createCanvasError'));
       context.clearRect(0, 0, canvas.width, canvas.height);
       const scale = Math.min(224 / image.naturalWidth, 224 / image.naturalHeight);
       const width = image.naturalWidth * scale;
@@ -838,12 +841,12 @@ export default function GroupSharedEditPage() {
       }
       context.drawImage(image, x, y, width, height);
       const png = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không thể xử lý ảnh icon')), 'image/png');
+        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(t('groupCapture.sharedEdit.icons.processError'))), 'image/png');
       });
       await uploadIconBlob(png);
     } catch (error) {
       console.error('Không thể tạo icon:', error);
-      message.error(error instanceof Error ? error.message : 'Không thể tạo icon');
+      message.error(error instanceof Error ? error.message : t('groupCapture.sharedEdit.icons.createError'));
     } finally {
       URL.revokeObjectURL(sourceUrl);
       setCustomIconLoading(false);
@@ -856,7 +859,7 @@ export default function GroupSharedEditPage() {
     socket.emit('shared:lock', { roomId: room.id, objectId: object.id }, (reply: { acquired?: boolean }) => {
       if (!reply?.acquired) {
         node.stopDrag();
-        message.info('Thành viên khác đang di chuyển đối tượng này.');
+        message.info(t('groupCapture.sharedEdit.locks.movingByOther'));
       }
     });
   };
@@ -902,7 +905,7 @@ export default function GroupSharedEditPage() {
     if (!socket || !room || !document) {
       resetTransformedNode(object, node);
       transformerRef.current?.stopTransform();
-      message.error('Mất kết nối canvas; vui lòng thử lại.');
+      message.error(t('groupCapture.sharedEdit.locks.disconnected'));
       return;
     }
     transformLockStateRef.current.set(object.id, 'pending');
@@ -919,7 +922,7 @@ export default function GroupSharedEditPage() {
       transformerRef.current?.stopTransform();
       resetTransformedNode(object, node);
       transformLockStateRef.current.delete(object.id);
-      message.info('Thành viên khác đang chỉnh đối tượng này.');
+      message.info(t('groupCapture.sharedEdit.locks.editingByOther'));
     });
   };
 
@@ -966,7 +969,7 @@ export default function GroupSharedEditPage() {
   const handleDelete = () => {
     if (!selectedObject) return;
     if (!canManageSelectedObject) {
-      message.info('Bạn chỉ có thể xoá vật thể do chính mình tạo hoặc do chủ phòng quản lý.');
+      message.info(t('groupCapture.sharedEdit.permissions.deleteDenied'));
       return;
     }
     applyOperation({ type: 'remove', id: selectedObject.id });
@@ -979,7 +982,7 @@ export default function GroupSharedEditPage() {
       ? canResizeSelectedObject
       : canManageSelectedObject;
     if (!canApplyTransform) {
-      message.info('Bạn chỉ có thể chỉnh vật thể do chính mình tạo hoặc do chủ phòng quản lý.');
+      message.info(t('groupCapture.sharedEdit.permissions.editDenied'));
       return;
     }
     applyOperation({ type: 'update', id: selectedObject.id, props });
@@ -987,12 +990,12 @@ export default function GroupSharedEditPage() {
 
   const selectedObjectControls = selectedObject ? (
     <section className="mt-4 rounded-xl border border-fuchsia-200 bg-fuchsia-50/60 p-3">
-      <Text strong className="block">Điều khiển đối tượng đang chọn</Text>
+      <Text strong className="block">{t('groupCapture.sharedEdit.selection.title')}</Text>
       <Text type="secondary" className="mt-1 block">
-        Kéo để di chuyển; kéo nút góc để phóng to/thu nhỏ; kéo nút tròn phía trên để xoay; kéo ngang qua cạnh đối diện để lật.
+        {t('groupCapture.sharedEdit.selection.hint')}
       </Text>
       <Text type="secondary" className="mt-1 block truncate">
-        {selectedObject.type === 'text' ? selectedObject.value : selectedObject.type === 'sticker' ? selectedObject.value : 'Icon'}
+        {selectedObject.type === 'text' ? selectedObject.value : selectedObject.type === 'sticker' ? selectedObject.value : t('groupCapture.sharedEdit.selection.iconFallback')}
       </Text>
       {selectedObject.type === 'text' && (
         <Button
@@ -1006,21 +1009,21 @@ export default function GroupSharedEditPage() {
             setTextWeight(selectedObject.fontWeight || 700);
           }}
         >
-          Sửa chữ đã chọn
+          {t('groupCapture.sharedEdit.selection.editTextBtn')}
         </Button>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: ((selectedObject.rotation - 15) % 360 + 360) % 360 })}>Xoay trái</Button>
-        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 15) % 360 })}>Xoay phải</Button>
-        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 180) % 360 })}>Xoay 180°</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: ((selectedObject.rotation - 15) % 360 + 360) % 360 })}>{t('groupCapture.sharedEdit.selection.rotateLeft')}</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 15) % 360 })}>{t('groupCapture.sharedEdit.selection.rotateRight')}</Button>
+        <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ rotation: (selectedObject.rotation + 180) % 360 })}>{t('groupCapture.sharedEdit.selection.rotate180')}</Button>
         <Button size="small" disabled={!isEditable || !canManageSelectedObject} onClick={() => transformSelected({ flipX: !selectedObject.flipX })}>
-          {selectedObject.flipX ? 'Bỏ lật ngang' : 'Lật trái/phải'}
+          {selectedObject.flipX ? t('groupCapture.sharedEdit.selection.unflipHorizontal') : t('groupCapture.sharedEdit.selection.flipHorizontal')}
         </Button>
-        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize >= 400} onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}>Phóng to</Button>
-        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize <= 16} onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}>Thu nhỏ</Button>
+        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize >= 400} onClick={() => transformSelected({ fontSize: Math.min(400, selectedObject.fontSize + 12) })}>{t('groupCapture.sharedEdit.selection.enlarge')}</Button>
+        <Button size="small" disabled={!isEditable || !canResizeSelectedObject || selectedObject.fontSize <= 16} onClick={() => transformSelected({ fontSize: Math.max(16, selectedObject.fontSize - 12) })}>{t('groupCapture.sharedEdit.selection.shrink')}</Button>
       </div>
       <Button danger className="mt-2 w-full" disabled={!isEditable || !canManageSelectedObject} onClick={handleDelete}>
-        Xóa đối tượng
+        {t('groupCapture.sharedEdit.selection.deleteObject')}
       </Button>
     </section>
   ) : (
@@ -1028,7 +1031,7 @@ export default function GroupSharedEditPage() {
       className="mt-4"
       type="info"
       showIcon
-      message="Chọn đối tượng rồi kéo các nút quanh khung: kéo góc để đổi kích thước, nút tròn để xoay (kể cả 180°), kéo ngang qua cạnh đối diện để lật."
+      message={t('groupCapture.sharedEdit.selection.emptyAlert')}
     />
   );
 
@@ -1046,33 +1049,39 @@ export default function GroupSharedEditPage() {
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl px-4 pb-10 pt-24 md:px-8 md:pt-28">
       <Modal
-        title="Không thể quay lại bước trước"
+        title={t('groupCapture.sharedEdit.blocker.title')}
         open={navigationBlocker.state === 'blocked'}
         onOk={() => navigationBlocker.reset?.()}
         onCancel={() => navigationBlocker.reset?.()}
-        okText="Tiếp tục chỉnh sửa"
+        okText={t('groupCapture.sharedEdit.blocker.okText')}
         cancelButtonProps={{ style: { display: 'none' } }}
         closable={false}
         maskClosable={false}
         centered
       >
-        Buổi chụp nhóm đã bước sang giai đoạn chỉnh sửa chung. Bạn không thể quay lại buồng chụp hoặc phòng chờ.
+        {t('groupCapture.sharedEdit.blocker.content')}
       </Modal>
       <GroupCaptureProgress activeStep={4} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Text type="secondary">CHỈNH SỬA CHUNG · {room.name || room.room_code}</Text>
-          <Title level={2} className="!mb-0">Cùng tạo ảnh nhóm</Title>
+          <Text type="secondary">{t('groupCapture.sharedEdit.headerEyebrow', { name: room.name || room.room_code })}</Text>
+          <Title level={2} className="!mb-0">{t('groupCapture.sharedEdit.headerTitle')}</Title>
         </div>
         <div className="flex items-center gap-3">
-          <Text strong>{document.status === 'finalized' ? 'Đã chốt ảnh' : `Còn ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`}</Text>
+          <Text strong>
+            {document.status === 'finalized'
+              ? t('groupCapture.sharedEdit.statusFinalized')
+              : t('groupCapture.sharedEdit.statusRemaining', {
+                  time: `${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2, '0')}`,
+                })}
+          </Text>
           {document.status === 'editing' && isHost && (
             <Button type="primary" loading={finishing} onClick={() => void finishEditing()}>
-              Hoàn tất ảnh
+              {t('groupCapture.sharedEdit.finishBtn')}
             </Button>
           )}
           {document.status === 'editing' && !isHost && backendExpired && (
-            <Button type="primary" loading={finishing} onClick={() => void finishEditing()}>Lưu ảnh chung</Button>
+            <Button type="primary" loading={finishing} onClick={() => void finishEditing()}>{t('groupCapture.sharedEdit.saveExpiredBtn')}</Button>
           )}
         </div>
       </div>
@@ -1089,7 +1098,7 @@ export default function GroupSharedEditPage() {
             <Alert
               type="error"
               showIcon
-              message="Không tải được ảnh nền hoặc frame"
+              message={t('groupCapture.sharedEdit.assetErrorTitle')}
               description={canvasAssetError}
             />
           ) : !baseImage || (document.baseIncludesFrame === false && !frameImage) ? (
@@ -1097,7 +1106,7 @@ export default function GroupSharedEditPage() {
               className="flex min-h-80 items-center justify-center"
               style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
             >
-              <Spin tip="Đang tải canvas..." />
+              <Spin tip={t('groupCapture.sharedEdit.loadingCanvas')} />
             </div>
           ) : (
             <div ref={stageContainerRef} className="shared-edit-stage w-full">
@@ -1218,8 +1227,8 @@ export default function GroupSharedEditPage() {
           )}
         </Card>
 
-        <Card title="Công cụ chung" className="h-fit group-shared-tools">
-          <Text type="secondary">Mọi người trong phòng đều thấy thay đổi ngay khi được xác nhận.</Text>
+        <Card title={t('groupCapture.sharedEdit.toolsTitle')} className="h-fit group-shared-tools">
+          <Text type="secondary">{t('groupCapture.sharedEdit.toolsHint')}</Text>
           {selectedObjectControls}
           <div className="mt-4 space-y-3">
             <details className="group-shared-accordion overflow-hidden rounded-2xl border border-pink-100 bg-gradient-to-br from-white via-pink-50/40 to-fuchsia-50/60 shadow-sm">
@@ -1227,13 +1236,13 @@ export default function GroupSharedEditPage() {
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-sm">1</span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-bold text-slate-900">Kho Icon &amp; Sticker</span>
-                    <span className="block truncate text-xs text-slate-500">Chọn sticker có sẵn hoặc tạo icon riêng</span>
+                    <span className="block text-sm font-bold text-slate-900">{t('groupCapture.sharedEdit.icons.accordionTitle')}</span>
+                    <span className="block truncate text-xs text-slate-500">{t('groupCapture.sharedEdit.icons.accordionDesc')}</span>
                   </span>
                 </span>
                 <span className="flex flex-none items-center gap-3">
                   <span className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700">
-                    {document.objects.filter((item) => item.type !== 'text').length} mục
+                    {t('groupCapture.sharedEdit.icons.countBadge', { count: document.objects.filter((item) => item.type !== 'text').length })}
                   </span>
                   <span className="group-shared-accordion-chevron text-slate-500" aria-hidden="true" />
                 </span>
@@ -1241,7 +1250,7 @@ export default function GroupSharedEditPage() {
               <div
                 className="group-shared-accordion-content border-t border-pink-100/80 p-3"
                 role="region"
-                aria-label="Kho Icon và Sticker"
+                aria-label={t('groupCapture.sharedEdit.icons.regionAria')}
                 tabIndex={0}
               >
                 <div className="group-shared-toolbar grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-3">
@@ -1260,7 +1269,11 @@ export default function GroupSharedEditPage() {
                   activeIconStyle === style.id ? 'bg-white text-fuchsia-700 shadow-sm' : 'text-slate-600 hover:bg-white/70'
                 }`}
               >
-                {style.label}
+                {style.id === 'hand-drawn'
+                  ? t('groupCapture.sharedEdit.icons.styles.handDrawn')
+                  : style.id === '3d'
+                    ? t('groupCapture.sharedEdit.icons.styles.threeD')
+                    : style.label}
               </button>
             ))}
             <button
@@ -1272,7 +1285,7 @@ export default function GroupSharedEditPage() {
                 activeIconStyle === 'custom' ? 'bg-fuchsia-600 text-white' : 'text-fuchsia-700 hover:bg-white/70'
               }`}
             >
-              ✂️ Tạo riêng
+              {t('groupCapture.sharedEdit.icons.customTab')}
             </button>
           </div>
           {activeIconStyle !== 'custom' && (
@@ -1286,7 +1299,7 @@ export default function GroupSharedEditPage() {
                 <Button
                   key={icon}
                   title={icon}
-                  aria-label={`Thêm icon ${icon}`}
+                  aria-label={t('groupCapture.sharedEdit.icons.addIconAria', { icon })}
                   disabled={!isEditable || customIconLoading}
                   className="group-shared-icon-button !h-12 !px-1"
                   onClick={() => activeIconStyle === 'emoji' && !iconQuery.trim() ? addSticker(icon) : void addIconify(icon)}
@@ -1300,31 +1313,31 @@ export default function GroupSharedEditPage() {
           )}
           {activeIconStyle !== 'custom' && (
           <div className="mt-4 border-t pt-4">
-            <Text strong>Tìm icon</Text>
+            <Text strong>{t('groupCapture.sharedEdit.icons.searchTitle')}</Text>
             <div className="mt-2 flex gap-2">
               <Input
                 value={iconQuery}
                 disabled={!isEditable || customIconLoading}
                 onChange={(event) => setIconQuery(event.target.value)}
                 onPressEnter={() => void searchIcons()}
-                placeholder="Ví dụ: heart, flower..."
+                placeholder={t('groupCapture.sharedEdit.icons.searchPlaceholder')}
                 maxLength={40}
               />
               <Button disabled={!isEditable || !iconQuery.trim() || iconSearchLoading} loading={iconSearchLoading} onClick={() => void searchIcons()}>
-                Tìm
+                {t('groupCapture.sharedEdit.icons.searchBtn')}
               </Button>
             </div>
           </div>
           )}
           {activeIconStyle === 'custom' && (
           <div className="mt-4 border-t pt-4">
-            <Text strong>Tạo icon riêng</Text>
-            <Text type="secondary" className="mt-1 block text-xs">Tải ảnh nền trong suốt để giữ viền đẹp khi ghép.</Text>
+            <Text strong>{t('groupCapture.sharedEdit.icons.customTitle')}</Text>
+            <Text type="secondary" className="mt-1 block text-xs">{t('groupCapture.sharedEdit.icons.customHint')}</Text>
             <div className="mt-2 flex items-center gap-2">
-              <Text className="text-xs">Màu viền</Text>
+              <Text className="text-xs">{t('groupCapture.sharedEdit.icons.outlineColorLabel')}</Text>
               <input
                 type="color"
-                aria-label="Màu viền icon"
+                aria-label={t('groupCapture.sharedEdit.icons.outlineColorAria')}
                 value={outlineColor}
                 disabled={!isEditable}
                 onChange={(event) => setOutlineColor(event.target.value)}
@@ -1332,7 +1345,7 @@ export default function GroupSharedEditPage() {
               />
               <Input
                 type="range"
-                aria-label="Độ dày viền icon"
+                aria-label={t('groupCapture.sharedEdit.icons.outlineWidthAria')}
                 min={0}
                 max={16}
                 value={outlineWidth}
@@ -1355,7 +1368,7 @@ export default function GroupSharedEditPage() {
             {customIconLoading && (
               <div className="mt-3">
                 <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-500">
-                  <span>Đang xóa nền</span>
+                  <span>{t('groupCapture.sharedEdit.icons.removingBg')}</span>
                   <span>{Math.min(99, Math.round(customIconProgress))}%</span>
                 </div>
                 <div className="h-2.5 overflow-hidden rounded-full bg-slate-200">
@@ -1375,8 +1388,8 @@ export default function GroupSharedEditPage() {
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">2</span>
                   <span className="min-w-0">
-                    <span className="block text-sm font-bold text-slate-900">Tạo chữ kỷ niệm</span>
-                    <span className="block truncate text-xs text-slate-500">Thêm lời nhắn, ngày đáng nhớ và chọn kiểu chữ</span>
+                    <span className="block text-sm font-bold text-slate-900">{t('groupCapture.sharedEdit.text.accordionTitle')}</span>
+                    <span className="block truncate text-xs text-slate-500">{t('groupCapture.sharedEdit.text.accordionDesc')}</span>
                   </span>
                 </span>
                 <span className="flex flex-none items-center gap-3">
@@ -1389,7 +1402,7 @@ export default function GroupSharedEditPage() {
               <div
                 className="group-shared-accordion-content border-t border-fuchsia-100/80 p-3"
                 role="region"
-                aria-label="Công cụ tạo chữ"
+                aria-label={t('groupCapture.sharedEdit.text.regionAria')}
                 tabIndex={0}
               >
           <section className="group-shared-section rounded-xl border border-fuchsia-100 bg-white/60 p-3">
@@ -1399,15 +1412,15 @@ export default function GroupSharedEditPage() {
               onChange={(event) => setTextValue(event.target.value)}
               maxLength={40}
               rows={2}
-              placeholder="Ví dụ: Kỷ niệm thật vui..."
-              aria-label="Nội dung chữ trên ảnh chung"
+              placeholder={t('groupCapture.sharedEdit.text.placeholder')}
+              aria-label={t('groupCapture.sharedEdit.text.contentAria')}
             />
             <div className="mt-2 flex items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs text-slate-600">
-                Màu chữ
+                {t('groupCapture.sharedEdit.text.colorLabel')}
                 <input
                   type="color"
-                  aria-label="Màu chữ"
+                  aria-label={t('groupCapture.sharedEdit.text.colorAria')}
                   value={textColor}
                   disabled={!isEditable}
                   onChange={(event) => setTextColor(event.target.value)}
@@ -1429,7 +1442,7 @@ export default function GroupSharedEditPage() {
                     fontCategory === category ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'
                   }`}
                 >
-                  {category}
+                  {category === 'all' ? t('groupCapture.sharedEdit.fonts.categories.all') : category}
                 </button>
               ))}
             </div>
@@ -1441,8 +1454,8 @@ export default function GroupSharedEditPage() {
               onPressEnter={() => {
                 if (fontQuery.trim() && visibleFonts.length === 0) void selectFont(fontQuery);
               }}
-              placeholder="Tìm font, ví dụ: Pacifico..."
-              aria-label="Tìm font Google Fonts"
+              placeholder={t('groupCapture.sharedEdit.text.fontSearchPlaceholder')}
+              aria-label={t('groupCapture.sharedEdit.text.fontSearchAria')}
             />
             <div className="mt-2 grid grid-cols-2 gap-2 pr-1 sm:grid-cols-3">
               {visibleFonts.map((font) => (
@@ -1462,21 +1475,21 @@ export default function GroupSharedEditPage() {
               ))}
               {visibleFonts.length === 0 && (
                 <div className="col-span-full text-center text-xs text-slate-500">
-                  Không có font trong danh sách.
+                  {t('groupCapture.sharedEdit.text.noFonts')}
                   <button
                     type="button"
                     disabled={!isEditable || fontLoading || !/^[A-Za-z0-9][A-Za-z0-9 .-]{0,79}$/.test(fontQuery.trim())}
                     onClick={() => void selectFont(fontQuery)}
                     className="ml-1 font-semibold text-fuchsia-700 disabled:opacity-50"
                   >
-                    Thử tải font này
+                    {t('groupCapture.sharedEdit.text.tryLoadFont')}
                   </button>
                 </div>
               )}
             </div>
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-fuchsia-100 pt-3">
               <label className="flex items-center gap-2 text-xs text-slate-600">
-                Độ đậm
+                {t('groupCapture.sharedEdit.text.weightLabel')}
                 <select
                   value={textWeight}
                   disabled={!isEditable}
@@ -1492,7 +1505,7 @@ export default function GroupSharedEditPage() {
                 loading={fontLoading}
                 onClick={() => void addText()}
               >
-                {editingTextId ? 'Lưu chữ' : '+ Thêm chữ'}
+                {editingTextId ? t('groupCapture.sharedEdit.text.saveTextBtn') : t('groupCapture.sharedEdit.text.addTextBtn')}
               </Button>
             </div>
             {fontError && <p role="alert" className="mt-2 text-xs text-red-600">{fontError}</p>}
@@ -1501,18 +1514,18 @@ export default function GroupSharedEditPage() {
             </details>
           </div>
           <div className="mt-5 border-t pt-4">
-            <Text strong>Đang chỉnh sửa</Text>
+            <Text strong>{t('groupCapture.sharedEdit.participants.title')}</Text>
             <div className="mt-2 flex flex-wrap gap-2">
               {(room.participants || []).map((participant) => (
                 <span key={participant.account_id} className="rounded-full bg-slate-100 px-3 py-1 text-xs">
-                  {participant.account.username}{participant.is_host ? ' · Chủ phòng' : ''}
+                  {participant.account.username}{participant.is_host ? t('groupCapture.sharedEdit.participants.hostSuffix') : ''}
                 </span>
               ))}
             </div>
           </div>
           {document.status === 'finalized' && (
             <Button type="primary" className="mt-4 w-full" onClick={() => navigate(`/group/${code}/result`)}>
-              Xem ảnh đã chốt
+              {t('groupCapture.sharedEdit.viewFinalizedBtn')}
             </Button>
           )}
         </Card>

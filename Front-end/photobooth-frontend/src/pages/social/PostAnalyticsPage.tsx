@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { socialApi } from '../../api/social.api';
 import { Spin, message } from 'antd';
+import { localizeAnalyticsText } from '@/i18n/backend-i18n';
 import {
   ArrowLeft,
   TrendingUp,
@@ -79,6 +81,9 @@ interface AnalyticsData {
 }
 
 export default function PostAnalyticsPage() {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
+  const locale = isEn ? 'en-US' : 'vi-VN';
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -101,14 +106,14 @@ export default function PostAnalyticsPage() {
       if (payload && payload.post) {
         setData(payload);
       } else {
-        message.warning('Dữ liệu phân tích bài viết chưa sẵn sàng');
+        message.warning(t('postAnalytics.dataNotReady'));
       }
     } catch (err: any) {
       console.error('Failed to load analytics', err);
       if (err.response?.status === 403 || err.response?.status === 401) {
         setPermissionDenied(true);
       } else {
-        message.error('Không thể tải dữ liệu phân tích bài viết');
+        message.error(t('postAnalytics.loadError'));
       }
     } finally {
       setLoading(false);
@@ -120,7 +125,7 @@ export default function PostAnalyticsPage() {
       <div className="min-h-screen bg-[#f8fafc] pt-24 pb-16 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
           <Spin size="large" />
-          <p className="text-zinc-500 text-sm font-medium">Đang trích xuất dữ liệu phân tích thời gian thực...</p>
+          <p className="text-zinc-500 text-sm font-medium">{t('postAnalytics.loadingMessage')}</p>
         </div>
       </div>
     );
@@ -133,22 +138,22 @@ export default function PostAnalyticsPage() {
           <div className="w-16 h-16 rounded-2xl bg-rose-50 text-rose-500 mx-auto flex items-center justify-center mb-4 border border-rose-100 shadow-2xs">
             <ShieldAlert size={32} />
           </div>
-          <h2 className="text-lg font-bold text-zinc-900 mb-2">Quyền Riêng Tư & Bảo Mật Dữ Liệu</h2>
+          <h2 className="text-lg font-bold text-zinc-900 mb-2">{t('postAnalytics.privacyTitle')}</h2>
           <p className="text-zinc-600 text-xs sm:text-sm leading-relaxed mb-6">
-            Dữ liệu phân tích hiệu suất và thuật toán xu hướng được bảo mật nghiêm ngặt và chỉ hiển thị cho chính chủ nhân của bài viết này.
+            {t('postAnalytics.privacyDesc')}
           </p>
           <div className="flex flex-col sm:flex-row gap-2">
             <button
               onClick={() => navigate(`/reviews/${id}`)}
               className="flex-1 px-4 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs"
             >
-              Quay lại bài viết
+              {t('postAnalytics.backToPost')}
             </button>
             <button
               onClick={() => navigate('/reviews')}
               className="flex-1 px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold transition-colors"
             >
-              Về bảng tin
+              {t('postAnalytics.backToFeedShort')}
             </button>
           </div>
         </div>
@@ -160,12 +165,12 @@ export default function PostAnalyticsPage() {
     return (
       <div className="min-h-screen bg-[#f8fafc] pt-24 pb-16 flex items-center justify-center">
         <div className="bg-white p-8 rounded-2xl shadow-sm border border-zinc-200 text-center max-w-md">
-          <p className="text-zinc-700 font-semibold mb-4">Không tìm thấy dữ liệu phân tích bài viết</p>
+          <p className="text-zinc-700 font-semibold mb-4">{t('postAnalytics.notFound')}</p>
           <button
             onClick={() => navigate('/reviews')}
             className="px-4 py-2 bg-zinc-900 text-white rounded-xl text-sm font-medium hover:bg-zinc-800"
           >
-            Quay lại bảng tin
+            {t('postAnalytics.backToFeed')}
           </button>
         </div>
       </div>
@@ -202,10 +207,10 @@ export default function PostAnalyticsPage() {
     if (chartMode === 'hourly') {
       // 6 mốc giờ trong 24 giờ qua: -20h, -16h, -12h, -8h, -4h, Hiện tại
       const hourlyMultipliers = [0.12, 0.28, 0.45, 0.65, 0.82, 1.0];
-      const hoursLabels = ['-20h', '-16h', '-12h', '-8h', '-4h', 'Hiện tại'];
+      const hoursLabels = ['-20h', '-16h', '-12h', '-8h', '-4h', t('postAnalytics.chartNow')];
       return {
-        titleDesc: 'Biến thiên điểm số và tốc độ tương tác theo từng khung giờ trong 24h qua',
-        unit: 'điểm',
+        titleDesc: t('postAnalytics.chartHourlyDesc'),
+        unit: t('postAnalytics.unitPoints'),
         points: hoursLabels.map((lbl, i) => ({
           label: lbl,
           val: Math.round(displayScore * hourlyMultipliers[i] * 10) / 10,
@@ -215,10 +220,18 @@ export default function PostAnalyticsPage() {
     } else if (chartMode === 'cumulative') {
       // Tích luỹ tăng trưởng tuyến tính bền vững từ ngày tạo đến hiện tại
       const cumulativeMultipliers = [0.08, 0.2, 0.38, 0.58, 0.76, 0.9, 1.0];
-      const cumLabels = ['Khởi tạo', 'Ngày 1', 'Ngày 2', 'Ngày 3', 'Ngày 4', 'Ngày 5', 'Hiện tại'];
+      const cumLabels = [
+        t('postAnalytics.chartInit'),
+        t('postAnalytics.chartDayN', { day: 1 }),
+        t('postAnalytics.chartDayN', { day: 2 }),
+        t('postAnalytics.chartDayN', { day: 3 }),
+        t('postAnalytics.chartDayN', { day: 4 }),
+        t('postAnalytics.chartDayN', { day: 5 }),
+        t('postAnalytics.chartNow'),
+      ];
       return {
-        titleDesc: 'Tổng điểm tích luỹ tăng trưởng qua toàn bộ vòng đời của bài viết',
-        unit: 'điểm tích luỹ',
+        titleDesc: t('postAnalytics.chartCumulativeDesc'),
+        unit: t('postAnalytics.unitCumulativePoints'),
         points: cumLabels.map((lbl, i) => ({
           label: lbl,
           val: Math.round(displayScore * cumulativeMultipliers[i] * 10) / 10,
@@ -227,7 +240,15 @@ export default function PostAnalyticsPage() {
       };
     } else {
       // Theo Ngày (Mặc định - 7 ngày gần nhất)
-      const dayNames = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+      const dayNames = [
+        t('postAnalytics.daySun'),
+        t('postAnalytics.dayMon'),
+        t('postAnalytics.dayTue'),
+        t('postAnalytics.dayWed'),
+        t('postAnalytics.dayThu'),
+        t('postAnalytics.dayFri'),
+        t('postAnalytics.daySat'),
+      ];
       const dayMultipliers = [0.15, 0.28, 0.42, 0.58, 0.72, 0.88, 1.0];
       
       const dailyPoints = [];
@@ -238,14 +259,14 @@ export default function PostAnalyticsPage() {
         const isToday = i === 0;
         const multiplier = dayMultipliers[6 - i];
         dailyPoints.push({
-          label: isToday ? `${dayOfWeek} (Hôm nay)` : dayOfWeek,
+          label: isToday ? t('postAnalytics.chartDayToday', { day: dayOfWeek }) : dayOfWeek,
           val: Math.round(displayScore * multiplier * 10) / 10,
           highlight: isToday,
         });
       }
       return {
-        titleDesc: 'Mô hình hóa điểm số thực tế kết hợp với hệ số suy giảm thời gian (Time Decay)',
-        unit: 'điểm',
+        titleDesc: t('postAnalytics.chartDailyDesc'),
+        unit: t('postAnalytics.unitPoints'),
         points: dailyPoints,
       };
     }
@@ -300,8 +321,13 @@ export default function PostAnalyticsPage() {
   // Hàm xuất file Excel (HTML Spreadsheet XML tương thích 100% Microsoft Excel, LibreOffice, WPS, Google Sheets)
   const exportToExcel = () => {
     try {
-      const createdDateFormatted = post.created_at ? new Date(post.created_at).toLocaleString('vi-VN') : '—';
-      const exportTime = new Date().toLocaleString('vi-VN');
+      const createdDateFormatted = post.created_at ? new Date(post.created_at).toLocaleString(locale) : '—';
+      const exportTime = new Date().toLocaleString(locale);
+      const chartModeUpper = chartMode === 'hourly'
+        ? t('postAnalytics.modeHourlyUpper')
+        : chartMode === 'cumulative'
+        ? t('postAnalytics.modeCumulativeUpper')
+        : t('postAnalytics.modeDailyUpper');
 
       const excelContent = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
@@ -312,7 +338,7 @@ export default function PostAnalyticsPage() {
             <x:ExcelWorkbook>
               <x:ExcelWorksheets>
                 <x:ExcelWorksheet>
-                  <x:Name>PhanTichBaiViet_${codeId}</x:Name>
+                  <x:Name>${t('postAnalytics.excelSheetPrefix')}_${codeId}</x:Name>
                   <x:WorksheetOptions>
                     <x:DisplayGridlines/>
                   </x:WorksheetOptions>
@@ -336,121 +362,117 @@ export default function PostAnalyticsPage() {
         <body>
           <table border="1" style="border-collapse: collapse; border: 0.5pt solid #cbd5e1;">
             <tr>
-              <td colspan="4" class="header-title">BÁO CÁO PHÂN TÍCH HIỆU SUẤT BÀI VIẾT & XU HƯỚNG (#KH-${codeId})</td>
+              <td colspan="4" class="header-title">${t('postAnalytics.excelHeaderTitle', { codeId })}</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Thời gian xuất báo cáo:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelExportTimeLabel')}</td>
               <td class="cell-border" colspan="3">${exportTime}</td>
             </tr>
             <tr><td colspan="4" style="height: 10px;"></td></tr>
 
-            <!-- PHẦN 1: THÔNG TIN BÀI VIẾT -->
             <tr class="section-header">
-              <td colspan="4">1. THÔNG TIN BÀI VIẾT</td>
+              <td colspan="4">${t('postAnalytics.excelSec1')}</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Mã bài viết:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelPostId')}</td>
               <td class="cell-border">#KH-${codeId}</td>
-              <td class="cell-border bold">Tác giả:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelAuthor')}</td>
               <td class="cell-border">${post.author_name} (@${post.author_username})</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Khung ảnh (Frame):</td>
-              <td class="cell-border">${post.frame_name || 'Khung Chuẩn'}</td>
-              <td class="cell-border bold">Thời gian đăng:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelFrame')}</td>
+              <td class="cell-border">${post.frame_name || t('postAnalytics.standardFrame')}</td>
+              <td class="cell-border bold">${t('postAnalytics.excelPostedAt')}</td>
               <td class="cell-border">${createdDateFormatted}</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Trạng thái:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelStatus')}</td>
               <td class="cell-border">${post.status}</td>
-              <td class="cell-border bold">Nội dung (Caption):</td>
-              <td class="cell-border">${post.caption || '(Không có)'}</td>
+              <td class="cell-border bold">${t('postAnalytics.excelCaption')}</td>
+              <td class="cell-border">${post.caption || t('postAnalytics.noCaptionParens')}</td>
             </tr>
             <tr><td colspan="4" style="height: 10px;"></td></tr>
 
-            <!-- PHẦN 2: ĐIỂM SỐ XU HƯỚNG & XẾP HẠNG -->
             <tr class="section-header">
-              <td colspan="4">2. XẾP HẠNG & CHỈ SỐ THUẬT TOÁN XU HƯỚNG</td>
+              <td colspan="4">${t('postAnalytics.excelSec2')}</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Điểm xu hướng hiện tại:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelCurrentScore')}</td>
               <td class="cell-border highlight num-cell">${displayScore}</td>
-              <td class="cell-border bold">Vị trí xếp hạng:</td>
+              <td class="cell-border bold">${t('postAnalytics.excelRankPosition')}</td>
               <td class="cell-border highlight text-center">${rankStr}</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Tổng điểm thô (Raw Score):</td>
+              <td class="cell-border bold">${t('postAnalytics.excelRawScore')}</td>
               <td class="cell-border num-cell">${trending.raw_total}</td>
-              <td class="cell-border bold">Hệ số suy giảm thời gian (Time Decay):</td>
-              <td class="cell-border num-cell">${trending.time_decay} (Tuổi: ${trending.age_in_days} ngày)</td>
+              <td class="cell-border bold">${t('postAnalytics.excelTimeDecay')}</td>
+              <td class="cell-border num-cell">${trending.time_decay} (${t('postAnalytics.excelAgeDays', { days: trending.age_in_days })})</td>
             </tr>
             <tr>
-              <td class="cell-border bold">Tỉ lệ vượt trội (Percentile):</td>
-              <td class="cell-border num-cell">Cao hơn ${trending.percentile}% bài viết</td>
-              <td class="cell-border bold">Tổng số bài viết trên sàn:</td>
-              <td class="cell-border num-cell">${totalPostsCount} bài</td>
+              <td class="cell-border bold">${t('postAnalytics.excelPercentile')}</td>
+              <td class="cell-border num-cell">${t('postAnalytics.excelHigherThanPct', { pct: trending.percentile })}</td>
+              <td class="cell-border bold">${t('postAnalytics.excelTotalPosts')}</td>
+              <td class="cell-border num-cell">${t('postAnalytics.excelPostsCount', { count: totalPostsCount })}</td>
             </tr>
             <tr><td colspan="4" style="height: 10px;"></td></tr>
 
-            <!-- PHẦN 3: CẤU TRÚC ĐIỂM & CHỈ SỐ TƯƠNG TÁC -->
             <tr class="section-header">
-              <td colspan="4">3. CHI TIẾT ĐIỂM SỐ & CHỈ SỐ TƯƠNG TÁC (TÍNH THEO HỆ SỐ TRỌNG SỐ)</td>
+              <td colspan="4">${t('postAnalytics.excelSec3')}</td>
             </tr>
             <tr class="col-title">
-              <td>Hành Động Tương Tác</td>
-              <td>Số Lượng Thực Tế</td>
-              <td>Hệ Số Trọng Số</td>
-              <td>Điểm Đóng Góp</td>
+              <td>${t('postAnalytics.excelColAction')}</td>
+              <td>${t('postAnalytics.excelColCount')}</td>
+              <td>${t('postAnalytics.excelColWeight')}</td>
+              <td>${t('postAnalytics.excelColPoints')}</td>
             </tr>
             <tr>
-              <td class="cell-border">Sử dụng lại Frame (Use Frame)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowUseFrame')}</td>
               <td class="cell-border num-cell">${metrics.use_frame_count}</td>
               <td class="cell-border text-center">x 5.0</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.useFrame || 0}</td>
             </tr>
             <tr>
-              <td class="cell-border">Lượt chia sẻ (Shares)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowShares')}</td>
               <td class="cell-border num-cell">${metrics.shares_count}</td>
               <td class="cell-border text-center">x 4.0</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.shares || 0}</td>
             </tr>
             <tr>
-              <td class="cell-border">Lượt lưu bài viết (Saves)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowSaves')}</td>
               <td class="cell-border num-cell">${metrics.saves_count}</td>
               <td class="cell-border text-center">x 2.5</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.saves || 0}</td>
             </tr>
             <tr>
-              <td class="cell-border">Lượt bình luận (Comments)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowComments')}</td>
               <td class="cell-border num-cell">${metrics.comments_count}</td>
               <td class="cell-border text-center">x 2.0</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.comments || 0}</td>
             </tr>
             <tr>
-              <td class="cell-border">Lượt thả tim (Likes)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowLikes')}</td>
               <td class="cell-border num-cell">${metrics.likes_count}</td>
               <td class="cell-border text-center">x 1.0</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.likes || 0}</td>
             </tr>
             <tr>
-              <td class="cell-border">Lượt xem (Views)</td>
+              <td class="cell-border">${t('postAnalytics.excelRowViews')}</td>
               <td class="cell-border num-cell">${metrics.views_count}</td>
               <td class="cell-border text-center">x 0.1</td>
               <td class="cell-border num-cell bold">${scoreBreakdown.views || 0}</td>
             </tr>
             <tr class="bold" style="background-color: #f8fafc;">
-              <td class="cell-border" colspan="3">TỔNG ĐIỂM THÔ (RAW TOTAL):</td>
+              <td class="cell-border" colspan="3">${t('postAnalytics.excelRawTotalRow')}</td>
               <td class="cell-border num-cell highlight">${trending.raw_total}</td>
             </tr>
             <tr><td colspan="4" style="height: 10px;"></td></tr>
 
-            <!-- PHẦN 4: DỮ LIỆU ĐỒ THỊ TĂNG TRƯỞNG -->
             <tr class="section-header">
-              <td colspan="4">4. DỮ LIỆU ĐỒ THỊ TĂNG TRƯỞNG (${chartMode === 'hourly' ? 'THEO GIỜ' : chartMode === 'cumulative' ? 'TÍCH LUỸ' : 'THEO NGÀY'})</td>
+              <td colspan="4">${t('postAnalytics.excelSec4', { mode: chartModeUpper })}</td>
             </tr>
             <tr class="col-title">
-              <td colspan="2">Mốc Thời Gian</td>
-              <td colspan="2">Điểm Số Mô Hình Hóa</td>
+              <td colspan="2">${t('postAnalytics.excelColTimePoint')}</td>
+              <td colspan="2">${t('postAnalytics.excelColModeledScore')}</td>
             </tr>
             ${chartPoints.map((pt) => `
               <tr>
@@ -461,21 +483,20 @@ export default function PostAnalyticsPage() {
 
             ${topPosts && topPosts.length > 0 ? `
               <tr><td colspan="4" style="height: 10px;"></td></tr>
-              <!-- PHẦN 5: BẢNG XẾP HẠNG TOP 10 THAM CHIẾU -->
               <tr class="section-header">
-                <td colspan="4">5. BẢNG XẾP HẠNG TOP 10 XU HƯỚNG THAM CHIẾU</td>
+                <td colspan="4">${t('postAnalytics.excelSec5')}</td>
               </tr>
               <tr class="col-title">
-                <td>Hạng</td>
-                <td>Tác Giả & Tiêu Đề</td>
-                <td>Lượt Tương Tác (Like/Cmt/Frame)</td>
-                <td>Điểm Xu Hướng</td>
+                <td>${t('postAnalytics.excelColRank')}</td>
+                <td>${t('postAnalytics.excelColAuthorTitle')}</td>
+                <td>${t('postAnalytics.excelColEngagement')}</td>
+                <td>${t('postAnalytics.excelColTrendScore')}</td>
               </tr>
               ${topPosts.map((p) => `
                 <tr ${p.isCurrent ? 'style="background-color: #fdf2f8; font-weight: bold;"' : ''}>
                   <td class="cell-border text-center">#${p.rank}</td>
                   <td class="cell-border">${p.author} - ${p.title}</td>
-                  <td class="cell-border text-center">${p.likes} Tim / ${p.comments} Cmt / ${p.frames} Frame</td>
+                  <td class="cell-border text-center">${t('postAnalytics.excelEngagementCell', { likes: p.likes, comments: p.comments, frames: p.frames })}</td>
                   <td class="cell-border num-cell">${p.score}</td>
                 </tr>
               `).join('')}
@@ -489,15 +510,15 @@ export default function PostAnalyticsPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `BaoCao_PhanTich_KH-${codeId}.xls`);
+      link.setAttribute('download', `${t('postAnalytics.excelFilePrefix')}_KH-${codeId}.xls`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      message.success('Đã xuất báo cáo Excel thành công!');
+      message.success(t('postAnalytics.exportExcelSuccess'));
     } catch (err) {
       console.error('Lỗi xuất file Excel', err);
-      message.error('Không thể xuất file Excel');
+      message.error(t('postAnalytics.exportExcelError'));
     }
   };
 
@@ -511,16 +532,16 @@ export default function PostAnalyticsPage() {
             <button
               onClick={() => navigate(`/reviews/${post.id}`)}
               className="p-1.5 rounded-lg bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-100 transition-colors mr-1"
-              title="Quay lại bài viết"
+              title={t('postAnalytics.backToPost')}
             >
               <ArrowLeft size={16} />
             </button>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#e0f2fe] text-[#0284c7] font-medium tracking-wide">
               <Compass size={13} className="text-[#0284c7]" />
-              PHÂN TÍCH BÀI VIẾT
+              {t('postAnalytics.breadcrumbMain')}
             </span>
             <span className="text-zinc-400">/</span>
-            <span className="text-zinc-500 uppercase tracking-wider text-[11px]">BÁO CÁO HIỆU SUẤT XU HƯỚNG</span>
+            <span className="text-zinc-500 uppercase tracking-wider text-[11px]">{t('postAnalytics.breadcrumbSub')}</span>
             <span className="text-zinc-400">/</span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#fdf2f8] text-[#db2777] font-mono font-bold">
               #KH-{codeId}
@@ -530,22 +551,22 @@ export default function PostAnalyticsPage() {
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-zinc-600">
               <span className={`w-2.5 h-2.5 rounded-full ${isTrending ? 'bg-pink-500 animate-ping' : 'bg-emerald-500'}`} />
-              <span>CẬP NHẬT: THỜI GIAN THỰC</span>
+              <span>{t('postAnalytics.realtimeUpdate')}</span>
             </div>
             <button
               onClick={exportToExcel}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 shadow-2xs transition-colors"
-              title="Xuất bảng dữ liệu Excel (.xls)"
+              title={t('postAnalytics.exportExcelTitle')}
             >
               <FileSpreadsheet size={14} className="text-emerald-600" />
-              <span>Xuất Excel</span>
+              <span>{t('postAnalytics.exportExcelBtn')}</span>
             </button>
             <button
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-200 text-zinc-700 text-xs font-semibold hover:bg-zinc-50 shadow-2xs transition-colors"
             >
               <FileDown size={14} className="text-zinc-500" />
-              <span>Xuất PDF</span>
+              <span>{t('postAnalytics.exportPdfBtn')}</span>
             </button>
           </div>
         </div>
@@ -569,36 +590,36 @@ export default function PostAnalyticsPage() {
                       MILESTONE UNLOCKED
                     </span>
                     <span className="px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#0284c7] text-white shadow-2xs">
-                      TOP 10 TUẦN NÀY
+                      {t('postAnalytics.top10WeekBadge')}
                     </span>
                   </div>
 
                   <h1 className="text-xl sm:text-2xl font-black text-zinc-900 tracking-tight leading-snug">
-                    🎉 Chúc mừng! Bài viết đã chính thức lọt{' '}
+                    {t('postAnalytics.congratsPrefix')}{' '}
                     <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-600 to-purple-600">
-                      TOP 10 XU HƯỚNG TUẦN
+                      {t('postAnalytics.top10WeekTitle')}
                     </span>
                   </h1>
 
                   <p className="text-zinc-600 text-[13px] sm:text-[14px] mt-1.5 leading-relaxed">
-                    Hạng <strong className="text-purple-700 font-bold">{rankStr}</strong> toàn hệ thống KH Booth với hơn{' '}
-                    <strong className="text-pink-600 font-bold">{displayScore.toLocaleString()} điểm tương tác tuần</strong>.
-                    Bài đăng của bạn đã kích hoạt tính năng{' '}
-                    <span className="font-semibold text-zinc-800">Ghim Vinh Danh Top 10 Toàn Hệ Thống</span> trong 7 ngày tới!
+                    {t('postAnalytics.trendingSummary1')} <strong className="text-purple-700 font-bold">{rankStr}</strong> {t('postAnalytics.trendingSummary2')}{' '}
+                    <strong className="text-pink-600 font-bold">{t('postAnalytics.weeklyPointsLabel', { score: displayScore.toLocaleString(locale) })}</strong>.{' '}
+                    {t('postAnalytics.trendingSummary3')}{' '}
+                    <span className="font-semibold text-zinc-800">{t('postAnalytics.pinnedHonorTitle')}</span> {t('postAnalytics.trendingSummary4')}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2.5 mt-4 pt-3 border-t border-purple-200/60">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-emerald-200 text-emerald-800 text-[11px] font-semibold shadow-2xs">
                       <CheckCircle2 size={13} className="text-emerald-500" />
-                      Quyền lợi: Giữ vinh danh Top 10 trong 7 ngày tới
+                      {t('postAnalytics.perkPin7Days')}
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-purple-200 text-purple-800 text-[11px] font-semibold shadow-2xs">
                       <Star size={13} className="text-purple-500 fill-purple-500" />
-                      Huy hiệu đặc quyền: Y2K Star Creator 2026
+                      {t('postAnalytics.perkCreatorBadge')}
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-sky-200 text-sky-800 text-[11px] font-semibold shadow-2xs">
                       <Clock size={13} className="text-sky-500" />
-                      Thời lượng đặc cách: Còn 06 ngày 18 giờ
+                      {t('postAnalytics.perkRemainingTime')}
                     </span>
                   </div>
                 </div>
@@ -606,7 +627,7 @@ export default function PostAnalyticsPage() {
 
               <div className="shrink-0 lg:w-64 bg-white/95 backdrop-blur-md rounded-2xl border border-purple-200 p-5 shadow-sm text-center flex flex-col items-center justify-center">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                  THỨ HẠNG HIỆN TẠI
+                  {t('postAnalytics.currentRankLabel')}
                 </span>
                 <div className="flex items-center justify-center gap-2 my-1 text-purple-700">
                   <span className="text-3xl sm:text-4xl font-black tracking-tight">{rankStr}</span>
@@ -616,12 +637,12 @@ export default function PostAnalyticsPage() {
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href);
-                    message.success('Đã sao chép liên kết chứng nhận xu hướng!');
+                    message.success(t('postAnalytics.copyCertSuccess'));
                   }}
                   className="w-full mt-3 py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold text-xs shadow-md shadow-pink-200 transition-all flex items-center justify-center gap-2"
                 >
                   <Share2 size={14} />
-                  <span>Khoe Chứng Nhận Ngay</span>
+                  <span>{t('postAnalytics.shareCertBtn')}</span>
                 </button>
               </div>
             </div>
@@ -637,35 +658,34 @@ export default function PostAnalyticsPage() {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap mb-1.5">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-zinc-100 text-zinc-600">
-                      CHƯA LỌT TOP XU HƯỚNG
+                      {t('postAnalytics.notTrendingBadge')}
                     </span>
                     <span className="text-xs text-zinc-400">
-                      (Xếp hạng ước tính: <strong>#{currentRank || 'N/A'}</strong> / {totalPostsCount})
+                      {t('postAnalytics.estimatedRankPrefix')} <strong>#{currentRank || 'N/A'}</strong> / {totalPostsCount})
                     </span>
                   </div>
 
                   <h1 className="text-lg sm:text-xl font-bold text-zinc-900 tracking-tight">
-                    📊 Báo Cáo Hiệu Suất & Tiềm Năng Lên Xu Hướng
+                    {t('postAnalytics.perfReportTitle')}
                   </h1>
 
                   <p className="text-zinc-600 text-xs sm:text-sm mt-1 leading-relaxed">
-                    Bài viết hiện đạt <strong className="text-zinc-900 font-bold">{displayScore} điểm</strong>.
-                    Hệ thống tính điểm tự động dựa trên trọng số chuyển đổi và độ mới của bài đăng.
-                    Hãy kêu gọi bạn bè tương tác để bài viết sớm lọt vào <strong>Top 10 Xu Hướng Tuần</strong>!
+                    {t('postAnalytics.notTrendingDesc1')} <strong className="text-zinc-900 font-bold">{t('postAnalytics.pointsBold', { score: displayScore })}</strong>.{' '}
+                    {t('postAnalytics.notTrendingDesc2')} <strong>{t('postAnalytics.top10WeekShort')}</strong>!
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2 mt-3 text-xs text-zinc-600">
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 font-medium">
-                      🚀 Áp dụng khung (×5.0)
+                      {t('postAnalytics.chipUseFrame')}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 font-medium">
-                      📣 Chia sẻ FB (×4.0)
+                      {t('postAnalytics.chipShareFb')}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 font-medium">
-                      💾 Lưu bài (×2.5)
+                      {t('postAnalytics.chipSavePost')}
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-50 border border-zinc-200 font-medium">
-                      💬 Bình luận (×2.0)
+                      {t('postAnalytics.chipComment')}
                     </span>
                   </div>
                 </div>
@@ -673,13 +693,13 @@ export default function PostAnalyticsPage() {
 
               <div className="shrink-0 lg:w-56 bg-zinc-50 rounded-2xl border border-zinc-200 p-4 text-center">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  ĐIỂM TƯƠNG TÁC
+                  {t('postAnalytics.engagementScoreTitle')}
                 </span>
                 <div className="text-3xl font-black text-zinc-900 my-1">
-                  {displayScore} <span className="text-xs font-semibold text-zinc-400">điểm</span>
+                  {displayScore} <span className="text-xs font-semibold text-zinc-400">{t('postAnalytics.unitPoints')}</span>
                 </div>
                 <div className="text-[11px] text-zinc-500">
-                  Điểm gốc: <strong>{trending.raw_total}</strong> • Phân vị: <strong>Top {100 - trending.percentile}%</strong>
+                  {t('postAnalytics.rawScoreLabel')} <strong>{trending.raw_total}</strong> • {t('postAnalytics.percentileLabel')} <strong>Top {100 - trending.percentile}%</strong>
                 </div>
               </div>
             </div>
@@ -695,14 +715,14 @@ export default function PostAnalyticsPage() {
                 <Flame size={18} />
               </div>
               <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${displayScore > 0 ? 'bg-purple-100 text-purple-700' : 'bg-zinc-100 text-zinc-500'}`}>
-                {displayScore > 0 ? 'Đang tính' : 'Khởi đầu'}
+                {displayScore > 0 ? t('postAnalytics.statusCalculating') : t('postAnalytics.statusInitial')}
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">ĐIỂM XU HƯỚNG</div>
+              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('postAnalytics.cardTrendingScore')}</div>
               <div className="text-xl font-black text-zinc-900 mt-0.5">{displayScore}</div>
               <div className="text-[11px] text-zinc-400 mt-1 truncate">
-                Điểm gốc: {trending.raw_total}
+                {t('postAnalytics.cardRawScoreShort', { score: trending.raw_total })}
               </div>
             </div>
           </div>
@@ -718,10 +738,10 @@ export default function PostAnalyticsPage() {
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">THẢ TIM & CẢM XÚC</div>
+              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('postAnalytics.cardLikesTitle')}</div>
               <div className="text-xl font-black text-zinc-900 mt-0.5">{metrics.likes_count}</div>
               <div className="text-[11px] text-zinc-500 mt-1 truncate">
-                {metrics.likes_count} lượt thích
+                {t('postAnalytics.cardLikesSub', { count: metrics.likes_count })}
               </div>
             </div>
           </div>
@@ -737,10 +757,10 @@ export default function PostAnalyticsPage() {
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">BÌNH LUẬN</div>
+              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('postAnalytics.cardCommentsTitle')}</div>
               <div className="text-xl font-black text-zinc-900 mt-0.5">{metrics.comments_count}</div>
               <div className="text-[11px] text-zinc-500 mt-1 truncate">
-                {metrics.comments_count} phản hồi thảo luận
+                {t('postAnalytics.cardCommentsSub', { count: metrics.comments_count })}
               </div>
             </div>
           </div>
@@ -756,10 +776,10 @@ export default function PostAnalyticsPage() {
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">LƯU BỘ ẢNH</div>
+              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('postAnalytics.cardSavesTitle')}</div>
               <div className="text-xl font-black text-zinc-900 mt-0.5">{metrics.saves_count}</div>
               <div className="text-[11px] text-zinc-500 mt-1 truncate">
-                {metrics.saves_count} lượt lưu
+                {t('postAnalytics.cardSavesSub', { count: metrics.saves_count })}
               </div>
             </div>
           </div>
@@ -775,10 +795,10 @@ export default function PostAnalyticsPage() {
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">LƯỢT CHIA SẺ</div>
+              <div className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">{t('postAnalytics.cardSharesTitle')}</div>
               <div className="text-xl font-black text-zinc-900 mt-0.5">{metrics.shares_count}</div>
               <div className="text-[11px] text-zinc-500 mt-1 truncate">
-                {metrics.shares_count} lượt chia sẻ FB
+                {t('postAnalytics.cardSharesSub', { count: metrics.shares_count })}
               </div>
             </div>
           </div>
@@ -794,12 +814,12 @@ export default function PostAnalyticsPage() {
               </span>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-sky-200 uppercase tracking-wider">ÁP DỤNG KHUNG</div>
+              <div className="text-[10px] font-bold text-sky-200 uppercase tracking-wider">{t('postAnalytics.cardUseFrameTitle')}</div>
               <div className="text-2xl font-black text-white mt-0.5">
                 {metrics.use_frame_count}
               </div>
               <div className="text-[11px] text-sky-200 mt-1 truncate font-medium">
-                {post.frame_name ? `Khung: ${post.frame_name}` : 'Khung chụp chuẩn'}
+                {post.frame_name ? t('postAnalytics.cardUseFrameNamed', { name: post.frame_name }) : t('postAnalytics.cardUseFrameDefault')}
               </div>
             </div>
           </div>
@@ -817,7 +837,7 @@ export default function PostAnalyticsPage() {
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-zinc-900 flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-pink-500" />
-                    Đồ Thị Điểm Số & Tăng Trưởng
+                    {t('postAnalytics.chartHeading')}
                   </h3>
                   <p className="text-xs text-zinc-400 mt-0.5">
                     {currentChart.titleDesc}
@@ -832,7 +852,7 @@ export default function PostAnalyticsPage() {
                     }}
                     className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'hourly' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
-                    Theo Giờ
+                    {t('postAnalytics.tabHourly')}
                   </button>
                   <button
                     onClick={() => {
@@ -841,7 +861,7 @@ export default function PostAnalyticsPage() {
                     }}
                     className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'daily' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
-                    Theo Ngày
+                    {t('postAnalytics.tabDaily')}
                   </button>
                   <button
                     onClick={() => {
@@ -850,7 +870,7 @@ export default function PostAnalyticsPage() {
                     }}
                     className={`px-3 py-1 rounded-lg transition-all ${chartMode === 'cumulative' ? 'bg-white shadow-2xs text-zinc-900 font-bold' : 'hover:text-zinc-900'}`}
                   >
-                    Tích Luỹ
+                    {t('postAnalytics.tabCumulative')}
                   </button>
                 </div>
               </div>
@@ -990,7 +1010,7 @@ export default function PostAnalyticsPage() {
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h4 className="text-sm font-bold text-zinc-900">Cấu Trúc Điểm Đóng Góp</h4>
+                      <h4 className="text-sm font-bold text-zinc-900">{t('postAnalytics.breakdownTitle')}</h4>
                       <div className="text-[11px] text-zinc-400">Interactive Breakdown Ratio</div>
                     </div>
                     <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
@@ -1046,7 +1066,7 @@ export default function PostAnalyticsPage() {
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                           <span className="text-base font-black text-zinc-900">{framePct}%</span>
-                          <span className="text-[9px] text-zinc-400 font-bold uppercase leading-none">Khung</span>
+                          <span className="text-[9px] text-zinc-400 font-bold uppercase leading-none">{t('postAnalytics.donutCenterLabel')}</span>
                         </div>
                       </div>
 
@@ -1054,28 +1074,28 @@ export default function PostAnalyticsPage() {
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-zinc-600 font-medium">
                             <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                            Áp dụng Khung ({scoreBreakdown.useFrame}đ)
+                            {t('postAnalytics.legendUseFrame', { score: scoreBreakdown.useFrame })}
                           </span>
                           <span className="font-bold text-zinc-900">{framePct}%</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-zinc-600 font-medium">
                             <span className="w-2.5 h-2.5 rounded-full bg-pink-500" />
-                            Thả Tim ({scoreBreakdown.likes}đ)
+                            {t('postAnalytics.legendLikes', { score: scoreBreakdown.likes })}
                           </span>
                           <span className="font-bold text-zinc-900">{likesPct}%</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-zinc-600 font-medium">
                             <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
-                            Lưu Bài ({scoreBreakdown.saves}đ)
+                            {t('postAnalytics.legendSaves', { score: scoreBreakdown.saves })}
                           </span>
                           <span className="font-bold text-zinc-900">{savesPct}%</span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="flex items-center gap-1.5 text-zinc-600 font-medium">
                             <span className="w-2.5 h-2.5 rounded-full bg-purple-300" />
-                            Bình Luận ({scoreBreakdown.comments}đ)
+                            {t('postAnalytics.legendComments', { score: scoreBreakdown.comments })}
                           </span>
                           <span className="font-bold text-zinc-900">{commentsPct}%</span>
                         </div>
@@ -1086,13 +1106,13 @@ export default function PostAnalyticsPage() {
                       <div className="w-12 h-12 rounded-full bg-zinc-100 mx-auto flex items-center justify-center mb-2">
                         <Layers size={20} className="text-zinc-400" />
                       </div>
-                      Chưa phát sinh điểm tương tác từ các hành vi.
+                      {t('postAnalytics.breakdownEmpty')}
                     </div>
                   )}
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 leading-relaxed">
-                  💡 <em>Trọng số: Dùng khung (×5.0), Chia sẻ (×4.0), Lưu (×2.5), Bình luận (×2.0), Tim (×1.0), Xem (×0.1).</em>
+                  💡 <em>{t('postAnalytics.weightFormulaHint')}</em>
                 </div>
               </div>
 
@@ -1101,7 +1121,7 @@ export default function PostAnalyticsPage() {
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h4 className="text-sm font-bold text-zinc-900">Lượt Xem & Tiếp Cận</h4>
+                      <h4 className="text-sm font-bold text-zinc-900">{t('postAnalytics.viewsReachTitle')}</h4>
                       <div className="text-[11px] text-zinc-400">Views & Traffic Origin</div>
                     </div>
                     <div className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
@@ -1114,9 +1134,9 @@ export default function PostAnalyticsPage() {
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-semibold text-zinc-700 flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                          Lượt Xem Bài Viết
+                          {t('postAnalytics.postViewsLabel')}
                         </span>
-                        <span className="font-bold text-emerald-600">{metrics.views_count} lượt xem</span>
+                        <span className="font-bold text-emerald-600">{t('postAnalytics.postViewsCount', { count: metrics.views_count })}</span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-zinc-100 overflow-hidden">
                         <div
@@ -1130,9 +1150,9 @@ export default function PostAnalyticsPage() {
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-semibold text-zinc-700 flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-purple-500" />
-                          Độ Mới (Tuổi Bài Đăng)
+                          {t('postAnalytics.freshnessLabel')}
                         </span>
-                        <span className="font-bold text-purple-600">{trending.age_in_days} ngày tuổi</span>
+                        <span className="font-bold text-purple-600">{t('postAnalytics.ageDaysCount', { days: trending.age_in_days })}</span>
                       </div>
                       <div className="w-full h-2.5 rounded-full bg-zinc-100 overflow-hidden">
                         <div
@@ -1145,8 +1165,8 @@ export default function PostAnalyticsPage() {
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex items-center justify-between">
-                  <span>Hệ số suy giảm: <strong>÷{trending.time_decay}</strong></span>
-                  <span className="text-purple-600 font-semibold">Theo công thức (ngày + 1)^1.2</span>
+                  <span>{t('postAnalytics.decayFactorLabel')} <strong>÷{trending.time_decay}</strong></span>
+                  <span className="text-purple-600 font-semibold">{t('postAnalytics.decayFormula')}</span>
                 </div>
               </div>
 
@@ -1172,7 +1192,7 @@ export default function PostAnalyticsPage() {
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-zinc-200 text-zinc-600">
-                    BÀI CỦA BẠN
+                    {t('postAnalytics.yourPostBadge')}
                   </span>
                 )}
               </div>
@@ -1190,7 +1210,7 @@ export default function PostAnalyticsPage() {
                     <div>
                       <div className="flex items-center gap-1">
                         <span className="text-sm font-bold text-zinc-900">
-                          {post.author_name || 'Người dùng KH Booth'}
+                          {localizeAnalyticsText(post.author_name, isEn) || t('postAnalytics.defaultAuthorName')}
                         </span>
                         <CheckCircle2 size={13} className="text-sky-500 fill-sky-500 text-white" />
                       </div>
@@ -1200,13 +1220,13 @@ export default function PostAnalyticsPage() {
                     </div>
                   </div>
                   <span className="text-[11px] text-zinc-400">
-                    {new Date(post.created_at).toLocaleDateString('vi-VN')}
+                    {new Date(post.created_at).toLocaleDateString(locale)}
                   </span>
                 </div>
 
                 <div className="mb-4">
                   <p className="text-[12px] text-zinc-700 line-clamp-3 leading-relaxed">
-                    {post.caption || <span className="italic text-zinc-400">Không có chú thích nội dung</span>}
+                    {post.caption || <span className="italic text-zinc-400">{t('postAnalytics.noCaptionItalic')}</span>}
                   </p>
                 </div>
 
@@ -1235,7 +1255,7 @@ export default function PostAnalyticsPage() {
                     className="w-full py-3 rounded-xl bg-[#0f627a] hover:bg-[#0c4e62] text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
                   >
                     <Wand2 size={15} />
-                    <span>🚀 Áp Dụng Khung Này Chụp Ngay</span>
+                    <span>{t('postAnalytics.applyFrameCta')}</span>
                   </button>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -1244,7 +1264,7 @@ export default function PostAnalyticsPage() {
                       className="py-2 px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Eye size={14} className="text-zinc-500" />
-                      <span>Xem Bài Viết</span>
+                      <span>{t('postAnalytics.viewPostBtn')}</span>
                     </button>
                     <a
                       href={post.cover_image_url}
@@ -1254,7 +1274,7 @@ export default function PostAnalyticsPage() {
                       className="py-2 px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5"
                     >
                       <Download size={14} className="text-zinc-500" />
-                      <span>Tải Bản Gốc</span>
+                      <span>{t('postAnalytics.downloadOriginalBtn')}</span>
                     </a>
                   </div>
                 </div>
@@ -1270,19 +1290,19 @@ export default function PostAnalyticsPage() {
             <div>
               <h3 className="text-base sm:text-lg font-bold text-zinc-900 flex items-center gap-2">
                 <span className="text-purple-600">📊</span>
-                Bảng Xếp Hạng Top Xu Hướng Hệ Thống
+                {t('postAnalytics.leaderboardTitle')}
               </h3>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Xếp hạng tự động theo công thức tính điểm tương tác và thời gian của hệ thống KH Booth
+                {t('postAnalytics.leaderboardDesc')}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-lg bg-zinc-100 text-zinc-600 text-xs font-semibold">
-                Toàn hệ thống ({totalPostsCount} bài đăng)
+                {t('postAnalytics.systemTotalBadge', { count: totalPostsCount })}
               </span>
               <span className="px-3 py-1 rounded-lg bg-pink-50 text-pink-700 text-xs font-bold border border-pink-100">
-                Thời gian thực
+                {t('postAnalytics.realtimeBadge')}
               </span>
             </div>
           </div>
@@ -1292,13 +1312,13 @@ export default function PostAnalyticsPage() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-zinc-200 text-zinc-400 font-bold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-3">HẠNG</th>
-                    <th className="py-3 px-3">BÀI VIẾT</th>
-                    <th className="py-3 px-3">TÁC GIẢ</th>
-                    <th className="py-3 px-3">TƯƠNG TÁC</th>
-                    <th className="py-3 px-3">DÙNG KHUNG</th>
-                    <th className="py-3 px-3">ĐIỂM XU HƯỚNG</th>
-                    <th className="py-3 px-3 text-right">TRẠNG THÁI</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thRank')}</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thPost')}</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thAuthor')}</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thEngagement')}</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thUseFrame')}</th>
+                    <th className="py-3 px-3">{t('postAnalytics.thTrendScore')}</th>
+                    <th className="py-3 px-3 text-right">{t('postAnalytics.thStatus')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
@@ -1323,13 +1343,13 @@ export default function PostAnalyticsPage() {
                         </td>
                         <td className="py-3.5 px-3">
                           <div className="font-bold text-zinc-900">
-                            {row.title} {row.isCurrent && <span className="text-pink-600 text-[11px]">(Bài của bạn)</span>}
+                            {localizeAnalyticsText(row.title, isEn)} {row.isCurrent && <span className="text-pink-600 text-[11px]">{t('postAnalytics.yourPostTagParens')}</span>}
                           </div>
-                          <div className="text-[11px] text-zinc-400 font-normal">{row.sub}</div>
+                          <div className="text-[11px] text-zinc-400 font-normal">{localizeAnalyticsText(row.sub, isEn)}</div>
                         </td>
-                        <td className="py-3.5 px-3 text-zinc-700 font-medium">{row.author}</td>
+                        <td className="py-3.5 px-3 text-zinc-700 font-medium">{localizeAnalyticsText(row.author, isEn)}</td>
                         <td className="py-3.5 px-3 text-zinc-600">
-                          {row.likes} tim • {row.comments} cmt
+                          {t('postAnalytics.rowEngagementCell', { likes: row.likes, comments: row.comments })}
                         </td>
                         <td className="py-3.5 px-3 font-bold text-sky-700">{row.frames}</td>
                         <td className="py-3.5 px-3">
@@ -1345,7 +1365,7 @@ export default function PostAnalyticsPage() {
                                 : 'bg-zinc-100 text-zinc-600 font-medium'
                             }`}
                           >
-                            {row.isCurrent ? 'Bài của bạn' : 'Đang đua top'}
+                            {row.isCurrent ? t('postAnalytics.statusYourPost') : t('postAnalytics.statusCompeting')}
                           </span>
                         </td>
                       </tr>
@@ -1356,7 +1376,7 @@ export default function PostAnalyticsPage() {
             </div>
           ) : (
             <div className="py-8 text-center text-zinc-400 text-xs">
-              Chưa có đủ dữ liệu bảng xếp hạng bài viết.
+              {t('postAnalytics.leaderboardEmpty')}
             </div>
           )}
 
@@ -1367,11 +1387,11 @@ export default function PostAnalyticsPage() {
                 <Compass size={17} />
               </div>
               <div className="text-xs">
-                <span className="font-bold text-purple-900">Dự Báo AI KH Booth Trend Engine: </span>
+                <span className="font-bold text-purple-900">{t('postAnalytics.aiForecastLabel')} </span>
                 <span className="text-zinc-700">
                   {isTrending
-                    ? `Bài viết đang giữ vững vị trí Top ${currentRank} với độ ổn định cao. Tiếp tục lan toả để giữ vững vị trí!`
-                    : `Cần thêm khoảng 3-5 lượt áp dụng frame hoặc chia sẻ Facebook để bứt phá lên bảng xếp hạng!`}
+                    ? t('postAnalytics.aiForecastTrending', { rank: currentRank })
+                    : t('postAnalytics.aiForecastNotTrending')}
                 </span>
               </div>
             </div>
@@ -1379,7 +1399,7 @@ export default function PostAnalyticsPage() {
               onClick={() => navigate(`/reviews/${post.id}`)}
               className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs shrink-0 transition-colors shadow-2xs"
             >
-              Xem Chi Tiết Bài Viết
+              {t('postAnalytics.viewPostDetailBtn')}
             </button>
           </div>
         </div>
@@ -1393,10 +1413,10 @@ export default function PostAnalyticsPage() {
           </div>
 
           <div className="flex items-center gap-4 flex-wrap text-zinc-500 font-medium">
-            <a href="/reviews" className="hover:text-zinc-800">Đánh Giá & Feedback</a>
-            <a href="/about" className="hover:text-zinc-800">Về Chúng Tôi</a>
-            <a href="#" className="hover:text-zinc-800">Chính Sách Bảo Mật</a>
-            <a href="#" className="hover:text-zinc-800">Điều Khoản Dịch Vụ</a>
+            <a href="/reviews" className="hover:text-zinc-800">{t('postAnalytics.footerReviews')}</a>
+            <a href="/about" className="hover:text-zinc-800">{t('postAnalytics.footerAbout')}</a>
+            <a href="#" className="hover:text-zinc-800">{t('postAnalytics.footerPrivacy')}</a>
+            <a href="#" className="hover:text-zinc-800">{t('postAnalytics.footerTerms')}</a>
           </div>
 
           <div>© 2026 KH BOOTH AI. All rights reserved.</div>

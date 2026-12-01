@@ -1,3 +1,6 @@
+import i18n from '@/i18n';
+import { isEnglishLang } from '@/i18n/backend-i18n';
+
 // Định nghĩa kiểu dữ liệu đơn vị hành chính từ Open API Việt Nam (provinces.open-api.vn)
 export interface ApiProvince {
   code: number;
@@ -35,11 +38,17 @@ export interface TravelFeeResult {
  * Dựa trên Tỉnh/Thành phố và Quận/Huyện cụ thể
  */
 export function calculateLocationTravelFee(provinceName: string, districtName?: string): TravelFeeResult {
+  const isEn = isEnglishLang(i18n.language);
   const normProv = (provinceName || '').trim().toLowerCase();
   const normDist = (districtName || '').trim().toLowerCase();
 
   if (!normProv) {
-    return { fee: 0, feeLabel: 'Vui lòng chọn Tỉnh / Thành phố để tính phí di chuyển' };
+    return {
+      fee: 0,
+      feeLabel: isEn
+        ? 'Please select a Province / City to calculate travel fee'
+        : 'Vui lòng chọn Tỉnh / Thành phố để tính phí di chuyển',
+    };
   }
 
   // 1. Trụ sở TP. Hồ Chí Minh
@@ -47,9 +56,15 @@ export function calculateLocationTravelFee(provinceName: string, districtName?: 
     // Các huyện ngoại thành xa
     const outerHcmDistricts = ['củ chi', 'cần giờ', 'hóc môn', 'bình chánh', 'nhà bè'];
     if (outerHcmDistricts.some((d) => normDist.includes(d))) {
-      return { fee: 200000, feeLabel: '+200.000đ (Ngoại thành TP.HCM)' };
+      return {
+        fee: 200000,
+        feeLabel: isEn ? '+200,000 VND (Outer HCMC)' : '+200.000đ (Ngoại thành TP.HCM)',
+      };
     }
-    return { fee: 0, feeLabel: 'Miễn phí ship & lắp đặt nội thành' };
+    return {
+      fee: 0,
+      feeLabel: isEn ? 'Free shipping & setup within inner HCMC' : 'Miễn phí ship & lắp đặt nội thành',
+    };
   }
 
   // 2. Các tỉnh lân cận miền Nam (Bình Dương, Đồng Nai, Long An, Bà Rịa - Vũng Tàu, Tây Ninh, Tiền Giang)
@@ -57,7 +72,10 @@ export function calculateLocationTravelFee(provinceName: string, districtName?: 
     'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang'
   ];
   if (nearbyProvinces.some((k) => normProv.includes(k))) {
-    return { fee: 500000, feeLabel: '+500.000đ (Tỉnh lân cận)' };
+    return {
+      fee: 500000,
+      feeLabel: isEn ? '+500,000 VND (Nearby provinces)' : '+500.000đ (Tỉnh lân cận)',
+    };
   }
 
   // 3. Hà Nội và các tỉnh Miền Bắc / Bắc Trung Bộ
@@ -68,11 +86,17 @@ export function calculateLocationTravelFee(provinceName: string, districtName?: 
     'lạng sơn', 'bắc giang', 'phú thọ', 'điện biên', 'lai châu', 'sơn la', 'hòa bình'
   ];
   if (northProvinces.some((k) => normProv.includes(k))) {
-    return { fee: 1500000, feeLabel: '+1.500.000đ (Khu vực Miền Bắc & Hà Nội)' };
+    return {
+      fee: 1500000,
+      feeLabel: isEn ? '+1,500,000 VND (Northern Vietnam & Hanoi)' : '+1.500.000đ (Khu vực Miền Bắc & Hà Nội)',
+    };
   }
 
   // 4. Các tỉnh Miền Trung, Tây Nguyên & Miền Tây còn lại
-  return { fee: 1000000, feeLabel: '+1.000.000đ (Miền Trung & Miền Tây)' };
+  return {
+    fee: 1000000,
+    feeLabel: isEn ? '+1,000,000 VND (Central & Mekong Delta)' : '+1.000.000đ (Miền Trung & Miền Tây)',
+  };
 }
 
 // Danh mục mẫu dự phòng nhanh (Fallback offline khi chưa tải xong API)

@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
+import i18n from '@/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
@@ -30,6 +32,7 @@ function LobbyStage({
   participantVoiceMap: Record<string, ParticipantVoiceState>;
   voiceEnded: boolean;
 }) {
+  const { t } = useTranslation();
   const tracks = useTracks(
     [{ source: Track.Source.Camera, withPlaceholder: true }],
     { onlySubscribed: false }
@@ -62,7 +65,11 @@ function LobbyStage({
             ) : (
               <div className="flex h-full min-h-24 flex-col items-center justify-center gap-2 text-center text-slate-400">
                 <UserOutlined className="text-2xl" />
-                <span className="px-2 text-xs">{participant ? 'Đang kết nối camera...' : `Đang chờ người ${slotIndex + 1}`}</span>
+                <span className="px-2 text-xs">
+                  {participant
+                    ? t('groupCapture.lobby.cameraConnecting')
+                    : t('groupCapture.lobby.waitingSlot', { index: slotIndex + 1 })}
+                </span>
               </div>
             )}
             {participant && (
@@ -70,14 +77,22 @@ function LobbyStage({
                 className={`absolute top-2 right-2 flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                   micOn ? 'bg-emerald-600/90 text-white' : 'bg-black/65 text-slate-200'
                 }`}
-                title={micOn ? 'Mic đang bật' : 'Mic đang tắt'}
+                title={micOn ? t('groupCapture.lobby.micOnTooltip') : t('groupCapture.lobby.micOffTooltip')}
               >
                 {micOn ? <AudioOutlined /> : <AudioMutedOutlined />}
-                <span>{speaking ? 'Đang nói' : micOn ? 'Mic bật' : 'Mic tắt'}</span>
+                <span>
+                  {speaking
+                    ? t('groupCapture.lobby.speakingLabel')
+                    : micOn
+                      ? t('groupCapture.lobby.micOnLabel')
+                      : t('groupCapture.lobby.micOffLabel')}
+                </span>
               </div>
             )}
             <div className="absolute bottom-2 left-2 max-w-[calc(100%-1rem)] truncate rounded bg-black/60 px-2 py-1 text-xs text-white">
-              {participant ? `${participant.account.username}${participant.is_host ? ' · Chủ phòng' : ''}` : `Vị trí ${slotIndex + 1}`}
+              {participant
+                ? `${participant.account.username}${participant.is_host ? t('groupCapture.lobby.hostSuffix') : ''}`
+                : t('groupCapture.lobby.emptySlot', { index: slotIndex + 1 })}
             </div>
           </div>
         );
@@ -87,6 +102,7 @@ function LobbyStage({
 }
 
 export default function GroupLobbyPage() {
+  const { t } = useTranslation();
   const { code } = useParams();
   const navigate = useNavigate();
   const { currentRoom, setCurrentRoom } = useGroupCaptureStore();
@@ -132,7 +148,7 @@ export default function GroupLobbyPage() {
     void endVoiceSession('room_expired');
     disconnectRoom();
     if (expirationRedirectRef.current === null) {
-      message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
+      message.error(i18n.t('groupCapture.lobby.lobbyExpiredToast'));
       expirationRedirectRef.current = window.setTimeout(() => {
         navigate('/group/new', { replace: true });
       }, 3000);
@@ -266,7 +282,7 @@ export default function GroupLobbyPage() {
             });
           }
         } catch {
-          if (!isCancelled) message.error('Vui lòng cấp quyền camera để sẵn sàng chụp nhóm');
+          if (!isCancelled) message.error(i18n.t('groupCapture.lobby.cameraPermError'));
         }
 
         // Poll room status since ready/left events might be missing
@@ -326,7 +342,7 @@ export default function GroupLobbyPage() {
     try {
       await roomsApi.openStudio(currentRoom.id);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể mở buồng chụp');
+      message.error(error instanceof Error ? error.message : t('groupCapture.lobby.openStudioError'));
       setOpeningStudio(false);
     }
   };
@@ -339,7 +355,7 @@ export default function GroupLobbyPage() {
       disconnectRoom();
       blocker.proceed?.();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể cập nhật trạng thái phòng chờ');
+      message.error(error instanceof Error ? error.message : t('groupCapture.lobby.leaveLobbyError'));
       setLeavingLobby(false);
     }
   };
@@ -351,13 +367,13 @@ export default function GroupLobbyPage() {
       await roomsApi.setEditPolicy(currentRoom.id, policy);
       setCurrentRoom(await roomsApi.getByCode(code!));
       const successMessage = {
-        host_only: 'Chỉ trưởng phòng được chỉnh ảnh và đăng review',
-        all_participants: 'Mỗi thành viên sẽ chỉnh một phiên bản ảnh riêng',
-        collaborative: 'Cả nhóm sẽ cùng chỉnh trên một ảnh chung',
+        host_only: t('groupCapture.lobby.policyUpdated.host_only'),
+        all_participants: t('groupCapture.lobby.policyUpdated.all_participants'),
+        collaborative: t('groupCapture.lobby.policyUpdated.collaborative'),
       }[policy];
       message.success(successMessage);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể cập nhật quyền hậu kỳ');
+      message.error(error instanceof Error ? error.message : t('groupCapture.lobby.policyUpdateError'));
     } finally {
       setSavingEditPolicy(false);
     }
@@ -366,7 +382,7 @@ export default function GroupLobbyPage() {
   if (!currentRoom) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center pt-28">
-        <Spin size="large" tip="Đang tải thông tin phòng..." />
+        <Spin size="large" tip={t('groupCapture.lobby.loadingRoom')} />
       </div>
     );
   }
@@ -375,9 +391,9 @@ export default function GroupLobbyPage() {
     return (
       <main className="mx-auto flex min-h-[60vh] max-w-xl items-center px-4 pt-24 md:pt-28">
         <Card className="w-full text-center shadow-sm">
-          <Title level={3}>Phòng chờ đã kết thúc</Title>
-          <Text>Đã hết thời gian chờ nhưng phòng chưa đủ thành viên. Tất cả mọi người đã rời phiên chụp.</Text>
-          <Text className="mt-3 block" type="secondary">Đang chuyển về trang tạo phòng...</Text>
+          <Title level={3}>{t('groupCapture.lobby.expiredCardTitle')}</Title>
+          <Text>{t('groupCapture.lobby.expiredCardDesc')}</Text>
+          <Text className="mt-3 block" type="secondary">{t('groupCapture.lobby.redirectingToSetup')}</Text>
         </Card>
       </main>
     );
@@ -395,15 +411,15 @@ export default function GroupLobbyPage() {
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <Title level={2} className="!mb-1">Bước 4: Phòng Chờ</Title>
-          <Text type="secondary">Chờ tất cả thành viên vào buồng chụp và bật camera trước khi bắt đầu</Text>
+          <Title level={2} className="!mb-1">{t('groupCapture.lobby.title')}</Title>
+          <Text type="secondary">{t('groupCapture.lobby.subtitle')}</Text>
         </div>
         <Button
           icon={<ArrowLeftOutlined />}
           onClick={() => handleRequestBack()}
           className="rounded-full font-medium"
         >
-          Quay lại chọn frame
+          {t('groupCapture.lobby.backToFrameBtn')}
         </Button>
       </div>
 
@@ -414,13 +430,15 @@ export default function GroupLobbyPage() {
           showIcon
           message={
             lobbyRemainingSeconds === null
-              ? `Đang chờ thành viên thứ hai · Thời gian chờ đã chọn: ${currentRoom.lobby_timeout_seconds / 60} phút`
-              : `Thời gian chờ thành viên còn lại: ${String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:${String(lobbyRemainingSeconds % 60).padStart(2, '0')}`
+              ? t('groupCapture.lobby.alertWaitingSecondTitle', { minutes: currentRoom.lobby_timeout_seconds / 60 })
+              : t('groupCapture.lobby.alertRemainingTitle', {
+                  time: `${String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:${String(lobbyRemainingSeconds % 60).padStart(2, '0')}`,
+                })
           }
           description={
             lobbyRemainingSeconds === null
-              ? 'Đồng hồ sẽ tự bắt đầu khi thành viên thứ hai vào phòng.'
-              : 'Nếu hết giờ mà phòng chưa đủ thành viên, buổi chụp sẽ kết thúc và mọi người sẽ được đưa ra khỏi phòng.'
+              ? t('groupCapture.lobby.alertWaitingSecondDesc')
+              : t('groupCapture.lobby.alertRemainingDesc')
           }
         />
       )}
@@ -428,16 +446,19 @@ export default function GroupLobbyPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-4">
           <Card className="text-center shadow-sm">
-            <Text type="secondary">Mã tham gia buồng chụp</Text>
+            <Text type="secondary">{t('groupCapture.lobby.joinCodeLabel')}</Text>
             <Title level={3} className="my-2 tracking-widest">{currentRoom.room_code}</Title>
             <div className="mt-4 p-2 bg-gray-100 rounded flex justify-center">
               <QRCodeSVG value={`${window.location.origin}/group/join/${currentRoom.room_code}`} size={160} />
             </div>
           </Card>
 
-          <Card title="Danh sách thành viên" size="small">
+          <Card title={t('groupCapture.lobby.membersCardTitle')} size="small">
             <div className="text-sm text-gray-500 mb-2">
-              Sức chứa: {currentRoom.participants?.length || 0}/{currentRoom.max_participants}
+              {t('groupCapture.lobby.capacity', {
+                current: currentRoom.participants?.length || 0,
+                max: currentRoom.max_participants,
+              })}
             </div>
             <ul className="space-y-2">
               {currentRoom.participants?.map((p) => {
@@ -449,13 +470,13 @@ export default function GroupLobbyPage() {
                     <div className="flex items-center gap-2 shrink-0">
                       <span
                         className={`text-xs ${memberMicOn ? 'text-emerald-600' : 'text-slate-400'}`}
-                        title={memberMicOn ? 'Mic đang bật' : 'Mic đang tắt'}
-                        aria-label={memberMicOn ? 'Mic đang bật' : 'Mic đang tắt'}
+                        title={memberMicOn ? t('groupCapture.lobby.micOnTooltip') : t('groupCapture.lobby.micOffTooltip')}
+                        aria-label={memberMicOn ? t('groupCapture.lobby.micOnTooltip') : t('groupCapture.lobby.micOffTooltip')}
                       >
                         {memberMicOn ? <AudioOutlined /> : <AudioMutedOutlined />}
                       </span>
                       <span className={`text-xs ${p.status === 'ready' ? 'text-green-600' : 'text-orange-500'}`}>
-                        {p.status === 'ready' ? 'Sẵn sàng' : 'Chờ...'}
+                        {p.status === 'ready' ? t('groupCapture.lobby.statusReady') : t('groupCapture.lobby.statusWaiting')}
                       </span>
                     </div>
                   </li>
@@ -465,7 +486,7 @@ export default function GroupLobbyPage() {
           </Card>
 
           {isHost ? (
-            <Card title="Cách chỉnh sửa ảnh nhóm" size="small">
+            <Card title={t('groupCapture.lobby.editPolicyCardTitle')} size="small">
               <Radio.Group
                 className="flex flex-col gap-3"
                 value={currentRoom.edit_policy || 'all_participants'}
@@ -477,32 +498,32 @@ export default function GroupLobbyPage() {
                 }}
                 disabled={savingEditPolicy}
               >
-                <Radio value="host_only">Chỉ trưởng phòng chỉnh sửa</Radio>
-                <Radio value="all_participants">Mỗi thành viên chỉnh ảnh riêng</Radio>
-                <Radio value="collaborative">Cả nhóm cùng chỉnh một ảnh</Radio>
+                <Radio value="host_only">{t('groupCapture.lobby.editPolicyOptions.host_only')}</Radio>
+                <Radio value="all_participants">{t('groupCapture.lobby.editPolicyOptions.all_participants')}</Radio>
+                <Radio value="collaborative">{t('groupCapture.lobby.editPolicyOptions.collaborative')}</Radio>
               </Radio.Group>
               <p className="mt-3 mb-0 text-xs leading-5 text-slate-500">
                 {currentRoom.edit_policy === 'host_only'
-                  ? 'Trưởng phòng hậu kỳ và đăng review.'
+                  ? t('groupCapture.lobby.editPolicyHostHint.host_only')
                   : currentRoom.edit_policy === 'collaborative'
-                    ? 'Mọi người cùng thêm sticker, chữ và sắp xếp trên một canvas. Trưởng phòng đăng review.'
-                    : 'Mỗi thành viên có một phiên bản riêng và có thể đăng review.'}
+                    ? t('groupCapture.lobby.editPolicyHostHint.collaborative')
+                    : t('groupCapture.lobby.editPolicyHostHint.all_participants')}
               </p>
             </Card>
           ) : (
             <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
               {currentRoom.edit_policy === 'host_only'
-                ? 'Trưởng phòng sẽ chỉnh sửa và đăng review.'
+                ? t('groupCapture.lobby.editPolicyMemberHint.host_only')
                 : currentRoom.edit_policy === 'collaborative'
-                  ? 'Cả nhóm sẽ cùng chỉnh sửa một ảnh; trưởng phòng đăng review.'
-                  : 'Sau khi chụp, bạn có thể tự chỉnh sửa và đăng review.'}
+                  ? t('groupCapture.lobby.editPolicyMemberHint.collaborative')
+                  : t('groupCapture.lobby.editPolicyMemberHint.all_participants')}
             </div>
           )}
         </div>
 
         <div className="md:col-span-2 space-y-4">
           <GroupVoiceControlBar participants={currentRoom.participants ?? []} />
-          <Card title="Khung Trực Tiếp" size="small" className="min-h-[400px]">
+          <Card title={t('groupCapture.lobby.livePreviewTitle')} size="small" className="min-h-[400px]">
             {livekitRoom ? (
               <div data-lk-theme="default" className="h-[400px] w-full rounded-lg overflow-hidden bg-black">
                 <LobbyStage
@@ -514,7 +535,7 @@ export default function GroupLobbyPage() {
               </div>
             ) : (
               <div className="h-[400px] w-full bg-black rounded-lg flex items-center justify-center text-white">
-                Đang kết nối Camera...
+                {t('groupCapture.lobby.liveConnectingCamera')}
               </div>
             )}
           </Card>
@@ -528,9 +549,9 @@ export default function GroupLobbyPage() {
               icon={<ArrowLeftOutlined />}
               onClick={() => handleRequestBack()}
             >
-              Quay lại
+              {t('groupCapture.lobby.backBtn')}
             </Button>
-            <Text type="secondary" className="hidden sm:inline">Chờ tất cả sẵn sàng để vào buồng chụp</Text>
+            <Text type="secondary" className="hidden sm:inline">{t('groupCapture.lobby.waitReadyHint')}</Text>
           </div>
           {isHost ? (
             <Button
@@ -542,20 +563,20 @@ export default function GroupLobbyPage() {
             >
               {openingStudio ? (
                 <>
-                  <span className="md:hidden">Đang mở...</span>
-                  <span className="hidden md:inline">ĐANG MỞ BUỒNG CHỤP...</span>
+                  <span className="md:hidden">{t('groupCapture.lobby.openingShort')}</span>
+                  <span className="hidden md:inline">{t('groupCapture.lobby.openingLong')}</span>
                 </>
               ) : (
                 <>
-                  <span className="md:hidden">Vào chụp</span>
-                  <span className="hidden md:inline">VÀO BUỒNG CHỤP</span>
+                  <span className="md:hidden">{t('groupCapture.lobby.enterStudioShort')}</span>
+                  <span className="hidden md:inline">{t('groupCapture.lobby.enterStudioLong')}</span>
                 </>
               )}
             </Button>
           ) : (
             <Button size="large" disabled>
-              <span className="md:hidden">Chờ Host</span>
-              <span className="hidden md:inline">Chờ Host Bắt Đầu</span>
+              <span className="md:hidden">{t('groupCapture.lobby.waitHostShort')}</span>
+              <span className="hidden md:inline">{t('groupCapture.lobby.waitHostLong')}</span>
             </Button>
           )}
         </div>
@@ -574,18 +595,20 @@ export default function GroupLobbyPage() {
           <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
             <span className="text-3xl">⚠️</span>
           </div>
-          <h3 className="text-xl font-black text-gray-900 mb-2">Rời khỏi phòng chờ?</h3>
+          <h3 className="text-xl font-black text-gray-900 mb-2">{t('groupCapture.lobby.leaveModalTitle')}</h3>
           <p className="text-gray-500 text-sm mb-6 max-w-xs">
             {waitingForMembers
-              ? 'Các thành viên còn lại sẽ tiếp tục chờ trong phòng. Bạn có thể quay lại bằng mã phòng bên dưới trước khi phòng hết thời gian chờ.'
-              : 'Các thành viên khác vẫn ở trong phòng chờ. Bạn có thể quay lại phòng bằng mã bên dưới.'}
+              ? t('groupCapture.lobby.leaveModalDescWaiting')
+              : t('groupCapture.lobby.leaveModalDescFull')}
           </p>
           <p className="-mt-3 mb-6 rounded-lg bg-slate-50 px-4 py-2 text-sm font-bold tracking-widest text-slate-700">
-            Mã phòng: {currentRoom.room_code}
+            {t('groupCapture.lobby.leaveModalRoomCode', { code: currentRoom.room_code })}
           </p>
           {waitingForMembers && lobbyRemainingSeconds !== null && (
             <p className="-mt-4 mb-5 text-xs text-amber-700">
-              Phòng sẽ tự kết thúc nếu chưa đủ người sau {String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:{String(lobbyRemainingSeconds % 60).padStart(2, '0')}.
+              {t('groupCapture.lobby.leaveModalAutoClose', {
+                time: `${String(Math.floor(lobbyRemainingSeconds / 60)).padStart(2, '0')}:${String(lobbyRemainingSeconds % 60).padStart(2, '0')}`,
+              })}
             </p>
           )}
           <div className="flex w-full gap-3">
@@ -594,14 +617,14 @@ export default function GroupLobbyPage() {
               disabled={leavingLobby}
               className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent disabled:cursor-wait disabled:opacity-60"
             >
-              Ở lại phòng
+              {t('groupCapture.lobby.stayBtn')}
             </button>
             <button
               onClick={() => void handleLeaveLobby()}
               disabled={leavingLobby}
               className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0 disabled:cursor-wait disabled:opacity-60"
             >
-              {leavingLobby ? 'Đang rời...' : 'Rời phòng'}
+              {leavingLobby ? t('groupCapture.lobby.leavingBtn') : t('groupCapture.lobby.leaveBtn')}
             </button>
           </div>
         </div>

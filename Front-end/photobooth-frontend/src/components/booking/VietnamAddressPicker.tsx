@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react'
 import { Spin } from 'antd'
 import { Building2, MapPin, Navigation, Truck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, isEnglishLang } from '@/i18n/backend-i18n'
 import {
   type ApiProvince,
   type ApiDistrict,
@@ -37,11 +39,11 @@ interface VietnamAddressPickerProps {
 }
 
 const QUICK_PROVINCES = [
-  { code: 79, label: 'TP. Hồ Chí Minh', name: 'Thành phố Hồ Chí Minh' },
-  { code: 1, label: 'Hà Nội', name: 'Thành phố Hà Nội' },
-  { code: 74, label: 'Bình Dương', name: 'Tỉnh Bình Dương' },
-  { code: 75, label: 'Đồng Nai', name: 'Tỉnh Đồng Nai' },
-  { code: 48, label: 'Đà Nẵng', name: 'Thành phố Đà Nẵng' },
+  { code: 79, labelKey: 'bookingFull.addressPicker.quickHcm', name: 'Thành phố Hồ Chí Minh' },
+  { code: 1, labelKey: 'bookingFull.addressPicker.quickHanoi', name: 'Thành phố Hà Nội' },
+  { code: 74, labelKey: 'bookingFull.addressPicker.quickBinhDuong', name: 'Tỉnh Bình Dương' },
+  { code: 75, labelKey: 'bookingFull.addressPicker.quickDongNai', name: 'Tỉnh Đồng Nai' },
+  { code: 48, labelKey: 'bookingFull.addressPicker.quickDaNang', name: 'Thành phố Đà Nẵng' },
 ]
 
 export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
@@ -50,6 +52,8 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
   errors,
   onFieldBlur,
 }) => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
   const [provinces, setProvinces] = useState<ApiProvince[]>([])
   const [districts, setDistricts] = useState<ApiDistrict[]>([])
   const [wards, setWards] = useState<ApiWard[]>([])
@@ -302,7 +306,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
       {/* Chọn nhanh tỉnh/thành phố phổ biến */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">
-          Chọn nhanh:
+          {t('bookingFull.addressPicker.quickSelect')}
         </span>
         {QUICK_PROVINCES.map((qp) => {
           const isActive =
@@ -319,7 +323,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
                   : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-300 hover:bg-purple-50/60'
               }`}
             >
-              {qp.label}
+              {t(qp.labelKey)}
             </button>
           )
         })}
@@ -335,7 +339,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           >
             <span className="flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-purple-600" />
-              Tỉnh / Thành phố <span className="text-rose-500">*</span>
+              {t('bookingFull.addressPicker.provinceLabel')} <span className="text-rose-500">*</span>
             </span>
             {loadingProvinces && <Spin size="small" />}
           </label>
@@ -352,7 +356,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
                 : 'bg-slate-50 border border-slate-200 focus:border-purple-600 focus:bg-white'
             }`}
           >
-            <option value="">-- Chọn Tỉnh / Thành phố --</option>
+            <option value="">{t('bookingFull.addressPicker.provincePlaceholder')}</option>
             {provinces.map((prov) => (
               <option key={prov.code} value={prov.code}>
                 {prov.name}
@@ -372,7 +376,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           >
             <span className="flex items-center gap-1.5">
               <Navigation className="w-3.5 h-3.5 text-purple-600" />
-              Quận / Huyện <span className="text-rose-500">*</span>
+              {t('bookingFull.addressPicker.districtLabel')} <span className="text-rose-500">*</span>
             </span>
             {loadingDistricts && <Spin size="small" />}
           </label>
@@ -390,7 +394,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
             }`}
           >
             <option value="">
-              {selectedProvinceCode ? '-- Chọn Quận / Huyện --' : '-- Chọn Tỉnh/Thành trước --'}
+              {selectedProvinceCode ? t('bookingFull.addressPicker.districtPlaceholder') : t('bookingFull.addressPicker.districtNeedProvince')}
             </option>
             {districts.map((dist) => (
               <option key={dist.code} value={dist.code}>
@@ -411,7 +415,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           >
             <span className="flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-purple-600" />
-              Phường / Xã
+              {t('bookingFull.addressPicker.wardLabel')}
             </span>
             {loadingWards && <Spin size="small" />}
           </label>
@@ -423,7 +427,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
             className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs md:text-sm font-medium text-slate-800 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="">
-              {selectedDistrictCode ? '-- Chọn Phường / Xã (tuỳ chọn) --' : '-- Chọn Quận/Huyện trước --'}
+              {selectedDistrictCode ? t('bookingFull.addressPicker.wardPlaceholder') : t('bookingFull.addressPicker.wardNeedDistrict')}
             </option>
             {wards.map((w) => (
               <option key={w.code} value={w.code}>
@@ -441,7 +445,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
         >
           <Building2 className="w-3.5 h-3.5 text-purple-600" />
-          Địa Chỉ Cụ Thể (Số nhà, Tên đường, Tòa nhà / Sảnh tiệc) <span className="text-rose-500">*</span>
+          {t('bookingFull.addressPicker.detailLabel')} <span className="text-rose-500">*</span>
         </label>
         <input
           id="booking-detail-address"
@@ -450,7 +454,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           onChange={handleDetailAddressChange}
           onBlur={() => onFieldBlur?.('detailAddress')}
           aria-invalid={Boolean(errors?.detailAddress)}
-          placeholder="Nhập số nhà, tên đường, tên sảnh hoặc địa điểm tổ chức..."
+          placeholder={t('bookingFull.addressPicker.detailPlaceholder')}
           className={`w-full rounded-2xl px-4 py-3 text-xs md:text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
             errors?.detailAddress
               ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
@@ -470,7 +474,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
           </div>
           <div>
             <div className="text-xs font-bold text-slate-800 flex items-center gap-2 flex-wrap">
-              <span>Phí vận chuyển & kỹ thuật viên:</span>
+              <span>{t('bookingFull.addressPicker.travelFeeTitle')}</span>
               {value.province ? (
                 <span
                   className={`px-2 py-0.5 rounded-md font-mono font-bold text-xs ${
@@ -479,25 +483,37 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
                       : 'bg-purple-100 text-purple-900'
                   }`}
                 >
-                  {travelFee.fee === 0 ? '0 đ (Miễn phí)' : `+${travelFee.fee.toLocaleString('vi-VN')} đ`}
+                  {travelFee.fee === 0 ? t('bookingFull.addressPicker.freeBadge') : `+${formatCurrency(travelFee.fee, isEn)}`}
                 </span>
               ) : (
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-200/70 text-slate-600">
-                  Chưa xác định
+                  {t('bookingFull.addressPicker.undetermined')}
                 </span>
               )}
             </div>
-            <div className="text-[11px] text-slate-600 mt-0.5">{travelFee.feeLabel}</div>
+            <div className="text-[11px] text-slate-600 mt-0.5">
+              {!value.province
+                ? t('bookingFull.addressPicker.feeLabels.selectProvince')
+                : travelFee.fee === 0
+                ? t('bookingFull.addressPicker.feeLabels.hcmInner')
+                : travelFee.fee === 200000
+                ? t('bookingFull.addressPicker.feeLabels.hcmOuter')
+                : travelFee.fee === 500000
+                ? t('bookingFull.addressPicker.feeLabels.nearbySouth')
+                : travelFee.fee === 1500000
+                ? t('bookingFull.addressPicker.feeLabels.north')
+                : t('bookingFull.addressPicker.feeLabels.centralWest')}
+            </div>
           </div>
         </div>
 
         <div className="text-[11px] text-slate-500 max-w-xs text-left sm:text-right">
-          <span className="font-bold text-slate-700">Địa chỉ sự kiện: </span>
+          <span className="font-bold text-slate-700">{t('bookingFull.addressPicker.eventAddressLabel')}</span>
           <span
             className="italic text-slate-600 block truncate"
-            title={previewAddress || 'Chưa nhập địa chỉ'}
+            title={previewAddress || t('bookingFull.addressPicker.noAddressTitle')}
           >
-            {previewAddress || 'Vui lòng chọn khu vực và nhập địa chỉ cụ thể'}
+            {previewAddress || t('bookingFull.addressPicker.noAddressPlaceholder')}
           </span>
         </div>
       </div>

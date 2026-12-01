@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
 import { useAuthStore } from '@/stores/auth.store'
 import { authApi } from '@/api/auth.api'
 
 const OAuthCallbackPage: React.FC = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const setAuth = useAuthStore((state) => state.setAuth)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -24,25 +26,25 @@ const OAuthCallbackPage: React.FC = () => {
           
           if (user) {
             setAuth(user, accessToken)
-            message.success('Đăng nhập thành công!')
+            message.success(t('authFull.loginSuccess'))
             navigate(user.role?.toLowerCase() === 'admin' ? '/admin' : '/', { replace: true })
           } else {
-            throw new Error('Không lấy được thông tin người dùng')
+            throw new Error(t('authFull.oauthUserInfoError'))
           }
         } catch (error) {
           console.error(error)
-          setErrorMsg('Đăng nhập thất bại, vui lòng thử lại sau.')
+          setErrorMsg(t('authFull.oauthLoginFailed'))
           localStorage.removeItem('accessToken') // cleanup
           setTimeout(() => navigate('/login', { replace: true }), 3000)
         }
       } else {
-        setErrorMsg('Không tìm thấy Access Token')
+        setErrorMsg(t('authFull.oauthMissingToken'))
         setTimeout(() => navigate('/login', { replace: true }), 3000)
       }
     }
 
     processOAuth()
-  }, [navigate, setAuth])
+  }, [navigate, setAuth, t])
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen">
@@ -51,7 +53,7 @@ const OAuthCallbackPage: React.FC = () => {
       ) : (
         <div className="flex flex-col items-center gap-4">
           <div className="w-8 h-8 border-4 border-secondary border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-secondary font-medium">Đang xác thực đăng nhập...</p>
+          <p className="text-secondary font-medium">{t('authFull.oauthAuthenticating')}</p>
         </div>
       )}
     </div>

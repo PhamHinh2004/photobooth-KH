@@ -33,6 +33,11 @@ export class CreateChatSessionDto {
   @IsOptional()
   @IsString()
   bookingId?: string;
+
+  @ApiPropertyOptional({ description: 'Ngôn ngữ hiển thị (vi | en)' })
+  @IsOptional()
+  @IsString()
+  language?: string;
 }
 
 export class SendChatMessageDto {
@@ -73,6 +78,11 @@ export class SendChatMessageDto {
   @IsString()
   theme?: string;
 
+  @ApiPropertyOptional({ description: 'Ngôn ngữ phản hồi mong muốn (vi | en)' })
+  @IsOptional()
+  @IsString()
+  language?: string;
+
   @ApiPropertyOptional({ type: [ChatHistoryItemDto], description: 'Lịch sử hội thoại trước đó để model nắm ngữ cảnh' })
   @IsOptional()
   @IsArray()
@@ -94,6 +104,11 @@ export class RequestHandoffDto {
   @IsOptional()
   @IsString()
   bookingId?: string;
+
+  @ApiPropertyOptional({ description: 'Ngôn ngữ phản hồi mong muốn (vi | en)' })
+  @IsOptional()
+  @IsString()
+  language?: string;
 }
 
 export class AdminSendMessageDto {

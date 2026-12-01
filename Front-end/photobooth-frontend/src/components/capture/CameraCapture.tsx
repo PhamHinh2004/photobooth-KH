@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface CameraCaptureProps {
   totalShots: number
@@ -7,6 +8,7 @@ interface CameraCaptureProps {
 }
 
 export default function CameraCapture({ totalShots, onComplete, onBack }: CameraCaptureProps) {
+  const { t } = useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [timerDelay, setTimerDelay] = useState<number>(3) // 3s, 5s, 10s
@@ -34,7 +36,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
           videoRef.current.srcObject = stream
         }
       } catch {
-        setError('Không thể truy cập camera. Vui lòng cấp quyền camera trình duyệt và thử lại.')
+        setError(t('captureExtra.cameraLegacy.cameraError'))
       }
     }
 
@@ -117,7 +119,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
           onClick={onBack}
           className="px-6 py-2.5 rounded-xl border border-white/20 text-white/80 hover:border-white/40 text-sm font-semibold transition-colors"
         >
-          ← Quay lại chọn style
+          {t('captureExtra.cameraLegacy.backToStyle')}
         </button>
       </div>
     )
@@ -133,7 +135,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
           className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white/80 text-xs font-semibold transition-colors disabled:opacity-30 flex items-center gap-1.5"
         >
           <span>←</span>
-          <span>Đổi Mẫu Khung</span>
+          <span>{t('captureExtra.cameraLegacy.changeFrame')}</span>
         </button>
 
         <div className="flex items-center gap-3">
@@ -146,26 +148,28 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
                 ? 'bg-pink-500/20 border-pink-500/40 text-pink-300'
                 : 'bg-white/5 border-white/15 text-white/60'
             }`}
-            title="Lật hình dạng gương"
+            title={t('captureExtra.cameraLegacy.mirrorTitle')}
           >
-            🪞 Gương: {isMirror ? 'Bật' : 'Tắt'}
+            {t('captureExtra.cameraLegacy.mirrorLabel', {
+              status: isMirror ? t('captureExtra.cameraLegacy.mirrorOn') : t('captureExtra.cameraLegacy.mirrorOff'),
+            })}
           </button>
 
           {/* Timer Selector */}
           <div className="flex items-center bg-white/10 rounded-xl p-1 border border-white/10 text-xs">
-            <span className="px-2 text-white/50 font-medium">⏱️ Hẹn giờ:</span>
-            {[3, 5, 10].map((t) => (
+            <span className="px-2 text-white/50 font-medium">{t('captureExtra.cameraLegacy.timerLabel')}</span>
+            {[3, 5, 10].map((sec) => (
               <button
-                key={t}
-                onClick={() => setTimerDelay(t)}
+                key={sec}
+                onClick={() => setTimerDelay(sec)}
                 disabled={isCapturing}
                 className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                  timerDelay === t
+                  timerDelay === sec
                     ? 'bg-pink-500 text-white shadow-sm'
                     : 'text-white/60 hover:text-white'
                 }`}
               >
-                {t}s
+                {sec}s
               </button>
             ))}
           </div>
@@ -211,7 +215,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
           {!cameraReady && !error && (
             <div className="absolute inset-0 flex items-center justify-center bg-black/80">
               <div className="text-pink-300 font-semibold text-sm animate-pulse flex items-center gap-2">
-                <span>📷</span> Đang bật camera...
+                <span>📷</span> {t('captureExtra.cameraLegacy.startingCamera')}
               </div>
             </div>
           )}
@@ -221,8 +225,8 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
             <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
             <span>
               {isCapturing
-                ? `Đang chụp ảnh ${shotIndex} / ${totalShots}`
-                : `Sẵn sàng (${totalShots} ảnh)`}
+                ? t('captureExtra.cameraLegacy.capturingStatus', { current: shotIndex, total: totalShots })
+                : t('captureExtra.cameraLegacy.readyStatus', { total: totalShots })}
             </span>
           </div>
         </div>
@@ -230,7 +234,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
         {/* Live Thumbnails Side Column */}
         <div className="lg:col-span-1 bg-white/5 border border-white/10 rounded-3xl p-4 flex flex-col gap-3">
           <h4 className="text-white font-bold text-xs uppercase tracking-wider text-center text-white/70 mb-1">
-            Ảnh Đã Chụp ({capturedPhotos.length}/{totalShots})
+            {t('captureExtra.cameraLegacy.capturedTitle', { count: capturedPhotos.length, total: totalShots })}
           </h4>
 
           <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
@@ -248,7 +252,7 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
                   {photoSrc ? (
                     <img
                       src={photoSrc}
-                      alt={`Shot ${idx + 1}`}
+                      alt={t('captureExtra.cameraLegacy.shotAlt', { index: idx + 1 })}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -276,17 +280,21 @@ export default function CameraCapture({ totalShots, onComplete, onBack }: Camera
           }`}
         >
           {isCapturing ? (
-            <span>📸 Đang đếm ngược chụp ảnh {shotIndex}/{totalShots}...</span>
+            <span>{t('captureExtra.cameraLegacy.countingDownBtn', { current: shotIndex, total: totalShots })}</span>
           ) : (
             <>
               <span className="text-xl">📸</span>
-              <span>{capturedPhotos.length === 0 ? 'BẮT ĐẦU CHỤP ẢNH' : 'CHỤP LẠI TOÀN BỘ'}</span>
+              <span>
+                {capturedPhotos.length === 0
+                  ? t('captureExtra.cameraLegacy.startCaptureBtn')
+                  : t('captureExtra.cameraLegacy.retakeAllBtn')}
+              </span>
             </>
           )}
         </button>
 
         <p className="text-white/40 text-xs mt-3">
-          Màn hình sẽ tự động chuyển sang bước **Review & Xếp Slot** sau khi hoàn thành chụp {totalShots} ảnh.
+          {t('captureExtra.cameraLegacy.autoProceedHint', { total: totalShots })}
         </p>
       </div>
     </div>

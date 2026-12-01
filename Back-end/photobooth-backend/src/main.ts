@@ -37,6 +37,7 @@ async function bootstrap() {
       'Authorization',
       'X-Idempotency-Key',
       'Accept',
+      'Accept-Language',
       'X-Requested-With',
     ],
     credentials: true,

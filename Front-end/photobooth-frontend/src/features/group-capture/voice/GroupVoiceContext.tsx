@@ -16,6 +16,7 @@ import {
   RoomEvent,
   Track,
 } from 'livekit-client';
+import i18n from '@/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import { roomsApi } from '../api/rooms.api';
 import { connectLivekitRoom } from '../media/useLiveKitRoom';
@@ -177,20 +178,18 @@ function classifyMicError(error: unknown): { status: MicStatus; message: string 
   if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'SecurityError') {
     return {
       status: 'permission_denied',
-      message:
-        'Trình duyệt đang chặn quyền microphone. Hãy bấm biểu tượng ổ khóa cạnh thanh địa chỉ để cho phép Mic rồi thử lại. Bạn vẫn có thể tiếp tục chụp và chỉnh sửa ảnh bình thường.',
+      message: i18n.t('groupCapture.voice.errors.permissionDenied'),
     };
   }
   if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError' || errName === 'OverconstrainedError') {
     return {
       status: 'no_device',
-      message:
-        'Không tìm thấy thiết bị microphone khả dụng. Bạn vẫn có thể tiếp tục chụp và chỉnh sửa ảnh bình thường.',
+      message: i18n.t('groupCapture.voice.errors.noDevice'),
     };
   }
   return {
     status: 'error',
-    message: 'Không thể bật microphone do lỗi thiết bị hoặc kết nối thoại. Vui lòng thử lại.',
+    message: i18n.t('groupCapture.voice.errors.genericMic'),
   };
 }
 
@@ -224,6 +223,12 @@ export function GroupVoiceSessionProvider({
   const activeSpeakersRef = useRef<Set<string>>(new Set());
   const intentionalDisconnectRef = useRef(false);
   const mountedRef = useRef(true);
+  const clearableConnectionErrorRef = useRef(false);
+
+  const setMicErrorMessage = useCallback((message: string | null, clearableOnConnect = false) => {
+    clearableConnectionErrorRef.current = clearableOnConnect && Boolean(message);
+    setMicError(message);
+  }, []);
 
   useEffect(() => {
     activeRoomCodeRef.current = roomCode;
@@ -282,13 +287,13 @@ export function GroupVoiceSessionProvider({
         setVoiceEnded(true);
         setVoiceEndReason((prev) => prev ?? reason);
         setMicStatus('ended');
-        setMicError(null);
+        setMicErrorMessage(null);
       }
 
       await stopLocalMicTrackOnly(livekitRoomRef.current);
       syncVoiceParticipants(livekitRoomRef.current);
     },
-    [accountId, syncVoiceParticipants],
+    [accountId, setMicErrorMessage, syncVoiceParticipants],
   );
 
   const disconnectRoom = useCallback(() => {
@@ -355,7 +360,7 @@ export function GroupVoiceSessionProvider({
         if (state === ConnectionState.Reconnecting) {
           if (!voiceEndedRef.current) {
             setMicStatus('error');
-            setMicError('Đang mất kết nối thoại LiveKit và tự động nối lại...');
+            setMicErrorMessage(i18n.t('groupCapture.voice.errors.reconnecting'), true);
           }
           return;
         }
@@ -365,15 +370,15 @@ export function GroupVoiceSessionProvider({
           setParticipantVoiceMap({});
           if (!voiceEndedRef.current) {
             setMicStatus('error');
-            setMicError('Mất kết nối thoại. Âm thanh hiện không được truyền tới các thành viên khác.');
+            setMicErrorMessage(i18n.t('groupCapture.voice.errors.disconnected'), true);
           }
           return;
         }
 
         if (state === ConnectionState.Connected) {
-          setMicError((prev) =>
-            prev?.includes('kết nối thoại') ? null : prev,
-          );
+          if (clearableConnectionErrorRef.current) {
+            setMicErrorMessage(null);
+          }
           syncVoiceParticipants(lk);
         }
       };
@@ -444,7 +449,7 @@ export function GroupVoiceSessionProvider({
       lk.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
       lk.on(RoomEvent.Reconnected, handleReconnected);
     },
-    [accountId, endVoiceSession, setCurrentRoom, syncVoiceParticipants],
+    [accountId, endVoiceSession, setCurrentRoom, setMicErrorMessage, syncVoiceParticipants],
   );
 
   const ensureConnected = useCallback(
@@ -501,7 +506,7 @@ export function GroupVoiceSessionProvider({
       if (mountedRef.current) {
         setVoiceEnded(false);
         setVoiceEndReason(null);
-        setMicError(null);
+        setMicErrorMessage(null);
         setMicStatus('connecting');
       }
 
@@ -560,7 +565,7 @@ export function GroupVoiceSessionProvider({
         } catch (error) {
           if (mountedRef.current && !voiceEndedRef.current) {
             setMicStatus('error');
-            setMicError('Không thể kết nối phòng thoại LiveKit.');
+            setMicErrorMessage(i18n.t('groupCapture.voice.errors.connectFailed'));
           }
           throw error;
         } finally {
@@ -573,7 +578,7 @@ export function GroupVoiceSessionProvider({
       connectPromiseRef.current = { roomId: room.id, promise };
       return promise;
     },
-    [accountId, attachRoomListeners, disconnectRoom, endVoiceSession, syncVoiceParticipants],
+    [accountId, attachRoomListeners, disconnectRoom, endVoiceSession, setMicErrorMessage, syncVoiceParticipants],
   );
 
   const turnOffMic = useCallback(async () => {
@@ -585,18 +590,18 @@ export function GroupVoiceSessionProvider({
 
     await stopLocalMicTrackOnly(lk);
     if (mountedRef.current) {
-      setMicError(null);
+      setMicErrorMessage(null);
       setMicStatus(voiceEndedRef.current ? 'ended' : 'off');
     }
     syncVoiceParticipants(lk);
-  }, [accountId, syncVoiceParticipants]);
+  }, [accountId, setMicErrorMessage, syncVoiceParticipants]);
 
   const toggleMic = useCallback(async () => {
     if (voiceEndedRef.current || isTogglingMic) return;
     const lk = livekitRoomRef.current;
     if (!lk || lk.state !== ConnectionState.Connected) {
       setMicStatus('error');
-      setMicError('Chưa kết nối tới phòng thoại. Vui lòng chờ kết nối LiveKit ổn định.');
+      setMicErrorMessage(i18n.t('groupCapture.voice.errors.notConnected'));
       return;
     }
 
@@ -612,7 +617,7 @@ export function GroupVoiceSessionProvider({
         return;
       }
 
-      setMicError(null);
+      setMicErrorMessage(null);
       await lk.localParticipant.setMicrophoneEnabled(true, {
         echoCancellation: true,
         noiseSuppression: true,
@@ -630,7 +635,7 @@ export function GroupVoiceSessionProvider({
       }
       if (mountedRef.current) {
         setMicStatus('on');
-        setMicError(null);
+        setMicErrorMessage(null);
       }
       syncVoiceParticipants(lk);
     } catch (error) {
@@ -642,14 +647,14 @@ export function GroupVoiceSessionProvider({
       const classified = classifyMicError(error);
       if (mountedRef.current) {
         setMicStatus(classified.status);
-        setMicError(classified.message);
+        setMicErrorMessage(classified.message, classified.status === 'error');
       }
     } finally {
       if (mountedRef.current) {
         setIsTogglingMic(false);
       }
     }
-  }, [accountId, endVoiceSession, isTogglingMic, syncVoiceParticipants, turnOffMic]);
+  }, [accountId, endVoiceSession, isTogglingMic, setMicErrorMessage, syncVoiceParticipants, turnOffMic]);
 
   const startAudioPlayback = useCallback(async () => {
     const lk = livekitRoomRef.current;
@@ -661,14 +666,14 @@ export function GroupVoiceSessionProvider({
       }
     } catch {
       if (mountedRef.current) {
-        setMicError('Trình duyệt vẫn đang chặn tự động phát âm thanh thoại. Hãy bấm lại để bật loa.');
+        setMicErrorMessage(i18n.t('groupCapture.voice.errors.playbackBlocked'));
       }
     }
-  }, []);
+  }, [setMicErrorMessage]);
 
   const clearMicError = useCallback(() => {
-    setMicError(null);
-  }, []);
+    setMicErrorMessage(null);
+  }, [setMicErrorMessage]);
 
   const contextValue = useMemo<GroupVoiceContextValue>(
     () => ({
@@ -726,7 +731,7 @@ export function GroupVoiceSessionProvider({
 export function useGroupVoice(): GroupVoiceContextValue {
   const ctx = useContext(GroupVoiceContext);
   if (!ctx) {
-    throw new Error('useGroupVoice phải được sử dụng bên trong GroupVoiceSessionProvider');
+    throw new Error(i18n.t('groupCapture.voice.errors.providerRequired'));
   }
   return ctx;
 }
