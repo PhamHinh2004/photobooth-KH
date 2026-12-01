@@ -7,6 +7,7 @@ import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capt
 import baseFramesData from "@/data/base_frames.json"
 import { findBaseFrameConfig } from "@/types/frame-aspect-ratio"
 import { loadCorsImage } from "@/utils/imageUrl"
+import { preloadSkinRetouchForImage, retouchSkin } from "./step5/skinRetouch"
 
 const EMPTY_BACKGROUND_REMOVALS: (string | null)[] = []
 const EMPTY_SLOT_BACKGROUNDS: string[] = []
@@ -20,6 +21,8 @@ interface PhotoComposerProps {
   slotBackgrounds?: string[]
   slotBackgroundImages?: (string | null)[]
   filterPreset?: FilterPreset | null
+  skinRetouchStrength?: number
+  onSkinRetouchResult?: (faceCount: number) => void
   bgColor?: string
   stickers?: PhotoSticker[]
   selectedStickerId?: string | null
@@ -171,6 +174,41 @@ function drawFilteredImage(
   ctx.drawImage(filteredCanvas, slot.x, slot.y, slot.width, slot.height)
 }
 
+async function drawProcessedImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  originalImage: HTMLImageElement,
+  imageUrl: string,
+  slot: LayoutSlot,
+  filterId: string | undefined,
+  skinRetouchStrength: number,
+): Promise<number> {
+  const photoCanvas = document.createElement("canvas")
+  photoCanvas.width = Math.max(1, Math.round(slot.width))
+  photoCanvas.height = Math.max(1, Math.round(slot.height))
+  const photoContext = photoCanvas.getContext("2d")
+  if (!photoContext) {
+    throw new Error("Không thể khởi tạo canvas để chỉnh sửa ảnh")
+  }
+
+  drawImageCover(photoContext, img, {
+    x: 0,
+    y: 0,
+    width: photoCanvas.width,
+    height: photoCanvas.height,
+  })
+  applyFilterToCanvas(photoCanvas, filterId)
+  const faceCount = await retouchSkin(
+    photoCanvas,
+    originalImage,
+    imageUrl,
+    skinRetouchStrength,
+    filterId,
+  )
+  ctx.drawImage(photoCanvas, slot.x, slot.y, slot.width, slot.height)
+  return faceCount
+}
+
 function loadImageFromUrl(url: string): Promise<HTMLImageElement> {
   return loadCorsImage(url, { timeoutMs: 15000 })
 }
@@ -183,6 +221,8 @@ export default function PhotoComposer({
   slotBackgrounds = EMPTY_SLOT_BACKGROUNDS,
   slotBackgroundImages = EMPTY_BACKGROUND_IMAGES,
   filterPreset,
+  skinRetouchStrength = 0,
+  onSkinRetouchResult,
   bgColor = '#ffffff',
   stickers = [],
   selectedStickerId,
@@ -197,6 +237,7 @@ export default function PhotoComposer({
 }: PhotoComposerProps) {
   const { t } = useTranslation()
   const previewRef = useRef<HTMLDivElement>(null)
+  const imageCacheRef = useRef(new Map<string, Promise<HTMLImageElement>>())
   const [composing, setComposing] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [debugInfo, setDebugInfo] = useState<string>("")
@@ -205,6 +246,24 @@ export default function PhotoComposer({
     let active = true
 
     async function compose() {
+      setComposing(!previewRef.current?.firstChild)
+      setError(null)
+      const loadImage = (url: string) => {
+        const cached = imageCacheRef.current.get(url)
+        if (cached) return cached
+
+        const request = loadImageFromUrl(url).catch((error: unknown) => {
+          imageCacheRef.current.delete(url)
+          throw error
+        })
+        imageCacheRef.current.set(url, request)
+        if (imageCacheRef.current.size > 32) {
+          const oldestKey = imageCacheRef.current.keys().next().value
+          if (oldestKey) imageCacheRef.current.delete(oldestKey)
+        }
+        return request
+      }
+
       try {
         // Fallback to base_frames.json if layout from DB is incomplete or for testing "1x4"
         const baseFramesList = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
@@ -242,13 +301,20 @@ export default function PhotoComposer({
           height: canvas_height,
         }))
 
-        const originalPhotos = await Promise.all(photos.map(loadImageFromUrl))
+        const originalPhotos = await Promise.all(photos.map(loadImage))
+        if (onSkinRetouchResult) {
+          void Promise.all(originalPhotos.map((image, index) =>
+            preloadSkinRetouchForImage(photos[index], image)
+          )).catch((error: unknown) => {
+            console.error("[Composer] Không thể chuẩn bị nhận diện khuôn mặt:", error)
+          })
+        }
         const readyPhotos = await Promise.all(photos.map((_, index) => {
           const cutout = backgroundRemovedPhotos[index]
-          return cutout ? loadImageFromUrl(cutout) : Promise.resolve(originalPhotos[index])
+          return cutout ? loadImage(cutout) : Promise.resolve(originalPhotos[index])
         }))
         const readyBackgroundImages = await Promise.all(slotBackgroundImages.map((backgroundImage) =>
-          backgroundImage ? loadImageFromUrl(backgroundImage) : Promise.resolve(null)
+          backgroundImage ? loadImage(backgroundImage) : Promise.resolve(null)
         ))
 
         const originalCanvas = document.createElement("canvas")
@@ -285,9 +351,10 @@ export default function PhotoComposer({
         processedCtx.fillRect(0, 0, canvas_width, canvas_height)
 
         // 2. Draw photos into slots
-        slots.forEach((slot: LayoutSlot, i: number) => {
+        let retouchedFaceCount = 0
+        for (const [i, slot] of slots.entries()) {
           const img = readyPhotos[precomposed ? 0 : i]
-          if (!img || (precomposed && i > 0)) return
+          if (!img || (precomposed && i > 0)) continue
           processedCtx.save()
 
           if (!precomposed && backgroundRemovedPhotos[i]) {
@@ -300,7 +367,17 @@ export default function PhotoComposer({
             }
           }
 
-          if (precomposed) {
+          if (!precomposed && skinRetouchStrength > 0) {
+            retouchedFaceCount += await drawProcessedImage(
+              processedCtx,
+              img,
+              originalPhotos[i],
+              photos[i],
+              slot,
+              filterPreset?.id,
+              skinRetouchStrength,
+            )
+          } else if (precomposed) {
             const precomposedCanvas = document.createElement("canvas")
             precomposedCanvas.width = canvas_width
             precomposedCanvas.height = canvas_height
@@ -314,13 +391,13 @@ export default function PhotoComposer({
             drawFilteredImage(processedCtx, img, slot, filterPreset?.id)
           }
           processedCtx.restore()
-        })
+        }
 
         // 3. Draw Overlay Selected Frame (Đè frame PNG đục lỗ lên trên cùng)
         if (frame.image_url) {
           try {
             console.log("[Composer] Bắt đầu tải frame overlay từ URL:", frame.image_url)
-            const frameOverlayImg = await loadImageFromUrl(frame.image_url)
+            const frameOverlayImg = await loadImage(frame.image_url)
             console.log("[Composer] Đã tải frame overlay thành công, kích thước:", frameOverlayImg.width, "x", frameOverlayImg.height)
             processedCtx.drawImage(frameOverlayImg, 0, 0, canvas_width, canvas_height)
             console.log("[Composer] Đã vẽ frame overlay lên canvas.")
@@ -393,7 +470,7 @@ export default function PhotoComposer({
               ? Math.max(2, outlineW * 2)
               : Math.max(2, size * 0.08)
             try {
-              const stickerImage = await loadImageFromUrl(sticker.src)
+              const stickerImage = await loadImage(sticker.src)
               processedCtx.drawImage(stickerImage, -size / 2, -stickerHeight / 2, size, stickerHeight)
             } catch (stickerError) {
               console.warn('[Composer] Không tải được sticker:', stickerError)
@@ -412,6 +489,7 @@ export default function PhotoComposer({
         }
 
         setComposing(false)
+        onSkinRetouchResult?.(retouchedFaceCount)
         onComplete(processedCanvas, originalCanvas)
       } catch (err) {
         if (!active) return
@@ -426,7 +504,18 @@ export default function PhotoComposer({
     return () => {
       active = false
     }
-  }, [backgroundRemovedPhotos, bgColor, filterPreset, frame, photos, slotBackgroundImages, slotBackgrounds, stickers])
+  }, [
+    backgroundRemovedPhotos,
+    bgColor,
+    filterPreset,
+    frame,
+    onSkinRetouchResult,
+    photos,
+    skinRetouchStrength,
+    slotBackgroundImages,
+    slotBackgrounds,
+    stickers,
+  ])
 
   if (error) {
     return (
