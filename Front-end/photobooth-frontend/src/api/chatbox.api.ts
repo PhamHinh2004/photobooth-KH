@@ -71,6 +71,7 @@ export interface SendMessagePayload {
   memberCount?: number;
   style?: string;
   theme?: string;
+  language?: string;
   history?: Array<{ role: ChatMessageRole; content: string }>;
 }
 
@@ -129,8 +130,8 @@ export const chatboxApi = {
     return res.data;
   },
 
-  createSession: async (title?: string, bookingId?: string): Promise<ChatSessionItem> => {
-    const res = await axiosInstance.post<ChatSessionItem>('/chatbox/sessions', { title, bookingId });
+  createSession: async (title?: string, bookingId?: string, language?: string): Promise<ChatSessionItem> => {
+    const res = await axiosInstance.post<ChatSessionItem>('/chatbox/sessions', { title, bookingId, language });
     return res.data;
   },
 
@@ -166,11 +167,13 @@ export const chatboxApi = {
     category?: HandoffCategory,
     reason?: string,
     bookingId?: string,
+    language?: string,
   ): Promise<{ success: boolean; session: ChatSessionItem }> => {
     const res = await axiosInstance.post(`/chatbox/sessions/${sessionId}/handoff`, {
       category,
       reason,
       bookingId,
+      language,
     });
     return res.data;
   },

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { message, Modal, Spin } from 'antd';
 import {
@@ -13,11 +14,13 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import i18nClient from '@/i18n';
 import { useAuthStore } from '@/stores/auth.store';
 import { roomsApi, type RoomAlbumResponse } from '../api/rooms.api';
 import DriveExportPanel from '../components/DriveExportPanel';
 
 export default function GroupAlbumPage() {
+  const { t, i18n } = useTranslation();
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -31,7 +34,7 @@ export default function GroupAlbumPage() {
   useEffect(() => {
     async function fetchAlbum() {
       if (!code) {
-        setErrorMsg('Mã phòng không hợp lệ.');
+        setErrorMsg(i18nClient.t('groupCapture.album.invalidCode'));
         setLoading(false);
         return;
       }
@@ -44,7 +47,7 @@ export default function GroupAlbumPage() {
         const remainingTime = new Date(data.room.expiresAt).getTime() - Date.now();
         setDiffDays(Math.max(0, Math.ceil(remainingTime / (1000 * 60 * 60 * 24))));
       } catch (error) {
-        setErrorMsg(error instanceof Error ? error.message : 'Không thể truy cập album ảnh nhóm.');
+        setErrorMsg(error instanceof Error ? error.message : i18nClient.t('groupCapture.album.accessError'));
       } finally {
         setLoading(false);
       }
@@ -67,7 +70,7 @@ export default function GroupAlbumPage() {
     if (!album || !code) return;
 
     setDownloadingAll(true);
-    message.loading({ content: 'Đang chuẩn bị tải toàn bộ file...', key: 'dl' });
+    message.loading({ content: t('groupCapture.album.downloadAllPreparing'), key: 'dl' });
 
     let delay = 0;
     album.photos.forEach((photo, index) => {
@@ -93,7 +96,7 @@ export default function GroupAlbumPage() {
 
     window.setTimeout(() => {
       setDownloadingAll(false);
-      message.success({ content: 'Đã gửi lệnh tải tất cả file về máy!', key: 'dl' });
+      message.success({ content: t('groupCapture.album.downloadAllSent'), key: 'dl' });
     }, delay + 200);
   };
 
@@ -102,7 +105,7 @@ export default function GroupAlbumPage() {
       <main className="mx-auto flex min-h-[65vh] w-full max-w-6xl items-center justify-center px-4 pb-16 pt-24 md:px-8 md:pt-28">
         <div className="flex flex-col items-center gap-4 rounded-3xl border border-white/70 bg-white/75 px-10 py-12 text-center shadow-[0_16px_50px_rgba(45,55,72,0.08)] backdrop-blur-xl">
           <Spin size="large" />
-          <p className="text-sm font-medium text-slate-500">Đang mở album kỷ niệm...</p>
+          <p className="text-sm font-medium text-slate-500">{t('groupCapture.album.loading')}</p>
         </div>
       </main>
     );
@@ -115,8 +118,8 @@ export default function GroupAlbumPage() {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
             <LockKeyhole size={28} />
           </div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-rose-500">Không thể mở album</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Album không khả dụng</h1>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-rose-500">{t('groupCapture.album.errorEyebrow')}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t('groupCapture.album.errorTitle')}</h1>
           <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-500">{errorMsg}</p>
           <button
             type="button"
@@ -124,7 +127,7 @@ export default function GroupAlbumPage() {
             className="mt-7 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/20 transition hover:-translate-y-0.5 hover:shadow-pink-500/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
           >
             <ArrowLeft size={17} />
-            Về trang chủ
+            {t('groupCapture.album.backHomeBtn')}
           </button>
         </section>
       </main>
@@ -133,12 +136,16 @@ export default function GroupAlbumPage() {
 
   if (!album || !code) return null;
 
+  const dateLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN';
   const expireDate = new Date(album.room.expiresAt);
-  const expiryLabel = `${expireDate.toLocaleDateString('vi-VN')} lúc ${expireDate.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
+  const expiryLabel = t('groupCapture.album.expiryLabel', {
+    date: expireDate.toLocaleDateString(dateLocale),
+    time: expireDate.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' }),
+  });
   const editPolicyLabel = {
-    host_only: 'Trưởng nhóm chỉnh sửa',
-    all_participants: 'Mỗi thành viên có ảnh riêng',
-    collaborative: 'Cùng chỉnh sửa canvas',
+    host_only: t('groupCapture.album.editPolicy.host_only'),
+    all_participants: t('groupCapture.album.editPolicy.all_participants'),
+    collaborative: t('groupCapture.album.editPolicy.collaborative'),
   }[album.room.editPolicy];
   const hasDownloadableFiles = album.photos.length > 0 || Boolean(album.recording?.url || album.gif?.url);
 
@@ -157,31 +164,31 @@ export default function GroupAlbumPage() {
                 className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:border-sky-300 hover:text-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
               >
                 <ArrowLeft size={15} />
-                Quay lại
+                {t('groupCapture.album.backBtn')}
               </button>
 
               <div className="mb-4 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 ring-1 ring-inset ring-sky-100">
                   <FolderHeart size={14} />
-                  PHÒNG {album.room.roomCode}
+                  {t('groupCapture.album.roomBadge', { code: album.room.roomCode })}
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-50 px-3 py-1.5 text-xs font-semibold text-fuchsia-700 ring-1 ring-inset ring-fuchsia-100">
                   <ImageIcon size={14} />
-                  {album.photos.length} ảnh
+                  {t('groupCapture.album.photoCountBadge', { count: album.photos.length })}
                 </span>
               </div>
 
               <h1 className="max-w-2xl text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl">
-                {album.room.name || 'Album kỷ niệm nhóm'}
+                {album.room.name || t('groupCapture.album.defaultTitle')}
               </h1>
               <p className="mt-3 max-w-xl text-sm leading-6 text-slate-500 sm:text-base">
-                Tất cả khoảnh khắc trong buổi chụp được lưu tại đây để cả nhóm cùng xem và tải về.
+                {t('groupCapture.album.headerDesc')}
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500">
                 <span className="inline-flex items-center gap-1.5">
                   <ShieldCheck size={15} className="text-emerald-500" />
-                  Chỉ thành viên trong phòng
+                  {t('groupCapture.album.membersOnly')}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Sparkles size={15} className="text-violet-500" />
@@ -197,7 +204,7 @@ export default function GroupAlbumPage() {
               className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-rose-400 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/20 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-pink-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
             >
               <Download size={17} />
-              {downloadingAll ? 'Đang chuẩn bị...' : 'Tải toàn bộ album'}
+              {downloadingAll ? t('groupCapture.album.downloadingBtn') : t('groupCapture.album.downloadAllBtn')}
             </button>
           </div>
         </header>
@@ -214,15 +221,15 @@ export default function GroupAlbumPage() {
             </span>
             <div>
               <h2 className="text-sm font-bold text-amber-900">
-                Album còn lưu trữ {diffDays} ngày
+                {t('groupCapture.album.retentionTitle', { days: diffDays })}
               </h2>
               <p className="mt-1 text-xs leading-5 text-amber-800/80">
-                Album sẽ tự động xóa sau thời hạn lưu trữ. Hãy tải ảnh và video về máy trước khi hết hạn.
+                {t('groupCapture.album.retentionDesc')}
               </p>
             </div>
           </div>
           <p className="shrink-0 pl-12 text-xs font-semibold text-amber-800 sm:pl-0 sm:pt-2">
-            Hết hạn {expiryLabel}
+            {t('groupCapture.album.expiresAt', { label: expiryLabel })}
           </p>
         </aside>
 
@@ -233,12 +240,12 @@ export default function GroupAlbumPage() {
                 <ImageIcon size={19} />
               </span>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Ảnh kỷ niệm</h2>
-                <p className="mt-0.5 text-xs text-slate-500">{album.photos.length} tấm ảnh trong album</p>
+                <h2 className="text-base font-bold text-slate-900">{t('groupCapture.album.photosSectionTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{t('groupCapture.album.photosSectionCount', { count: album.photos.length })}</p>
               </div>
             </div>
             <span className="w-fit rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              {album.photos.length} ảnh
+              {t('groupCapture.album.photoCountBadge', { count: album.photos.length })}
             </span>
           </div>
 
@@ -252,28 +259,28 @@ export default function GroupAlbumPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewUrl(photo.url)}
-                    aria-label={`Xem ảnh ${index + 1} của ${photo.ownerName}`}
+                    aria-label={t('groupCapture.album.viewPhotoAria', { index: index + 1, owner: photo.ownerName })}
                     className="relative block aspect-[3/4] w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-slate-100 via-slate-50 to-fuchsia-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-sky-500"
                   >
                     <img
                       src={photo.url}
-                      alt={`Ảnh ${index + 1} của ${photo.ownerName}`}
+                      alt={t('groupCapture.album.photoAlt', { index: index + 1, owner: photo.ownerName })}
                       loading="lazy"
                       className="h-full w-full object-contain transition duration-500 group-hover:scale-[1.03]"
                     />
                     <span className="absolute left-2.5 top-2.5 rounded-full border border-white/70 bg-white/90 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur">
-                      ẢNH {String(index + 1).padStart(2, '0')}
+                      {t('groupCapture.album.photoTag', { number: String(index + 1).padStart(2, '0') })}
                     </span>
                   </button>
                   <div className="flex items-center justify-between gap-2 px-3 py-3 sm:px-3.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-800">{photo.ownerName}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400">Thành viên</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{t('groupCapture.album.memberRole')}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => downloadFile(photo.url, `Photobooth_${code}_photo_${index + 1}.png`)}
-                      aria-label={`Tải ảnh ${index + 1}`}
+                      aria-label={t('groupCapture.album.downloadPhotoAria', { index: index + 1 })}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-700 transition hover:bg-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
                     >
                       <Download size={16} />
@@ -287,8 +294,8 @@ export default function GroupAlbumPage() {
               <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                 <ImageIcon size={27} />
               </span>
-              <h3 className="text-sm font-bold text-slate-700">Chưa có ảnh trong album</h3>
-              <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">Ảnh hoàn chỉnh sẽ xuất hiện tại đây sau khi buổi chụp kết thúc.</p>
+              <h3 className="text-sm font-bold text-slate-700">{t('groupCapture.album.emptyTitle')}</h3>
+              <p className="mt-1 max-w-xs text-xs leading-5 text-slate-500">{t('groupCapture.album.emptyDesc')}</p>
             </div>
           )}
         </section>
@@ -300,8 +307,8 @@ export default function GroupAlbumPage() {
                 <Video size={19} />
               </span>
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Video hậu trường</h2>
-                <p className="mt-0.5 text-xs text-slate-500">Những khoảnh khắc phía sau buổi chụp</p>
+                <h2 className="text-sm font-bold text-slate-900">{t('groupCapture.album.videoTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{t('groupCapture.album.videoDesc')}</p>
               </div>
             </div>
             <div className="p-4 sm:p-5">
@@ -316,13 +323,13 @@ export default function GroupAlbumPage() {
                     className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
                   >
                     <Download size={15} />
-                    Tải video (.webm)
+                    {t('groupCapture.album.downloadVideoBtn')}
                   </button>
                 </>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-slate-50 text-center">
                   <Video size={23} className="text-slate-300" />
-                  <p className="mt-2 text-xs font-medium text-slate-500">Buổi chụp này không có video</p>
+                  <p className="mt-2 text-xs font-medium text-slate-500">{t('groupCapture.album.noVideo')}</p>
                 </div>
               )}
             </div>
@@ -334,8 +341,8 @@ export default function GroupAlbumPage() {
                 <Sparkles size={19} />
               </span>
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Ảnh động GIF</h2>
-                <p className="mt-0.5 text-xs text-slate-500">Chia sẻ khoảnh khắc chuyển động</p>
+                <h2 className="text-sm font-bold text-slate-900">{t('groupCapture.album.gifTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-500">{t('groupCapture.album.gifDesc')}</p>
               </div>
             </div>
             <div className="p-4 sm:p-5">
@@ -344,10 +351,10 @@ export default function GroupAlbumPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewUrl(album.gif!.url)}
-                    aria-label="Xem ảnh GIF"
+                    aria-label={t('groupCapture.album.viewGifAria')}
                     className="block aspect-video w-full overflow-hidden rounded-2xl bg-gradient-to-br from-pink-50 to-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
                   >
-                    <img src={album.gif.url} alt="Ảnh động GIF của nhóm" className="h-full w-full object-contain" />
+                    <img src={album.gif.url} alt={t('groupCapture.album.gifAlt')} className="h-full w-full object-contain" />
                   </button>
                   <button
                     type="button"
@@ -355,13 +362,13 @@ export default function GroupAlbumPage() {
                     className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-pink-200 hover:bg-pink-50 hover:text-pink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-500"
                   >
                     <Download size={15} />
-                    Tải ảnh GIF
+                    {t('groupCapture.album.downloadGifBtn')}
                   </button>
                 </>
               ) : (
                 <div className="flex aspect-video flex-col items-center justify-center rounded-2xl bg-slate-50 text-center">
                   <Sparkles size={23} className="text-slate-300" />
-                  <p className="mt-2 text-xs font-medium text-slate-500">Buổi chụp này không có ảnh GIF</p>
+                  <p className="mt-2 text-xs font-medium text-slate-500">{t('groupCapture.album.noGif')}</p>
                 </div>
               )}
             </div>
@@ -381,7 +388,7 @@ export default function GroupAlbumPage() {
         {previewUrl && (
           <img
             src={previewUrl}
-            alt="Ảnh xem trước"
+            alt={t('groupCapture.album.previewAlt')}
             className="mx-auto max-h-[82vh] w-auto max-w-full rounded-xl object-contain"
           />
         )}

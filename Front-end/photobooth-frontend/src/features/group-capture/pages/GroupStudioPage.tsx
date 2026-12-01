@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
+import i18n from '@/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
-import { joinLivekit } from '../media/useLiveKitRoom';
 import { grabJpeg } from '../media/grabJpeg';
+import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
+import { normalizeVoiceEndReason, useGroupVoice } from '../voice/GroupVoiceContext';
 import { composeGroupPhoto, loadFrameImage } from '../compose/composeGroupPhoto';
 import { drawImageCover } from '../compose/drawImageCover';
 import { roomsApi } from '../api/rooms.api';
@@ -13,7 +16,7 @@ import { Track, LocalVideoTrack, RoomEvent, Room as LiveKitRoomObj } from 'livek
 import { Button, Typography, message, Card, Spin, Modal } from 'antd';
 import { Socket } from 'socket.io-client';
 import { useAuthStore } from '@/stores/auth.store';
-import { LiveKitRoom, GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
+import { GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
 import axios from 'axios';
 import gifshot from 'gifshot';
@@ -178,11 +181,12 @@ interface GroupPostProduction {
 
 function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Không xuất được ảnh hậu kỳ')), 'image/png');
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(i18n.t('groupCapture.studio.exportError'))), 'image/png');
   });
 }
 
 export default function GroupStudioPage() {
+  const { t } = useTranslation();
   const { code } = useParams();
   const navigate = useNavigate();
   const { currentRoom, selectedFrameId, setCurrentRoom } = useGroupCaptureStore();
@@ -229,13 +233,38 @@ export default function GroupStudioPage() {
   const postProductionRef = useRef(postProduction);
   const [capturedSlots, setCapturedSlots] = useState<Set<number>>(() => new Set());
   const capturedCount = capturedSlots.size;
+  const { livekitRoom: livekitRoomObj, ensureConnected, endVoiceSession } = useGroupVoice();
   const [frameDetails, setFrameDetails] = useState<Frame | null>(null);
-  const [livekitRoomObj, setLivekitRoomObj] = useState<LiveKitRoomObj | null>(null);
   const [connectedCameraCount, setConnectedCameraCount] = useState(0);
   const [flash, setFlash] = useState(false);
   const [editingPreparationProgress, setEditingPreparationProgress] = useState({ readyCount: 0, totalCount: 0 });
   const [isLocallyPreparedForEditing, setIsLocallyPreparedForEditing] = useState(false);
-  const { state: navigationBlockerState, reset: resetBlockedNavigation } = useBlocker(captureSequenceStarted);
+  const isInPostProduction =
+    phase === 'composing' ||
+    phase === 'editing' ||
+    phase === 'saving' ||
+    Boolean(postProduction);
+  const { state: navigationBlockerState, reset: resetBlockedNavigation } = useBlocker(
+    ({ currentLocation, nextLocation, historyAction }) => {
+      if (nextLocation.pathname === currentLocation.pathname) return false;
+      if (captureSequenceStarted) return true;
+      if (!isInPostProduction) return false;
+
+      const isProgressingForward =
+        nextLocation.pathname === `/group/${code}/shared-edit` ||
+        nextLocation.pathname === `/group/${code}/result`;
+      if (isProgressingForward) return false;
+
+      const isEarlierGroupStep =
+        nextLocation.pathname === `/group/${code}/lobby` ||
+        nextLocation.pathname === `/group/join/${code}` ||
+        nextLocation.pathname === '/group/new' ||
+        nextLocation.pathname === '/group/new/size' ||
+        nextLocation.pathname === '/group/new/frame';
+
+      return historyAction === 'POP' || isEarlierGroupStep;
+    },
+  );
 
   const isHost = currentRoom?.host_account_id === String(user?.id);
   const canCreateGroupMedia = isHost;
@@ -309,7 +338,7 @@ export default function GroupStudioPage() {
         setCurrentRoom(room);
       })
       .catch((error: unknown) => {
-        if (!cancelled) message.error(error instanceof Error ? error.message : 'Không thể tải lại phòng chụp nhóm');
+        if (!cancelled) message.error(error instanceof Error ? error.message : i18n.t('groupCapture.studio.reloadRoomError'));
       });
     return () => {
       cancelled = true;
@@ -371,6 +400,10 @@ export default function GroupStudioPage() {
   }, [currentRoom]);
 
   useEffect(() => {
+    livekitRoomRef.current = livekitRoomObj;
+  }, [livekitRoomObj]);
+
+  useEffect(() => {
     postProductionRef.current = postProduction;
   }, [postProduction]);
 
@@ -398,6 +431,7 @@ export default function GroupStudioPage() {
     const slotFrames = slotFramesRef.current;
     let sk: Socket | null = null;
     let lk: LiveKitRoomObj | null = null;
+    let detachLocalTrackListener: (() => void) | null = null;
     let isCancelled = false;
 
     async function init() {
@@ -455,7 +489,7 @@ export default function GroupStudioPage() {
               console.error('Recorder setup failed', err);
               recordingStoppedRef.current = Promise.resolve();
               recordingStream?.getTracks().forEach((track) => track.stop());
-              message.warning('Không thể ghi video hậu trường trên trình duyệt này.');
+              message.warning(i18n.t('groupCapture.studio.recordingUnsupported'));
             }
 
             drawIntervalRef.current = setInterval(() => {
@@ -622,9 +656,9 @@ export default function GroupStudioPage() {
               }
             }
             if (!isCancelled && success) {
-              message.success('Đã chụp!');
+              message.success(i18n.t('groupCapture.studio.capturedToast'));
             } else if (!isCancelled) {
-              message.error('Lỗi upload ảnh của bạn');
+              message.error(i18n.t('groupCapture.studio.uploadCaptureError'));
             }
           } catch (e) {
             console.error(e);
@@ -727,7 +761,7 @@ export default function GroupStudioPage() {
           const frames = await getFrames();
           const frameId = captureRoom.frame_id || selectedFrameId;
           const frame = frames.find(f => f.id === frameId);
-          if (!frame) throw new Error('Không tìm thấy khung trên hệ thống');
+          if (!frame) throw new Error(i18n.t('groupCapture.studio.frameNotFoundError'));
 
           const orderedSlots = [...slots].sort((a: { slotIndex: number }, b: { slotIndex: number }) => a.slotIndex - b.slotIndex);
           const captureBlobs = await Promise.all(
@@ -783,7 +817,7 @@ export default function GroupStudioPage() {
               videoId = vr.data.id;
             } catch (err) {
               console.error('Upload video hậu trường nhóm thất bại:', err);
-              message.warning('Không lưu được video hậu trường; ảnh nhóm vẫn sẽ được lưu.');
+              message.warning(i18n.t('groupCapture.studio.uploadVideoWarning'));
             }
           })();
 
@@ -850,18 +884,18 @@ export default function GroupStudioPage() {
                       gifId = gr.data.id;
                     } catch (err) {
                       console.error('Upload GIF nhóm thất bại:', err);
-                      message.warning('Không lưu được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
+                      message.warning(i18n.t('groupCapture.studio.uploadGifWarning'));
                     }
                   } else {
                     console.error('Tạo GIF nhóm thất bại:', obj.errorMsg || obj.error);
-                    message.warning('Không tạo được GIF nhóm; ảnh nhóm vẫn sẽ được lưu.');
+                    message.warning(i18n.t('groupCapture.studio.createGifWarning'));
                   }
                   resolve();
                 });
               });
               slotFramesRef.current.clear();
             } else if (canCreateGroupMedia) {
-              message.warning('Không ghi nhận được khung hình trong countdown để tạo GIF nhóm.');
+              message.warning(i18n.t('groupCapture.studio.noGifFramesWarning'));
             }
           })();
 
@@ -918,38 +952,45 @@ export default function GroupStudioPage() {
           }
         } catch (e: any) {
           if (!isCancelled) {
-            message.error(e.message || 'Lỗi ghép ảnh');
+            message.error(e.message || i18n.t('groupCapture.studio.composeError'));
             setPhase('idle');
           }
         }
       });
 
+      sk.on('room:voice_ended', (payload?: { reason?: string }) => {
+        if (!isCancelled) {
+          void endVoiceSession(normalizeVoiceEndReason(payload?.reason));
+        }
+      });
+
       sk.on('room:composed_ready', () => {
         if (!isCancelled) {
+          void endVoiceSession('room_completed');
           setCaptureSequenceStarted(false);
           clearPostProductionSession(captureRoom.id);
-          navigate(`/group/${code}/result`);
+          navigate(`/group/${code}/result`, { replace: true });
         }
       });
 
       sk.on('room:shared_edit_ready', () => {
-        if (!isCancelled) navigate(`/group/${code}/shared-edit`);
+        if (!isCancelled) navigate(`/group/${code}/shared-edit`, { replace: true });
       });
 
       try {
-        if (isResumingGroupSessionRef.current) return;
-        const newLk = await joinLivekit(captureRoom.id);
-        if (isCancelled) {
-          newLk.disconnect();
+        if (isResumingGroupSessionRef.current) {
+          await ensureConnected(captureRoom, { enableCamera: false }).catch(() => undefined);
           return;
         }
-        lk = newLk;
+        const joinedLk = await ensureConnected(captureRoom, { enableCamera: true });
+        if (isCancelled || !joinedLk) {
+          return;
+        }
+        lk = joinedLk;
         livekitRoomRef.current = lk;
-        setLivekitRoomObj(lk);
 
         // Attach local camera to hidden video element for high-res snapshot
         if (localVideoRef.current) {
-          await lk.localParticipant.setCameraEnabled(true);
           const attachTrack = () => {
             if (!lk) return;
             const pub = lk.localParticipant.getTrackPublication(Track.Source.Camera);
@@ -959,6 +1000,9 @@ export default function GroupStudioPage() {
           };
           attachTrack();
           lk.localParticipant.on(RoomEvent.LocalTrackPublished, attachTrack);
+          detachLocalTrackListener = () => {
+            lk?.localParticipant.off(RoomEvent.LocalTrackPublished, attachTrack);
+          };
         }
       } catch (e) {
         console.error(e);
@@ -969,6 +1013,7 @@ export default function GroupStudioPage() {
 
     return () => {
       isCancelled = true;
+      detachLocalTrackListener?.();
       if (drawIntervalRef.current) clearInterval(drawIntervalRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
@@ -976,9 +1021,7 @@ export default function GroupStudioPage() {
       slotFrames.clear();
       groupVideoSources.forEach((source) => source.track.detach(source.video));
       groupVideoSources.clear();
-      livekitRoomRef.current = null;
       if (sk) sk.disconnect();
-      if (lk) lk.disconnect();
     };
   }, [
     code,
@@ -990,6 +1033,8 @@ export default function GroupStudioPage() {
     canCreateGroupMedia,
     user?.id,
     navigate,
+    ensureConnected,
+    endVoiceSession,
     startPostProductionSession,
     updateGroupMedia,
     clearPostProductionSession,
@@ -1000,7 +1045,7 @@ export default function GroupStudioPage() {
   if (!isPostProductionHydrated) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-7xl items-center justify-center px-4 pt-24">
-        <Spin size="large" tip="Đang khôi phục tiến trình hậu kỳ..." />
+        <Spin size="large" tip={t('groupCapture.studio.restoringSession')} />
       </main>
     );
   }
@@ -1008,21 +1053,45 @@ export default function GroupStudioPage() {
   if (storedGroupSession && !resumeGroupSession) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-7xl items-center justify-center px-4 pt-24">
-        <Spin size="large" tip="Đang tải lại phòng chụp nhóm..." />
+        <Spin size="large" tip={t('groupCapture.studio.reloadingRoom')} />
       </main>
     );
   }
 
+  const navigationBlockerModal = (
+    <Modal
+      title={captureSequenceStarted ? t('groupCapture.studio.blockerCapturingTitle') : t('groupCapture.studio.blockerEditingTitle')}
+      open={navigationBlockerState === 'blocked'}
+      onOk={() => resetBlockedNavigation?.()}
+      onCancel={() => resetBlockedNavigation?.()}
+      okText={captureSequenceStarted ? t('groupCapture.studio.blockerCapturingOk') : t('groupCapture.studio.blockerEditingOk')}
+      cancelButtonProps={{ style: { display: 'none' } }}
+      closable={false}
+      maskClosable={false}
+      centered
+    >
+      {captureSequenceStarted
+        ? t('groupCapture.studio.blockerCapturingDesc')
+        : t('groupCapture.studio.blockerEditingDesc')}
+    </Modal>
+  );
+
   if (phase === 'editing' && postProduction) {
     return (
       <main className="mx-auto min-h-screen w-full max-w-7xl px-4 pb-6 pt-24 sm:px-6 md:pt-28">
+        {navigationBlockerModal}
+        <GroupVoiceControlBar
+          participants={currentRoom?.participants ?? []}
+          showParticipantBadges
+          compact
+          className="mb-4"
+        />
         <FilterScreen
           photos={postProduction.slotPhotoUrls}
           frame={postProduction.frame}
           enableBackgroundRemoval
           initialDraft={resumeGroupSession?.draft}
           onDraftChange={updateEditorDraft}
-          onBack={() => setPhase('idle')}
           onNext={async (processedCanvas, originalCanvas) => {
             if (!currentRoom) return;
             try {
@@ -1041,10 +1110,10 @@ export default function GroupStudioPage() {
               );
               if (currentRoom.edit_policy === 'all_participants') {
                 clearPostProductionSession(currentRoom.id);
-                navigate(`/group/${code}/result`);
+                navigate(`/group/${code}/result`, { replace: true });
               }
             } catch (error) {
-              message.error(error instanceof Error ? error.message : 'Không thể lưu ảnh đã chỉnh');
+              message.error(error instanceof Error ? error.message : t('groupCapture.studio.saveEditError'));
               setPhase('editing');
             }
           }}
@@ -1055,38 +1124,42 @@ export default function GroupStudioPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 pt-24 md:pt-28 relative">
-      <Modal
-        title="Đang trong thời gian chụp"
-        open={navigationBlockerState === 'blocked'}
-        onOk={() => resetBlockedNavigation?.()}
-        onCancel={() => resetBlockedNavigation?.()}
-        okText="Tiếp tục chụp"
-        cancelButtonProps={{ style: { display: 'none' } }}
-        closable={false}
-        maskClosable={false}
-        centered
-      >
-        Vui lòng đợi buổi chụp hoàn tất trước khi chuyển trang hoặc quay lại.
-      </Modal>
+      {navigationBlockerModal}
       <div className="flex justify-between items-center mb-4">
-        <Title level={3} className="!m-0">Buồng Chụp Trực Tuyến</Title>
+        <Title level={3} className="!m-0">{t('groupCapture.studio.title')}</Title>
         <div className="px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-bold">
-          Tiến trình: {capturedCount}/{frameDetails?.layout_config.slots.length ?? currentRoom?.max_participants}
+          {t('groupCapture.studio.progress', {
+            captured: capturedCount,
+            total: frameDetails?.layout_config.slots.length ?? currentRoom?.max_participants,
+          })}
         </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-100 bg-white/80 px-4 py-3 text-sm">
-        <span className="font-semibold text-slate-700">Lượt chụp {roundIndex + 1}/{totalRounds}</span>
-        <span className="text-slate-500">Mỗi lượt sẽ điền {currentRoom?.max_participants} ô tiếp theo trong frame.</span>
+        <span className="font-semibold text-slate-700">
+          {t('groupCapture.studio.roundLabel', { current: roundIndex + 1, total: totalRounds })}
+        </span>
+        <span className="text-slate-500">
+          {t('groupCapture.studio.roundHint', { count: currentRoom?.max_participants })}
+        </span>
         <Button
           size="small"
           aria-pressed={soundEnabled}
           onClick={toggleCaptureSound}
-          title="Chỉ bật/tắt âm thanh trên thiết bị của bạn"
+          title={t('groupCapture.studio.soundToggleTitle')}
         >
-          Âm thanh chụp: {soundEnabled ? 'Bật' : 'Tắt'}
+          {t('groupCapture.studio.soundToggleLabel', {
+            state: soundEnabled ? t('groupCapture.studio.soundOn') : t('groupCapture.studio.soundOff'),
+          })}
         </Button>
       </div>
+
+      <GroupVoiceControlBar
+        participants={currentRoom?.participants ?? []}
+        showParticipantBadges
+        compact
+        className="mb-4"
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -1100,15 +1173,13 @@ export default function GroupStudioPage() {
              
              {/* Split screen grid */}
              {livekitRoomObj ? (
-               <div className="absolute inset-0 w-full h-full bg-black">
-                 <LiveKitRoom room={livekitRoomObj} serverUrl={undefined} token={undefined}>
-                   <StudioStage onCameraCountChange={setConnectedCameraCount} />
-                 </LiveKitRoom>
+               <div data-lk-theme="default" className="absolute inset-0 w-full h-full bg-black">
+                 <StudioStage onCameraCountChange={setConnectedCameraCount} />
                </div>
              ) : (
                <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
                  <Spin size="large" />
-                 <div className="mt-4">Đang kết nối Camera...</div>
+                 <div className="mt-4">{t('groupCapture.studio.connectingCamera')}</div>
                </div>
              )}
 
@@ -1120,18 +1191,18 @@ export default function GroupStudioPage() {
                   <span className="text-6xl font-black drop-shadow-[0_4px_20px_rgba(0,0,0,0.8)] animate-pulse sm:text-7xl">{countdown}</span>
                 </div>
                 <span className="mt-3 rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-widest backdrop-blur-md">
-                  Chuẩn bị chụp ảnh {roundIndex + 1}
+                  {t('groupCapture.studio.prepareShot', { round: roundIndex + 1 })}
                 </span>
               </div>
             )}
 
             {breakCountdown !== null && (
               <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/40 text-white backdrop-blur-[2px] animate-fadeIn pointer-events-none">
-                <div className="mb-1 text-base font-black uppercase text-[#FF00FF] drop-shadow-md sm:text-lg">✨ Chuẩn bị kiểu dáng mới!</div>
+                <div className="mb-1 text-base font-black uppercase text-[#FF00FF] drop-shadow-md sm:text-lg">{t('groupCapture.studio.prepareNewPose')}</div>
                 <div className="my-2 flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#FF00FF] bg-black/40 shadow-[0_0_40px_rgba(255,0,255,0.6)]">
                   <span className="text-5xl font-black animate-bounce sm:text-6xl">{breakCountdown}</span>
                 </div>
-                <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-wider text-pink-200 backdrop-blur-md">Nghỉ 2 giây tạo dáng</span>
+                <span className="rounded-full border border-white/20 bg-black/60 px-4 py-1 text-xs font-bold uppercase tracking-wider text-pink-200 backdrop-blur-md">{t('groupCapture.studio.breakHint')}</span>
               </div>
             )}
 
@@ -1144,22 +1215,25 @@ export default function GroupStudioPage() {
                 <div className="mt-4 font-bold text-lg">
                   {phase === 'saving'
                     ? isWaitingForHost
-                      ? 'Đang chờ trưởng phòng hoàn tất ảnh nhóm...'
-                      : 'Đang lưu phiên bản ảnh của bạn...'
+                      ? t('groupCapture.studio.savingWaitingHost')
+                      : t('groupCapture.studio.savingSelf')
                     : isWaitingForHost
-                      ? 'Đang chờ trưởng phòng chỉnh sửa ảnh nhóm...'
+                      ? t('groupCapture.studio.composingWaitingHost')
                       : currentRoom?.edit_policy === 'all_participants'
                         ? isLocallyPreparedForEditing
-                          ? 'Đang đồng bộ với các thành viên trước khi mở chỉnh sửa...'
-                          : 'Đang chuẩn bị ảnh riêng của bạn để chỉnh sửa...'
-                        : 'Đang chuẩn bị ảnh hậu kỳ...'}
+                          ? t('groupCapture.studio.composingSyncingMembers')
+                          : t('groupCapture.studio.composingPreparingPersonal')
+                        : t('groupCapture.studio.composingDefault')}
                 </div>
                 {phase === 'composing' &&
                   currentRoom?.edit_policy === 'all_participants' &&
                   isLocallyPreparedForEditing &&
                   editingPreparationProgress.totalCount > 0 && (
                     <div className="mt-2 text-sm text-white/80">
-                      Đã chuẩn bị {editingPreparationProgress.readyCount}/{editingPreparationProgress.totalCount} thành viên
+                      {t('groupCapture.studio.preparedMembersProgress', {
+                        ready: editingPreparationProgress.readyCount,
+                        total: editingPreparationProgress.totalCount,
+                      })}
                     </div>
                   )}
               </div>
@@ -1168,7 +1242,7 @@ export default function GroupStudioPage() {
         </div>
 
         <div>
-          <Card title={`Khung: ${frameDetails?.name || currentRoom?.frame_id || selectedFrameId}`} className="mb-4">
+          <Card title={t('groupCapture.studio.frameCardTitle', { name: frameDetails?.name || currentRoom?.frame_id || selectedFrameId })} className="mb-4">
             <div className="bg-gray-100 h-[300px] flex items-center justify-center text-gray-500 rounded overflow-hidden">
               {frameDetails ? (
                 <img
@@ -1177,19 +1251,18 @@ export default function GroupStudioPage() {
                   className="w-full h-full object-contain drop-shadow-md"
                 />
               ) : (
-                <Spin tip="Đang tải khung..." />
+                <Spin tip={t('groupCapture.studio.loadingFrame')} />
               )}
             </div>
           </Card>
 
-          {postProduction && (isHost || currentRoom?.edit_policy === 'all_participants') && phase === 'idle' ? (
-            <Button type="primary" size="large" block className="bg-fuchsia-600 hover:bg-fuchsia-700 h-14 text-lg font-bold" onClick={() => setPhase('editing')}>
-              TIẾP TỤC HẬU KỲ & STICKER
-            </Button>
-          ) : isHost && !postProduction && phase !== 'composing' ? (
+          {isHost && !postProduction && phase !== 'composing' ? (
             <>
               <div className="mb-2 text-center text-xs text-slate-500">
-                Camera sẵn sàng: {connectedCameraCount}/{currentRoom?.participants?.length ?? currentRoom?.max_participants}
+                {t('groupCapture.studio.camerasReady', {
+                  ready: connectedCameraCount,
+                  total: currentRoom?.participants?.length ?? currentRoom?.max_participants,
+                })}
               </div>
               <Button
                 type="primary"
@@ -1202,12 +1275,16 @@ export default function GroupStudioPage() {
                     await roomsApi.startCountdown(currentRoom!.id);
                   } catch (error) {
                     setCaptureSequenceStarted(false);
-                    message.error(error instanceof Error ? error.message : 'Không thể bắt đầu chụp');
+                    message.error(error instanceof Error ? error.message : t('groupCapture.studio.startCaptureError'));
                   }
                 }}
                 disabled={captureSequenceStarted || countdown !== null || connectedCameraCount < (currentRoom?.participants?.length ?? currentRoom?.max_participants ?? 0)}
               >
-                {countdown !== null ? `ĐANG ĐẾM NGƯỢC LƯỢT ${roundIndex + 1}...` : captureSequenceStarted ? `ĐANG CHỜ LƯỢT ${roundIndex + 1}/${totalRounds}` : 'BẮT ĐẦU CHỤP'}
+                {countdown !== null
+                  ? t('groupCapture.studio.btnCountdown', { round: roundIndex + 1 })
+                  : captureSequenceStarted
+                    ? t('groupCapture.studio.btnWaitingRound', { current: roundIndex + 1, total: totalRounds })
+                    : t('groupCapture.studio.btnStart')}
               </Button>
             </>
           ) : null}

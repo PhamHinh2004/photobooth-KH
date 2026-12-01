@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Button, Card, Tag, Skeleton } from 'antd'
 import axiosInstance from '@/api/axios'
 import PublicLayout from '@/components/layouts/PublicLayout'
@@ -24,6 +25,7 @@ interface SpotlightPost {
 }
 
 export default function FeaturesPage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [stats, setStats] = useState<RealStats>({ framesCount: 65, postsCount: 22 })
   const [featuredPost, setFeaturedPost] = useState<SpotlightPost | null>(null)
@@ -54,12 +56,12 @@ export default function FeaturesPage() {
               first.account?.customer?.fullName ||
               first.account?.customer?.full_name ||
               first.account?.username ||
-              'Người dùng KH Booth'
+              t('featuresFull.fallbackAuthor')
 
             if (isMounted) {
               setFeaturedPost({
                 id: first.id,
-                caption: first.caption || 'Khoảnh khắc rực rỡ tại KH Booth',
+                caption: first.caption || t('featuresFull.fallbackCaption'),
                 cover_image_url:
                   first.cover_image_url ||
                   'https://pub-4eb303709ef24609a3b420990203812a.r2.dev/photos/group/c4d4763a-a1fc-4726-bd70-2edab47e8e0c.png',
@@ -97,44 +99,43 @@ export default function FeaturesPage() {
         <section className="features-hero-section">
           <div className="hero-badge">
             <span className="material-symbols-outlined text-[18px]">auto_awesome</span>
-            <span>Hệ Thống Trực Tuyến Thế Hệ Mới</span>
+            <span>{t('features.badge')}</span>
           </div>
 
           <h1 className="hero-main-title">
-            Khám Phá Tính Năng <br />
+            {t('features.heroPrefix')} <br />
             <span className="gradient-text">KH BOOTH</span> Studio & Social
           </h1>
 
           <p className="hero-subtitle">
-            Nền tảng chụp ảnh photobooth kết hợp phong cách Y2K Cyber-Chic với công nghệ WebRTC & WebSocket 
-            đồng bộ thời gian thực, trợ lý AI tư vấn tạo dáng, cùng mạng xã hội chia sẻ ảnh sinh động.
+            {t('features.heroSubtitle')}
           </p>
 
           {/* REAL METRICS STATS BAR */}
           <div className="stats-metric-grid">
             <div className="stat-card">
               <span className="stat-number">{stats.framesCount}+</span>
-              <span className="stat-label">Khung Ảnh Sẵn Có</span>
+              <span className="stat-label">{t('features.statFrames')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-number">{stats.postsCount}+</span>
-              <span className="stat-label">Tác Phẩm Chia Sẻ</span>
+              <span className="stat-label">{t('features.statPosts')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-number">3 In 1</span>
-              <span className="stat-label">Xuất Ảnh, GIF & Video</span>
+              <span className="stat-label">{t('features.statExport')}</span>
             </div>
             <div className="stat-card">
               <span className="stat-number">Real-Time</span>
-              <span className="stat-label">Đồng Bộ Phòng Nhóm</span>
+              <span className="stat-label">{t('features.statRealtime')}</span>
             </div>
           </div>
         </section>
 
         {/* SECTION HEADER FOR 3 SPOTLIGHTS */}
         <div className="section-pill-tag">
-          <span>CORE PLATFORM PILLARS</span>
-          <h2>3 Tính Năng Đột Phá Định Hình Trải Nghiệm</h2>
+          <span>{t('featuresFull.pillarsTag')}</span>
+          <h2>{t('features.pillarsTitle')}</h2>
         </div>
 
         {/* SPOTLIGHT 1: CHỤP ĐƠN & PHÒNG CHỤP NHÓM THỜI GIAN THỰC */}
@@ -143,37 +144,38 @@ export default function FeaturesPage() {
             <div className="spotlight-info">
               <span className="spotlight-badge badge-studio">
                 <span className="material-symbols-outlined text-[16px]">photo_camera</span>
-                STUDIO REVOLUTION
+                {t('featuresFull.spotlight1.badge')}
               </span>
               <h2 className="spotlight-title">
-                Chụp Đơn & Phòng Chụp Nhóm <br />
-                <span className="text-secondary">Thời Gian Thực</span>
+                {t('features.spotlight1Title1')} <br />
+                <span className="text-secondary">{t('features.spotlight1Title2')}</span>
               </h2>
               <p className="spotlight-desc">
-                Phá vỡ giới hạn khoảng cách vật lý. Bạn có thể chụp đơn với chế độ tự động thông minh, hoặc mở 
-                <strong> Phòng Chụp Nhóm Trực Tuyến</strong> kết nối qua LiveKit & WebSocket để bạn bè ở khắp mọi nơi cùng tạo dáng chung trên một khung hình.
+                {t('featuresFull.spotlight1.descPrefix')}
+                <strong>{t('featuresFull.spotlight1.descStrong')}</strong>
+                {t('featuresFull.spotlight1.descSuffix')}
               </p>
 
               <ul className="spotlight-features-list">
                 <li>
                   <span className="feature-check material-symbols-outlined">check_circle</span>
                   <div>
-                    <strong>Phòng Chờ LiveKit & WebSocket Tức Thì:</strong>
-                    <p>Mời bạn bè bằng mã PIN 6 ký tự hoặc QR Code, sảnh chờ thấy webcam nhau trước khi bắt đầu.</p>
+                    <strong>{t('featuresFull.spotlight1.item1Title')}</strong>
+                    <p>{t('featuresFull.spotlight1.item1Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined">check_circle</span>
                   <div>
-                    <strong>Đếm Ngược Đồng Bộ 3-2-1 & Multi-Cam:</strong>
-                    <p>Toàn bộ thành viên chụp cùng lúc theo từng slot, có 2 giây nghỉ đổi tư thế linh hoạt.</p>
+                    <strong>{t('featuresFull.spotlight1.item2Title')}</strong>
+                    <p>{t('featuresFull.spotlight1.item2Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined">check_circle</span>
                   <div>
-                    <strong>Xuất Đa Định Dạng Tự Động:</strong>
-                    <p>Lưu trọn bộ Ảnh ghép chất lượng cao, Video tua nhanh quá trình chụp và file GIF sống động.</p>
+                    <strong>{t('featuresFull.spotlight1.item3Title')}</strong>
+                    <p>{t('featuresFull.spotlight1.item3Desc')}</p>
                   </div>
                 </li>
               </ul>
@@ -185,14 +187,14 @@ export default function FeaturesPage() {
                   className="btn-feature-primary"
                   onClick={() => navigate('/capture')}
                 >
-                  Trải Nghiệm Chụp Đơn
+                  {t('featuresFull.spotlight1.soloBtn')}
                 </Button>
                 <Button
                   size="large"
                   className="btn-feature-secondary"
                   onClick={() => navigate('/group/new')}
                 >
-                  Tạo Phòng Nhóm
+                  {t('featuresFull.spotlight1.groupBtn')}
                 </Button>
               </div>
             </div>
@@ -206,12 +208,12 @@ export default function FeaturesPage() {
                     <span className="dot red"></span>
                     <span className="dot yellow"></span>
                     <span className="dot green"></span>
-                    <span className="mockup-title-text">Chế độ chụp đơn</span>
+                    <span className="mockup-title-text">{t('featuresFull.spotlight1.mockSoloTitle')}</span>
                   </div>
                   <div className="solo-viewfinder">
                     <div className="viewfinder-lens">
                       <div className="crosshair"></div>
-                      <div className="countdown-pill">Đang đếm ngược: 3s</div>
+                      <div className="countdown-pill">{t('featuresFull.spotlight1.mockCountdown')}</div>
                       <div className="mockup-person-avatar">
                         <span className="material-symbols-outlined text-[64px] text-white/90">person</span>
                       </div>
@@ -232,27 +234,27 @@ export default function FeaturesPage() {
                 <div className="mockup-frame group-mockup">
                   <div className="mockup-header group-header">
                     <span className="group-live-tag">
-                      <span className="live-dot"></span> LIVE ROOM: <strong>VS19FR</strong>
+                      <span className="live-dot"></span> {t('featuresFull.spotlight1.mockLiveRoom')} <strong>VS19FR</strong>
                     </span>
-                    <span className="member-count">2 Thành viên</span>
+                    <span className="member-count">{t('featuresFull.spotlight1.mockMembers')}</span>
                   </div>
                   <div className="group-canvas-preview">
                     <div className="group-member-tile">
                       <div className="member-video-mock host-video">
                         <span className="material-symbols-outlined text-white/80 text-4xl">face</span>
-                        <span className="member-tag">Chủ phòng</span>
+                        <span className="member-tag">{t('featuresFull.spotlight1.mockHost')}</span>
                       </div>
                     </div>
                     <div className="group-member-tile">
                       <div className="member-video-mock peer-video">
                         <span className="material-symbols-outlined text-white/80 text-4xl">sentiment_satisfied</span>
-                        <span className="member-tag">Bạn bè</span>
+                        <span className="member-tag">{t('featuresFull.spotlight1.mockFriend')}</span>
                       </div>
                     </div>
                   </div>
                   <div className="group-bottom-bar">
-                    <span className="status-label">Khung: Deco 3 X 2</span>
-                    <button className="mini-shoot-btn">Đang đồng bộ...</button>
+                    <span className="status-label">{t('featuresFull.spotlight1.mockFrameLabel')}</span>
+                    <button className="mini-shoot-btn">{t('featuresFull.spotlight1.mockSyncing')}</button>
                   </div>
                 </div>
               </div>
@@ -279,16 +281,16 @@ export default function FeaturesPage() {
                         </div>
                         <div>
                           <div className="user-fullname">{featuredPost.authorName}</div>
-                          <div className="post-timestamp">Vừa đăng tải • Đã kiểm duyệt</div>
+                          <div className="post-timestamp">{t('featuresFull.spotlight2.postTimestamp')}</div>
                         </div>
                       </div>
-                      <Tag color="purple">Thịnh hành #1</Tag>
+                      <Tag color="purple">{t('featuresFull.spotlight2.trendingTag')}</Tag>
                     </div>
 
                     <div className="social-image-container">
                       <img
                         src={featuredPost.cover_image_url}
-                        alt="Ảnh photobooth thực tế"
+                        alt={t('featuresFull.spotlight2.postImgAlt')}
                         className="social-post-img"
                         onError={(e) => {
                           // Fallback nếu ảnh R2 cần load thay thế
@@ -308,15 +310,15 @@ export default function FeaturesPage() {
                     <div className="social-stats-row">
                       <div className="stat-item active">
                         <span className="material-symbols-outlined text-[18px]">favorite</span>
-                        <span>{featuredPost.likes_count} lượt thích</span>
+                        <span>{t('featuresFull.spotlight2.likes', { count: featuredPost.likes_count })}</span>
                       </div>
                       <div className="stat-item">
                         <span className="material-symbols-outlined text-[18px]">chat_bubble</span>
-                        <span>{featuredPost.comments_count} bình luận</span>
+                        <span>{t('featuresFull.spotlight2.comments', { count: featuredPost.comments_count })}</span>
                       </div>
                       <div className="stat-item">
                         <span className="material-symbols-outlined text-[18px]">visibility</span>
-                        <span>{featuredPost.views_count} lượt xem</span>
+                        <span>{t('featuresFull.spotlight2.views', { count: featuredPost.views_count })}</span>
                       </div>
                     </div>
 
@@ -326,8 +328,8 @@ export default function FeaturesPage() {
                         <span className="material-symbols-outlined text-secondary">insights</span>
                       </div>
                       <div className="analytics-text">
-                        <strong>Bảng Phân Tích Bài Viết (Post Analytics):</strong>
-                        <span>Theo dõi lượt tương tác, số người lưu và dùng chung khung ảnh.</span>
+                        <strong>{t('featuresFull.spotlight2.analyticsTitle')}</strong>
+                        <span>{t('featuresFull.spotlight2.analyticsDesc')}</span>
                       </div>
                     </div>
                   </div>
@@ -338,36 +340,36 @@ export default function FeaturesPage() {
             <div className="spotlight-info">
               <span className="spotlight-badge badge-social">
                 <span className="material-symbols-outlined text-[16px]">hub</span>
-                SOCIAL & CREATOR ECONOMY
+                {t('featuresFull.spotlight2.badge')}
               </span>
               <h2 className="spotlight-title">
-                Cộng Đồng Social & <br />
-                <span className="text-secondary">Đánh Giá Sáng Tạo</span>
+                {t('featuresFull.spotlight2.title1')} <br />
+                <span className="text-secondary">{t('featuresFull.spotlight2.title2')}</span>
               </h2>
               <p className="spotlight-desc">
-                Biến mỗi tấm ảnh photobooth thành tác phẩm truyền cảm hứng. Người dùng thoải mái chia sẻ, nhận phản hồi chất lượng từ cộng đồng, và khám phá Top xu hướng photobooth hot nhất.
+                {t('featuresFull.spotlight2.desc')}
               </p>
 
               <ul className="spotlight-features-list">
                 <li>
                   <span className="feature-check material-symbols-outlined text-pink-500">check_circle</span>
                   <div>
-                    <strong>Bảng Xếp Hạng & Top Xu Hướng:</strong>
-                    <p>Khám phá các thiết kế photobooth đạt điểm đánh giá cao và được yêu thích nhất toàn trang.</p>
+                    <strong>{t('featuresFull.spotlight2.item1Title')}</strong>
+                    <p>{t('featuresFull.spotlight2.item1Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined text-pink-500">check_circle</span>
                   <div>
-                    <strong>Chia Sẻ & Tái Sử Dụng Khung (Reuse Frame):</strong>
-                    <p>Thích bố cục của bạn bè? Chỉ với 1 click bạn có thể áp dụng ngay khung ảnh đó để chụp tác phẩm riêng.</p>
+                    <strong>{t('featuresFull.spotlight2.item2Title')}</strong>
+                    <p>{t('featuresFull.spotlight2.item2Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined text-pink-500">check_circle</span>
                   <div>
-                    <strong>Bảng Phân Tích Tương Tác Chi Tiết:</strong>
-                    <p>Theo dõi thời gian thực số lượt thích, bình luận, chia sẻ và biểu đồ tiếp cận bài đăng của bạn.</p>
+                    <strong>{t('featuresFull.spotlight2.item3Title')}</strong>
+                    <p>{t('featuresFull.spotlight2.item3Desc')}</p>
                   </div>
                 </li>
               </ul>
@@ -379,7 +381,7 @@ export default function FeaturesPage() {
                   className="btn-feature-primary"
                   onClick={() => navigate('/reviews')}
                 >
-                  Khám Phá Cộng Đồng Feed
+                  {t('featuresFull.spotlight2.ctaBtn')}
                 </Button>
               </div>
             </div>
@@ -392,37 +394,38 @@ export default function FeaturesPage() {
             <div className="spotlight-info">
               <span className="spotlight-badge badge-ai">
                 <span className="material-symbols-outlined text-[16px]">smart_toy</span>
-                AI COPILOT STUDIO
+                {t('featuresFull.spotlight3.badge')}
               </span>
               <h2 className="spotlight-title">
-                Trợ Lý AI Chatbox & <br />
-                <span className="text-secondary">Gợi Ý Khung Thông Minh</span>
+                {t('featuresFull.spotlight3.title1')} <br />
+                <span className="text-secondary">{t('featuresFull.spotlight3.title2')}</span>
               </h2>
               <p className="spotlight-desc">
-                Bạn phân vân không biết chọn style nào hay tạo dáng ra sao? 
-                <strong> KH AI Studio Assistant</strong> tích hợp trực tiếp hỗ trợ 24/7 để tư vấn phong cách, gợi ý góc chụp và phân tích số liệu xu hướng tức thì.
+                {t('featuresFull.spotlight3.descPrefix')}
+                <strong>{t('featuresFull.spotlight3.descStrong')}</strong>
+                {t('featuresFull.spotlight3.descSuffix')}
               </p>
 
               <ul className="spotlight-features-list">
                 <li>
                   <span className="feature-check material-symbols-outlined text-cyan-500">check_circle</span>
                   <div>
-                    <strong>Gợi Ý Tạo Dáng Theo Concept & Số Lượng Người:</strong>
-                    <p>Bộ ý tưởng pose tự nhiên cho cặp đôi, nhóm bạn sinh nhật hay chụp đơn cá tính.</p>
+                    <strong>{t('featuresFull.spotlight3.item1Title')}</strong>
+                    <p>{t('featuresFull.spotlight3.item1Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined text-cyan-500">check_circle</span>
                   <div>
-                    <strong>Phân Tích Dữ Liệu Khung Hot Nhất:</strong>
-                    <p>Truy vấn và gợi ý ngay các mẫu khung đang thịnh hành (Deco 3x2, Sweet Moments 4-Cut, Y2K Retro,...).</p>
+                    <strong>{t('featuresFull.spotlight3.item2Title')}</strong>
+                    <p>{t('featuresFull.spotlight3.item2Desc')}</p>
                   </div>
                 </li>
                 <li>
                   <span className="feature-check material-symbols-outlined text-cyan-500">check_circle</span>
                   <div>
-                    <strong>Lưu Trữ & Quản Lý Nhiều Phiên Chat:</strong>
-                    <p>Hỗ trợ tạo mới, đổi tên hoặc xem lại lịch sử các câu hỏi tư vấn mà không làm mất luồng trải nghiệm.</p>
+                    <strong>{t('featuresFull.spotlight3.item3Title')}</strong>
+                    <p>{t('featuresFull.spotlight3.item3Desc')}</p>
                   </div>
                 </li>
               </ul>
@@ -437,7 +440,7 @@ export default function FeaturesPage() {
                     if (aiBtn) aiBtn.click()
                   }}
                 >
-                  Mở Trợ Lý AI Chatbox Ngay
+                  {t('featuresFull.spotlight3.ctaBtn')}
                 </Button>
               </div>
             </div>
@@ -449,35 +452,35 @@ export default function FeaturesPage() {
                   <div className="ai-status">
                     <span className="ai-pulse-dot"></span>
                     <span className="font-bold">KH AI Studio Assistant</span>
-                    <Tag color="cyan">Trực tuyến</Tag>
+                    <Tag color="cyan">{t('featuresFull.spotlight3.mockOnline')}</Tag>
                   </div>
-                  <span className="text-xs text-slate-400">Hỗ trợ phiên chụp</span>
+                  <span className="text-xs text-slate-400">{t('featuresFull.spotlight3.mockSessionSupport')}</span>
                 </div>
 
                 <div className="ai-chat-body">
                   <div className="chat-bubble user-bubble">
-                    Cho mình hỏi nhóm 2 người chụp kỷ niệm nên chọn khung nào và dáng pose gì dễ thương?
+                    {t('featuresFull.spotlight3.mockUserMsg')}
                   </div>
 
                   <div className="chat-bubble ai-bubble">
                     <div className="ai-bubble-badge">
-                      <span className="material-symbols-outlined text-[16px]">magic_button</span> AI Gợi Ý
+                      <span className="material-symbols-outlined text-[16px]">magic_button</span> {t('featuresFull.spotlight3.mockAiBadge')}
                     </div>
-                    <p>Chào bạn! Đối với nhóm 2 người, hệ thống gợi ý cho bạn:</p>
+                    <p>{t('featuresFull.spotlight3.mockAiIntro')}</p>
                     <ul className="ai-suggestion-list">
-                      <li><strong>Khung phù hợp:</strong> Deco 3 X 2 hoặc Sweet Moments 4-Cut với tone màu pastel dịu nhẹ.</li>
-                      <li><strong>Kiểu pose 1:</strong> Tạo dáng nửa trái tim ghép đôi hoặc tựa lưng nhìn thẳng vào ống kính.</li>
-                      <li><strong>Kiểu pose 2:</strong> Người trước nghiêng đầu cười tươi, người sau giơ biểu tượng chữ V.</li>
+                      <li><strong>{t('featuresFull.spotlight3.mockAiItem1Label')}</strong> {t('featuresFull.spotlight3.mockAiItem1Text')}</li>
+                      <li><strong>{t('featuresFull.spotlight3.mockAiItem2Label')}</strong> {t('featuresFull.spotlight3.mockAiItem2Text')}</li>
+                      <li><strong>{t('featuresFull.spotlight3.mockAiItem3Label')}</strong> {t('featuresFull.spotlight3.mockAiItem3Text')}</li>
                     </ul>
                     <div className="ai-action-buttons">
-                      <button className="ai-chip">Áp dụng khung gợi ý</button>
-                      <button className="ai-chip secondary">Xem thêm dáng khác</button>
+                      <button className="ai-chip">{t('featuresFull.spotlight3.mockChip1')}</button>
+                      <button className="ai-chip secondary">{t('featuresFull.spotlight3.mockChip2')}</button>
                     </div>
                   </div>
                 </div>
 
                 <div className="ai-chat-footer">
-                  <div className="mock-input">Hỏi trợ lý AI về phong cách chụp, tạo dáng...</div>
+                  <div className="mock-input">{t('featuresFull.spotlight3.mockInput')}</div>
                   <button className="mock-send-btn">
                     <span className="material-symbols-outlined text-[18px]">send</span>
                   </button>
@@ -490,10 +493,10 @@ export default function FeaturesPage() {
         {/* COMPREHENSIVE PLATFORM TOOLS - 4 COLUMNS */}
         <section className="comprehensive-tools-section">
           <div className="section-pill-tag">
-            <span>HỆ SINH THÁI TOÀN DIỆN</span>
-            <h2>Mọi Công Cụ Bạn Cần Để Tỏa Sáng</h2>
+            <span>{t('featuresFull.tools.tag')}</span>
+            <h2>{t('featuresFull.tools.title')}</h2>
             <p className="text-slate-500 max-w-2xl mx-auto text-sm mt-1">
-              Được xây dựng chỉn chu từ trải nghiệm người dùng đến hệ thống bảo mật cấp doanh nghiệp.
+              {t('featuresFull.tools.desc')}
             </p>
           </div>
 
@@ -502,32 +505,32 @@ export default function FeaturesPage() {
               <div className="tool-icon bg-pink-100 text-pink-600">
                 <span className="material-symbols-outlined">dashboard_customize</span>
               </div>
-              <h3>Studio Frame Editor</h3>
-              <p>Tự do tùy biến mẫu khung theo gu riêng: thay đổi màu sắc, nhãn dán, độ bo viền và sắp xếp vị trí slot hình linh hoạt.</p>
+              <h3>{t('featuresFull.tools.card1Title')}</h3>
+              <p>{t('featuresFull.tools.card1Desc')}</p>
             </div>
 
             <div className="tool-card">
               <div className="tool-icon bg-sky-100 text-sky-600">
                 <span className="material-symbols-outlined">photo_library</span>
               </div>
-              <h3>Đa Dạng Định Dạng Output</h3>
-              <p>Tải về file ảnh chất lượng cao 300DPI sắc nét, kèm video tua nhanh quá trình hậu trường và file GIF nhấp nháy bắt mắt.</p>
+              <h3>{t('featuresFull.tools.card2Title')}</h3>
+              <p>{t('featuresFull.tools.card2Desc')}</p>
             </div>
 
             <div className="tool-card">
               <div className="tool-icon bg-purple-100 text-purple-600">
                 <span className="material-symbols-outlined">collections_bookmark</span>
               </div>
-              <h3>Bộ Sưu Tập Cá Nhân</h3>
-              <p>Lưu trữ an toàn các bức ảnh kỷ niệm yêu thích, tạo danh mục riêng biệt và xem lại mọi lúc trên nền tảng đám mây.</p>
+              <h3>{t('featuresFull.tools.card3Title')}</h3>
+              <p>{t('featuresFull.tools.card3Desc')}</p>
             </div>
 
             <div className="tool-card">
               <div className="tool-icon bg-emerald-100 text-emerald-600">
                 <span className="material-symbols-outlined">verified_user</span>
               </div>
-              <h3>Bảo Mật & Phân Quyền</h3>
-              <p>Đăng nhập Google an toàn, xác thực tài khoản chặt chẽ, cùng hệ thống kiểm duyệt và quản lý chuyên nghiệp.</p>
+              <h3>{t('featuresFull.tools.card4Title')}</h3>
+              <p>{t('featuresFull.tools.card4Desc')}</p>
             </div>
           </div>
         </section>
@@ -535,8 +538,8 @@ export default function FeaturesPage() {
         {/* BOTTOM CALL TO ACTION */}
         <section className="bottom-cta-banner">
           <div className="cta-content">
-            <h2>Sẵn Sàng Trải Nghiệm Studio Photobooth?</h2>
-            <p>Bắt đầu ngay hôm nay để lưu giữ những kỷ niệm tuyệt vời cùng người thân và bạn bè.</p>
+            <h2>{t('featuresFull.cta.title')}</h2>
+            <p>{t('featuresFull.cta.desc')}</p>
             <div className="cta-btn-group">
               <Button
                 type="primary"
@@ -544,14 +547,14 @@ export default function FeaturesPage() {
                 className="btn-start-large"
                 onClick={() => navigate('/capture')}
               >
-                Chụp Ảnh Ngay
+                {t('featuresFull.cta.startBtn')}
               </Button>
               <Button
                 size="large"
                 className="btn-guide-large"
                 onClick={() => navigate('/guide')}
               >
-                Xem Hướng Dẫn Chi Tiết
+                {t('featuresFull.cta.guideBtn')}
               </Button>
             </div>
           </div>

@@ -1,0 +1,611 @@
+{
+  "studioFull": {
+    "capturePage": {
+      "defaultCaption": "Just took a super cool photo set at KH BOOTH AI! 😎✨",
+      "customerError": "Could not retrieve customer information. Please sign in again.",
+      "uploadFailed": "Failed to save results",
+      "steps": {
+        "packageSelect": "Choose Frame",
+        "frameSelect": "Frame Style",
+        "capturing": "Capture",
+        "review": "Review",
+        "filter": "Edit & Stickers",
+        "result": "Get Results"
+      },
+      "shareError": "Unable to share your post. Please try again later.",
+      "loadingStudio": "Loading studio...",
+      "relogin": "Sign in again",
+      "preparingBooth": "Preparing your solo photo booth with the frame...",
+      "uploadingTitle": "UPLOADING...",
+      "uploadingDesc": "Please wait a moment while we save your photos, video, and GIF.",
+      "uploadErrorTitle": "UPLOAD ERROR",
+      "backAndRetry": "Go Back & Retry",
+      "resultReadyTitle": "YOUR RESULTS ARE READY!",
+      "resultSavedAll": "Photos, GIF, and behind-the-scenes video have been saved successfully.",
+      "resultSavedNoVideo": "Photos and GIF were saved. Your browser could not record the behind-the-scenes video.",
+      "finalPhotoAlt": "Final photo",
+      "finalPhotoLabel": "Final Photo",
+      "gifAlt": "Animated GIF",
+      "gifLabel": "GIF",
+      "btsVideoLabel": "BTS Video",
+      "shareModalTitle": "Share to Feed",
+      "shareOk": "Post",
+      "shareCancel": "Cancel",
+      "rateFrame": "Rate this Frame:",
+      "captionPlaceholder": "Write your thoughts about this photo...",
+      "cancelModalTitle": "Cancel this session?",
+      "cancelModalDesc": "If you go back, all captured photos and data from this session will be lost. Are you sure you want to cancel?",
+      "continueCapturing": "Continue Session",
+      "cancelAndBack": "Cancel & Go Back"
+    },
+    "step1": {
+      "defaultBackLabel": "Back to Home",
+      "defaultContinueLabel": "Continue: Choose Style (Step 2)",
+      "defaultHeading": "Step 1: Choose Frame Size",
+      "defaultDescription": "Search and choose the right frame layout for your solo shoot. Supports automatic Kiosk print export & Y2K Motion Live video.",
+      "categories": {
+        "all": "All Layouts",
+        "strip": "Photo Strips (1x4, 2x2)",
+        "grid": "Square / Grid Frames",
+        "large": "Large Frames (5-8 photos)"
+      },
+      "orientation": {
+        "vertical": "SIZE: VERTICAL",
+        "horizontal": "SIZE: HORIZONTAL",
+        "balanced": "SIZE: BALANCED"
+      },
+      "popularBadge": "POPULAR",
+      "shotsBadge": "{{count}} Shots",
+      "printPreviewLabel": "Actual Print Layout Preview",
+      "shotsSequence": "Shot count: {{count}} consecutive photos",
+      "photosCount": "{{count}} photos",
+      "packages": {
+        "2x2": {
+          "title": "Strip 2×2 (4 Slots)",
+          "subtitle": "Standard 4-slot photo grid"
+        },
+        "1x4": {
+          "title": "Strip 1×4 (4 Slots)",
+          "subtitle": "Classic vertical 4-slot Kiosk strip • 4 moments"
+        },
+        "3x2": {
+          "title": "Grid 3×2 (6 Slots)",
+          "subtitle": "Postcard-style 6-slot life diary grid"
+        },
+        "2x3": {
+          "title": "Grid 2×3 (6 Slots)",
+          "subtitle": "6-slot vertical grid • 6 photos"
+        },
+        "4x2": {
+          "title": "Grid 4×2 (8 Slots)",
+          "subtitle": "Spacious 8-slot horizontal grid"
+        },
+        "2x4": {
+          "title": "Grid 2×4 (8 Slots)",
+          "subtitle": "8-slot vertical grid for every moment"
+        },
+        "5_3_2": {
+          "title": "5-Slot Grid · 3-2 (5 Slots)",
+          "subtitle": "Balanced 5-slot staggered layout (3 top · 2 bottom)"
+        },
+        "5_2_3": {
+          "title": "5-Slot Grid · 2-3 (5 Slots)",
+          "subtitle": "Unique 5-slot staggered layout (2 top · 3 bottom)"
+        },
+        "7_4_3": {
+          "title": "7-Slot Grid · 4-3 (7 Slots)",
+          "subtitle": "7-slot staggered layout (4 top · 3 bottom) for groups"
+        },
+        "7_3_4": {
+          "title": "7-Slot Grid · 3-4 (7 Slots)",
+          "subtitle": "7-slot staggered layout (3 top · 4 bottom) for varied angles"
+        }
+      }
+    },
+    "step2": {
+      "tagAll": "All ({{count}})",
+      "loadError": "Could not load the frame list. Please try again.",
+      "loading": "Loading frame collection...",
+      "descMarvel": "Inspired by the bold aesthetic of the Marvel universe for a fearless, heroic vibe.",
+      "descMinimal": "Warm burnt-orange tones with classic film grain and gentle nostalgic light leaks.",
+      "descRetro": "Teal and golden vintage tones evoking timeless nostalgia.",
+      "descAnime": "Floating cherry blossom petals, soft pastel pinks, and charming kawaii illustrations.",
+      "descY2k": "Dreamy pink-and-blue Y2K hues bringing playful, youthful energy.",
+      "descDefault": "Exclusive high-resolution frame design optimized for true-color photobooth printing.",
+      "selectedBadge": "SELECTED",
+      "noRating": "No ratings",
+      "requiresTier": "Requires {{tier}}",
+      "unlockWithTier": "Unlock with {{tier}}",
+      "applied": "Applied",
+      "applyStyle": "Apply Style",
+      "defaultStripTitle": "Photo Strip",
+      "photosCount": "{{count}} photos"
+    },
+    "step3": {
+      "cameraError": "Cannot access camera. Please allow webcam permission and try again.",
+      "recordingFinishWarning": "Could not finalize behind-the-scenes video. Your photos and GIF are still saved.",
+      "recordingUnsupported": "This browser does not support behind-the-scenes video recording.",
+      "recordingStartError": "Could not start video recording in this browser.",
+      "reloadPage": "Reload Page",
+      "recBtsLabel": "REC BTS (RECORDING BEHIND THE SCENES)",
+      "currentShotBadge": "CURRENT SHOT: {{current}} / {{total}}",
+      "prepareShot": "Get ready for shot {{index}}",
+      "prepareNewPose": "✨ Strike a New Pose!",
+      "breakPoseHint": "3-second pose break",
+      "creatingStripTitle": "CREATING PHOTO STRIP & LIVE GIF...",
+      "creatingStripDesc": "Finalizing your best shots",
+      "autoCapturingMobile": "Auto-capturing...",
+      "startCaptureMobile": "Start Capture",
+      "connectingCameraMobile": "Connecting camera...",
+      "tipTitle": "Photo Tip",
+      "tipDesc": "Look directly at the camera lens instead of the screen for a natural, engaging gaze.",
+      "stripProgressTitle": "PHOTO STRIP PROGRESS",
+      "slotAlt": "Slot {{index}}",
+      "slotPlaceholder": "SLOT #{{index}}",
+      "startAutoCapture": "START AUTO CAPTURE",
+      "connectingCamera": "CONNECTING CAMERA...",
+      "autoCapturingDesktop": "AUTO-CAPTURING...",
+      "autoCaptureNoteBefore": "The booth will automatically take {{count}} consecutive photos with a ",
+      "autoCaptureNoteHighlight": "3-second break",
+      "autoCaptureNoteAfter": " between shots so you can strike a new pose!",
+      "shutterSoundLabel": "Shutter sound:",
+      "soundOn": "🔊 On",
+      "soundOff": "🔇 Off",
+      "connectedWebcamLabel": "Connected Webcam",
+      "statusReady": "Ready",
+      "statusConnecting": "Connecting"
+    },
+    "step4": {
+      "title": "Step 4: Review Photos",
+      "description": "Tap any photo to retake it. When you're happy with your shots, continue to post-production.",
+      "retakeAria": "Retake photo {{index}}",
+      "photoAlt": "Moment {{index}}",
+      "capturedBadge": "Captured",
+      "retakeButton": "Retake",
+      "retakeAllButton": "Retake All Shots",
+      "nextButton": "LOOKS GREAT! GO TO EDITING",
+      "retakeModalTitle": "Retake Photo #{{index}}",
+      "retakeModalDesc": "5-second countdown once you start",
+      "countingDown": "Counting down...",
+      "cancel": "Cancel",
+      "capturing": "Capturing...",
+      "startRetake5s": "Start 5s Countdown 📸"
+    },
+    "step5": {
+      "fontLoadError": "Could not load font {{fontFamily}} from Google Fonts.",
+      "fontLoadGenericError": "Could not load font. Please try again.",
+      "bgWorkerError": "Could not start background removal worker.",
+      "bgFetchError": "Could not load photo {{index}} for background removal.",
+      "bgRemoveError": "Could not remove background for this photo. Please try again.",
+      "bgInvalidFileError": "Please select an image file for the background.",
+      "customIconLabel": "Custom icon",
+      "iconAssetsError": "Could not load some icons. Please try again.",
+      "title": "Step 5: Photo Editing & Stickers",
+      "description": "Choose color filters, remove photo backgrounds, add custom messages, and decorate with your favorite stickers.",
+      "printPreviewBadge": "PRINT PREVIEW",
+      "frameLabel": "Frame: {{name}}",
+      "previewAria": "Photo frame preview",
+      "corners": {
+        "topLeft": "top-left corner",
+        "topRight": "top-right corner",
+        "bottomLeft": "bottom-left corner",
+        "bottomRight": "bottom-right corner"
+      },
+      "resizeFrameAria": "Drag {{corner}} to resize frame",
+      "contextMenu": {
+        "rotate180": "Rotate 180°",
+        "zoomIn": "Enlarge icon",
+        "zoomOut": "Shrink icon",
+        "duplicate": "Duplicate icon",
+        "delete": "Delete icon"
+      },
+      "resizeHint": "Drag any corner to resize; top edge stays fixed",
+      "fitFrame": "Fit Frame",
+      "previewHelper": "Select a sticker or text to rotate, drag to move, and resize.",
+      "filters": {
+        "sectionTitle": "Choose Photo Color Filter",
+        "sectionDesc": "Customize the color tone for your photos",
+        "selectedLabel": "Selected: {{name}}",
+        "items": {
+          "normal": "Normal",
+          "bright": "Bright",
+          "bw": "Black & White",
+          "sepia": "Sepia",
+          "warm": "Warm",
+          "cool": "Cool",
+          "vintage": "Vintage",
+          "cinematic": "Cinematic",
+          "pastel": "Pastel",
+          "vivid": "Vivid",
+          "rose": "Dreamy Rose",
+          "lavender": "Dreamy Lavender",
+          "peach": "Sunny Peach",
+          "mint": "Fresh Mint",
+          "film-fade": "Film Fade",
+          "blue-hour": "Blue Hour",
+          "candy": "Sweet Candy"
+        }
+      },
+      "bgRemoval": {
+        "sectionTitle": "Background Removal & Slot Backdrops",
+        "sectionDesc": "Customize subject and backdrop per photo",
+        "availableBadge": "On-device AI",
+        "unavailableBadge": "Unavailable",
+        "guide": "Remove the background of each slot individually, then pick a custom color or backdrop image. Original photos remain untouched.",
+        "applyColorLabel": "Backdrop Color",
+        "applyColorAllAria": "Background color applied to all slots",
+        "applyColorAllBtn": "Apply Color to All",
+        "removingAll": "Removing {{percent}}%",
+        "removeAllBtn": "Remove All Backgrounds",
+        "processingProgress": "Processing photo {{current}}/{{total}}",
+        "progressAria": "Remove all backgrounds progress",
+        "slotTitle": "Photo {{index}}",
+        "slotProcessing": "AI is processing photo...",
+        "slotRemoved": "Background removed",
+        "slotOriginal": "Using original background",
+        "slotBgAlt": "Slot {{index}} background image",
+        "colorLabel": "Color",
+        "slotColorAria": "Photo {{index}} background color",
+        "changeBgImage": "Change Backdrop",
+        "addBgImage": "Add Backdrop",
+        "chooseBgImageAria": "Choose background image for slot {{index}}",
+        "removeBgImage": "Remove Backdrop",
+        "originalBtn": "Original",
+        "processingBtn": "Processing...",
+        "removeBtn": "Remove BG",
+        "notSupported": "This feature is not available for the current capture mode or frame."
+      },
+      "stickers": {
+        "sectionTitle": "Icon & Sticker Studio",
+        "sectionDesc": "Pick built-in stickers or create your own icon",
+        "countBadge": "{{count}} items",
+        "customTab": "Custom",
+        "styles": {
+          "retro-groovy": {
+            "label": "Retro Groovy",
+            "badge": "Y2K & 70s Vibe",
+            "desc": "Vibrant retro vibes with daisies, peace signs, disco balls, and playful colors"
+          },
+          "isometric": {
+            "label": "Isometric",
+            "badge": "3D Isometric",
+            "desc": "3D isometric cubes, architecture, gaming, and technical graphics"
+          },
+          "hand-drawn": {
+            "label": "Hand-Drawn",
+            "badge": "Hand-Drawn & Doodle",
+            "desc": "Charming rustic crayon sketches and notebook-style doodles"
+          },
+          "3d-depth": {
+            "label": "3D Depth",
+            "badge": "Depth & Glossy",
+            "desc": "Soft-shadowed 3D glossy icons with vivid depth and lighting"
+          }
+        },
+        "searchPlaceholder": "Search icons in {{style}}...",
+        "searchBtn": "Search",
+        "resetBtn": "Reset",
+        "scrollListAria": "Scrollable icon list",
+        "searching": "Searching stickers...",
+        "loadingPack": "Loading icon pack...",
+        "retryBtn": "Retry",
+        "emptySearch": "No matching icons found. Try keywords like \"flower\", \"heart\", \"star\"...",
+        "custom": {
+          "removingBg": "AI is removing background...",
+          "processingDetails": "Refining image details",
+          "uploadTitle": "Drag & drop an image or click to upload",
+          "uploadDesc": "Background will be removed automatically by AI",
+          "outlineHeader": "✏️ Customize icon outline before adding",
+          "outlineColor": "Outline color:",
+          "customColorTitle": "Pick custom color",
+          "outlineWidth": "Outline width:",
+          "cancelBtn": "❌ Cancel",
+          "addBtn": "✅ Add Icon to Photo"
+        },
+        "controls": {
+          "editing": "✨ Editing icon:",
+          "deselect": "Deselect ✕",
+          "rotationLabel": "Rotation:",
+          "rotateLeftTitle": "Rotate counter-clockwise 15°",
+          "rotateRightTitle": "Rotate clockwise 15°",
+          "sizeLabel": "Size:",
+          "zoomOutTitle": "Zoom out",
+          "zoomInTitle": "Zoom in",
+          "rotate180Title": "Rotate 180°",
+          "resetAngleTitle": "Reset rotation to 0°",
+          "resetAngleBtn": "0° Reset",
+          "duplicateBtn": "📋 Duplicate",
+          "deleteBtn": "🗑️ Delete"
+        },
+        "summary": "📌 {{count}} items — Drag to move, click to rotate and resize",
+        "clearAll": "Clear all"
+      },
+      "text": {
+        "sectionTitle": "Add Keepsake Text",
+        "drafting": "Drafting: {{text}}",
+        "sectionDesc": "Add a message, memorable date, and pick a font style",
+        "contentLabel": "Message",
+        "placeholder": "e.g., Best memories together...",
+        "contentAria": "Text content on photo",
+        "colorTitle": "Pick text color",
+        "colorLabel": "Text color",
+        "colorAria": "Text color",
+        "hint": "Add a signature, note, or special date",
+        "chooseFont": "Choose Font",
+        "chooseFontHint": "Click a font to load and preview",
+        "fontCategoryAll": "All",
+        "fontSearchPlaceholder": "Search fonts, e.g. Pacifico, Be Vietnam Pro...",
+        "fontSearchAria": "Search Google Fonts",
+        "noFonts": "No fonts found in this list.",
+        "tryLoadGoogleFont": "Try loading “{{name}}” from Google Fonts",
+        "defaultFontName": "font name",
+        "selectedFontLabel": "Selected",
+        "fontWeightAria": "Font weight",
+        "weights": {
+          "light": "Regular",
+          "medium": "Medium",
+          "semibold": "Semi-bold",
+          "bold": "Bold",
+          "extrabold": "Extra-bold"
+        },
+        "loadingFont": "Loading font...",
+        "addBtn": "＋ Add Text to Photo"
+      },
+      "backBtn": "GO BACK",
+      "finishBtn": "FINISH & EXPORT PHOTO"
+    }
+  },
+  "aiAssistant": {
+    "quickPrompts": {
+      "solo4Label": "4-photo solo frame",
+      "solo4Prompt": "Which frame works best for a 4-photo solo shoot?",
+      "grid6Label": "6-photo frame",
+      "grid6Prompt": "Suggest a frame for 6 photos",
+      "mostLikedLabel": "Most liked posts",
+      "mostLikedPrompt": "Which post has the most likes?",
+      "mostUsedLabel": "Most used frames",
+      "mostUsedPrompt": "Which frame is used the most?"
+    },
+    "defaultAuthor": "KH Booth Member",
+    "tipBadge": "💡 TIP",
+    "welcomeFull": "Hi! I'm KH AI Studio. I can recommend frames by photo count, share layout dimensions, and highlight top-engaged community posts.",
+    "welcomeShort": "Hi! I'm KH AI Studio. Ask me anything to get started!",
+    "historyClearedGreeting": "All chat history has been cleared. You can start a new conversation!",
+    "handoffSessionTitle": "Admin Support Request",
+    "createSessionError": "Unable to create chat session",
+    "loginToContactAdmin": "Please sign in to connect with an Admin",
+    "handoffDefaultReason": "Customer requested support",
+    "handoffButtonReason": "Customer clicked Contact Admin",
+    "handoffSuccess": "Admin support request sent successfully!",
+    "handoffError": "Unable to connect to Admin right now",
+    "cancelHandoffInfo": "Resumed chatting with AI",
+    "cancelHandoffError": "Unable to cancel Admin request",
+    "newSessionTitle": "New conversation",
+    "sessionDeleted": "Conversation deleted",
+    "sessionDeleteError": "Unable to delete conversation",
+    "allHistoryDeleted": "All chat history cleared",
+    "allHistoryDeleteError": "Unable to clear chat history",
+    "messageDeleted": "Message deleted",
+    "postLoadError": "I couldn't load the review feed yet. Please refresh the data and ask again.",
+    "postEmpty": "There are no review posts in the feed to analyze yet.",
+    "postRankingIntro": "Among the {{count}} most recent posts in the feed, here are the top posts by metric:",
+    "postRankingNote": "Statistics are based on current counters and are not a time-weighted trending chart.",
+    "processedByAi": "Powered by AI: {{provider}}{{model}}",
+    "emptyReplyError": "No response received from AI",
+    "timeoutError": "AI response timed out. Please try again!",
+    "connectionError": "Unable to reach the AI Assistant. Please check your internet connection or try again later!",
+    "connectionErrorNote": "AI Assistant connection error",
+    "panelAria": "KH AI Studio assistant",
+    "presence": "AI Stylist & Photobooth Copilot · Online",
+    "contactAdminTitle": "Chat with support staff (Admin)",
+    "contactAdminAria": "Contact support staff",
+    "newChatTitle": "New conversation",
+    "backToChatTitle": "Back to conversation",
+    "openHistoryTitle": "Open chat history",
+    "expandLabelChat": "Chat",
+    "expandLabelHistory": "History",
+    "closeChatTitle": "Close chat",
+    "newChatBtn": "New Chat",
+    "untitledSession": "Conversation",
+    "modeAdmin": "Admin",
+    "modeWaitingAdmin": "Waiting",
+    "modeResolved": "Resolved",
+    "modeAi": "AI",
+    "deleteSessionTitle": "Delete conversation",
+    "emptyHistory": "No conversation history yet",
+    "loginToSync": "Sign in to sync your chat history",
+    "loginNow": "Sign in now",
+    "clearAllHistoryBtn": "Clear all history",
+    "contextBarTitle": "FRAME & REVIEW INSIGHTS",
+    "refreshDataTitle": "Refresh data",
+    "adminSupportLabel": "Support Admin",
+    "chatWithAdminBtn": "Chat with Admin",
+    "continueWithAiBtn": "Continue with AI",
+    "recommendedBadge": "TOP PICK",
+    "slotsCount": "{{count}} photos",
+    "sizeNotUpdated": "Dimensions unavailable",
+    "ratingsCount": "{{count}} ratings",
+    "usageCount": "{{count}} uses",
+    "selectFrameAria": "Select frame {{name}}",
+    "selectFrameTitle": "Select frame",
+    "postImageAlt": "Review post image",
+    "defaultPostCaption": "KH Booth community review post",
+    "metrics": {
+      "views": "views",
+      "comments": "comments",
+      "likes": "likes"
+    },
+    "metricHeadings": {
+      "views": "Views",
+      "comments": "Comments",
+      "likes": "Likes"
+    },
+    "deleteMessageMenu": "Delete message",
+    "messageOptionsTitle": "Message options",
+    "thinking": "AI is thinking and analyzing your request...",
+    "quickPromptsAria": "Suggested questions",
+    "waitingAdminBanner": "Connecting to Admin... Please wait",
+    "adminActiveBanner": "An Admin is assisting you live",
+    "resolvedBanner": "Your support session with Admin is complete",
+    "newChatShort": "+ New chat",
+    "inputPlaceholder": "Ask about frames, photo counts, layouts...",
+    "inputAria": "Ask KH AI Studio a question",
+    "sendAria": "Send message",
+    "sendTitle": "Send",
+    "footerConnected": "Connected to studio data",
+    "clearAllModalTitle": "Clear all chat history?",
+    "clearAllModalOk": "Clear all",
+    "clearAllModalCancel": "Cancel",
+    "clearAllModalDesc": "Are you sure you want to delete all conversation history? This will permanently erase all messages on your account.",
+    "launcherAria": "Open KH AI Studio",
+    "launcherTitle": "Ask KH AI Studio",
+    "launcherLabel": "Ask KH AI"
+  },
+  "captureExtra": {
+    "composer": {
+      "invalidLayout": "Frame \"{{name}}\" does not have a valid layout_config",
+      "noSlots": "Frame \"{{name}}\" has no slots",
+      "debugSummary": "{{photos}} photos - {{slots}} slots - {{width}}x{{height}}",
+      "overlayLoadError": "Unable to load the frame overlay image. Error: {{error}}. Please check your connection or image URL: {{url}}",
+      "missingImageUrl": "This frame has no overlay image (empty image_url), so it cannot be composed.",
+      "composeFailed": "Failed to compose photo",
+      "retryFromStart": "Please try again from the beginning",
+      "rendering": "Rendering final photo...",
+      "stickerAria": "Decoration {{label}}",
+      "rotateDragTitle": "Drag in a circle to rotate 360°",
+      "rotate180Title": "Rotate 180°",
+      "zoomOutTitle": "Zoom out",
+      "zoomInTitle": "Zoom in",
+      "duplicateTitle": "Duplicate",
+      "deleteTitle": "Delete"
+    },
+    "cameraLegacy": {
+      "cameraError": "Cannot access camera. Please allow browser camera permission and try again.",
+      "backToStyle": "← Back to style selection",
+      "changeFrame": "Change Frame",
+      "mirrorTitle": "Flip horizontally (mirror)",
+      "mirrorLabel": "🪞 Mirror: {{status}}",
+      "mirrorOn": "On",
+      "mirrorOff": "Off",
+      "timerLabel": "⏱️ Timer:",
+      "startingCamera": "Starting camera...",
+      "capturingStatus": "Capturing photo {{current}} / {{total}}",
+      "readyStatus": "Ready ({{total}} photos)",
+      "capturedTitle": "Captured Photos ({{count}}/{{total}})",
+      "shotAlt": "Shot {{index}}",
+      "countingDownBtn": "📸 Counting down for photo {{current}}/{{total}}...",
+      "startCaptureBtn": "START CAPTURING",
+      "retakeAllBtn": "RETAKE ALL",
+      "autoProceedHint": "The screen will automatically proceed to Review & Slot Arrangement after taking {{total}} photos."
+    },
+    "resultLegacy": {
+      "saveError": "Failed to save photo to the server. Your photo has been downloaded to your device!",
+      "title": "Step 6: Get Your Keepsake Photo & QR Code 🎁",
+      "subtitle": "Scan the QR code to save the photo to your phone or tap Download immediately",
+      "mobilePreview": "✨ Mobile device preview",
+      "scanQrTitle": "Scan QR to download now",
+      "scanQrHint": "Use your smartphone Camera app",
+      "savingBtn": "⏳ Saving photo to server...",
+      "downloadAndSaveBtn": "⬇️ DOWNLOAD PNG & SAVE TO HISTORY",
+      "savedSuccess": "✅ Photo saved to your history successfully!",
+      "shareTokenLabel": "Share Token: {{token}}",
+      "downloadAgainBtn": "⬇️ Download PNG Again",
+      "newSessionBtn": "🔄 Start a New Session"
+    },
+    "postProductionStore": {
+      "openDbError": "Unable to open post-production storage",
+      "missingMediaError": "Some saved post-production photos are missing and cannot be fully restored",
+      "readMediaError": "Unable to read saved post-production photos",
+      "readSessionError": "Unable to read saved post-production session",
+      "saveSessionError": "Unable to save post-production progress",
+      "saveAbortedError": "Saving post-production progress was aborted",
+      "deleteSessionError": "Unable to delete saved post-production progress",
+      "deleteAbortedError": "Deleting post-production progress was aborted",
+      "quotaExceededError": "Not enough storage space on this device to save the post-production draft",
+      "readTempImageError": "Unable to read temporary image for saving ({{status}})"
+    }
+  },
+  "frameMeta": {
+    "custom": "Custom",
+    "ratios": {
+      "1x4": {
+        "label": "1×4 Strip (4 vertical slots)",
+        "shortLabel": "1×4 (4 slots)"
+      },
+      "2x2": {
+        "label": "2×2 Grid (4 square slots)",
+        "shortLabel": "2×2 (4 slots)"
+      },
+      "2x3": {
+        "label": "2×3 Grid (6 vertical slots)",
+        "shortLabel": "2×3 (6 slots)"
+      },
+      "3x2": {
+        "label": "3×2 Grid (6 horizontal slots)",
+        "shortLabel": "3×2 (6 slots)"
+      },
+      "3x3": {
+        "label": "3×3 Grid (9 slots)",
+        "shortLabel": "3×3 (9 slots)"
+      },
+      "2x4": {
+        "label": "2×4 Grid (8 vertical slots)",
+        "shortLabel": "2×4 (8 slots)"
+      },
+      "4x2": {
+        "label": "4×2 Grid (8 horizontal slots)",
+        "shortLabel": "4×2 (8 slots)"
+      },
+      "2x4_vertical": {
+        "label": "2×4 Vertical Grid (8 slots)",
+        "shortLabel": "2×4 vertical"
+      },
+      "2x4_horizontal": {
+        "label": "2×4 Horizontal Grid (8 slots)",
+        "shortLabel": "2×4 horizontal"
+      },
+      "5_3_2": {
+        "label": "5 slots · 3 top 2 bottom (5_3_2)",
+        "shortLabel": "5 slots (3-2)"
+      },
+      "5_2_3": {
+        "label": "5 slots · 2 top 3 bottom (5_2_3)",
+        "shortLabel": "5 slots (2-3)"
+      },
+      "7_4_3": {
+        "label": "7 slots · 4 top 3 bottom (7_4_3)",
+        "shortLabel": "7 slots (4-3)"
+      },
+      "7_3_4": {
+        "label": "7 slots · 3 top 4 bottom (7_3_4)",
+        "shortLabel": "7 slots (3-4)"
+      }
+    },
+    "presets": {
+      "1x4": "1×4 Strip (Vertical)",
+      "1x3": "1×3 Strip (Vertical)",
+      "2x2": "2×2 Grid (Square)",
+      "5_3_2": "5 Slots (3 top · 2 bottom)",
+      "5_2_3": "5 Slots (2 top · 3 bottom)",
+      "2x3": "2×3 Grid (2 cols × 3 rows)",
+      "3x2": "3×2 Grid (3 cols × 2 rows)",
+      "7_4_3": "7 Slots (4 top · 3 bottom)",
+      "7_3_4": "7 Slots (3 top · 4 bottom)",
+      "4x2": "4×2 Grid (4 cols × 2 rows)",
+      "2x4": "2×4 Grid (2 cols × 4 rows)",
+      "1x1": "Single Slot (Polaroid / Full)"
+    },
+    "autoPrepare": {
+      "markerColors": {
+        "white": "White (#FFFFFF)",
+        "green": "Green (#00FF00)",
+        "magenta": "Magenta (#FF00FF)",
+        "blue": "Blue (#0000FF)"
+      },
+      "loadImageError": "Unable to load image from URL: {{url}}",
+      "noSlotsWarning": "No photo slots were automatically detected. Try selecting a different marker color or applying a Preset.",
+      "coveredSlotWarning": "Slot at ({{x}}, {{y}}) is {{percent}}% overlapped by design elements: the overlap will be preserved on top of the photo.",
+      "exportPngError": "Unable to export PNG from canvas"
+    }
+  }
+}

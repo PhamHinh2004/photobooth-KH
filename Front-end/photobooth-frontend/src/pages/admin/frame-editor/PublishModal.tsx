@@ -4,7 +4,12 @@ import { CheckCircleFilled, ExclamationCircleFilled, CloseCircleFilled } from '@
 import { typeStylesAdminApi, type TypeStyle } from '@/api/type-styles.admin.api';
 import { useEditorStore } from './editor.store';
 import { getSlots, validateDoc } from './exportFrame';
-import { ASPECT_RATIO_OPTIONS } from './types';
+import {
+  getAspectRatioMeta,
+  getAspectRatioSelectOptions,
+  normalizeAspectRatio,
+  suggestAspectRatioFromLayout,
+} from '@/types/frame-aspect-ratio';
 
 export interface PublishValues {
   name: string;
@@ -31,20 +36,29 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
   const [sessionType, setSessionType] = useState<PublishValues['sessionType']>('both');
   const [requiredTier, setRequiredTier] = useState<'free' | 'plus' | 'pro'>('free');
   const [typeStyleId, setTypeStyleId] = useState<string | undefined>();
-  const [aspectRatio, setAspectRatio] = useState<string | undefined>(currentAspectRatio || '1x4');
+  const [aspectRatio, setAspectRatio] = useState<string | undefined>(
+    normalizeAspectRatio(currentAspectRatio) || '1x4',
+  );
   const [isBookingOnly, setIsBookingOnly] = useState<boolean>(false);
   const [typeStyles, setTypeStyles] = useState<TypeStyle[]>([]);
 
   useEffect(() => {
     if (!open) return;
-    if (currentAspectRatio) {
-      setAspectRatio(currentAspectRatio);
-    }
+    const slots = getSlots(doc);
+    const normalizedCurrent = normalizeAspectRatio(currentAspectRatio);
+    const currentMeta = getAspectRatioMeta(normalizedCurrent);
+    const matchesSlotCount = !currentMeta || currentMeta.slotCount === slots.length;
+
+    setAspectRatio(
+      normalizedCurrent && matchesSlotCount
+        ? normalizedCurrent
+        : suggestAspectRatioFromLayout(doc.canvas.width, doc.canvas.height, slots),
+    );
     typeStylesAdminApi
       .getStats()
       .then((res) => setTypeStyles(res.items))
       .catch(() => setTypeStyles([]));
-  }, [open, currentAspectRatio]);
+  }, [open, currentAspectRatio, doc]);
 
 
   const { errors, warnings } = useMemo(() => validateDoc(doc), [doc]);
@@ -57,7 +71,16 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
       open={open}
       title={<span className="font-bold text-lg">Xuất bản Frame lên Kiosk</span>}
       onCancel={onCancel}
-      onOk={() => onSubmit({ name: frameName.trim(), sessionType, requiredTier, typeStyleId, aspectRatio, isBookingOnly })}
+      onOk={() =>
+        onSubmit({
+          name: frameName.trim(),
+          sessionType,
+          requiredTier,
+          typeStyleId,
+          aspectRatio: normalizeAspectRatio(aspectRatio) || aspectRatio,
+          isBookingOnly,
+        })
+      }
       okText="Xuất bản"
       cancelText="Huỷ"
       confirmLoading={publishing}
@@ -127,7 +150,7 @@ const PublishModal: React.FC<Props> = ({ open, publishing, onCancel, onSubmit })
             allowClear
             placeholder="Không chỉ định (kích thước tuỳ chỉnh)"
             className="w-full"
-            options={ASPECT_RATIO_OPTIONS.map((a) => ({ value: a, label: a }))}
+            options={getAspectRatioSelectOptions({ includeLegacy2x4: true, include3x3: true })}
           />
           <p className="text-[11px] text-gray-400 mt-1">
             Chọn nếu muốn frame xuất hiện trong danh sách lọc theo aspect ratio ở kiosk.

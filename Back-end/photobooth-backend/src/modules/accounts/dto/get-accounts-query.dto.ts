@@ -1,5 +1,6 @@
 import { Type, Transform } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { TransformOptionalBoolean } from '../../../common/transformers/boolean.transform';
 import { Role } from '../../../common/enums/role.enum';
 
 export class GetAccountsQueryDto {
@@ -26,11 +27,7 @@ export class GetAccountsQueryDto {
   role?: Role;
 
   @IsOptional()
-  @Transform(({ value }) => {
-    if (value === 'true' || value === true) return true;
-    if (value === 'false' || value === false) return false;
-    return undefined;
-  })
+  @TransformOptionalBoolean(true)
   @IsBoolean()
   isActive?: boolean;
 

@@ -25,6 +25,7 @@ import { Account } from '../accounts/entities/account.entity';
 import { SessionResult } from '../session-results/entities/session-result.entity';
 import { DriveExport, DriveExportStatus } from '../drive-exports/entities/drive-export.entity';
 import { Role } from '../../common/enums/role.enum';
+import { RequestLang } from '../../common/request-lang.util';
 import { ConfigService } from '@nestjs/config';
 import { RedisLockService } from '../redis/redis-lock.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
@@ -196,7 +197,10 @@ export class BookingsService {
    * Lấy danh sách các khung giờ bận và đang giữ chỗ trong một ngày (Occupied Slots)
    * Phục vụ cho giao diện Calendar hiển thị mốc giờ trống / bận / đang giữ chỗ
    */
-  async getOccupiedSlots(dateStr: string): Promise<Array<{
+  async getOccupiedSlots(
+    dateStr: string,
+    lang: RequestLang = 'vi',
+  ): Promise<Array<{
     id: string;
     start_at: Date;
     end_at: Date;
@@ -210,8 +214,13 @@ export class BookingsService {
     label: string;
     expires_at?: Date;
   }>> {
+    const isEn = lang === 'en';
     if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      throw new BadRequestException('Ngày cần kiểm tra không hợp lệ (định dạng YYYY-MM-DD)');
+      throw new BadRequestException(
+        isEn
+          ? 'Invalid date format (expected YYYY-MM-DD)'
+          : 'Ngày cần kiểm tra không hợp lệ (định dạng YYYY-MM-DD)',
+      );
     }
 
     // Biên ngày cố định theo giờ Việt Nam (UTC+7)
@@ -288,24 +297,41 @@ export class BookingsService {
         blocked_start_time: blockedStartTime,
         blocked_end_time: blockedEndTime,
         status: isHolding ? 'holding' : 'booked',
-        label: isHolding ? 'Đang giữ chỗ trong 15p' : 'Đã có khách đặt',
+        label: isHolding
+          ? isEn
+            ? '15-min hold'
+            : 'Đang giữ chỗ trong 15p'
+          : isEn
+            ? 'Booked'
+            : 'Đã có khách đặt',
         expires_at: isHolding ? b.expires_at : undefined,
       };
     });
   }
 
-  async checkAvailability(start_at: string, end_at: string): Promise<{ isAvailable: boolean; message: string }> {
+  async checkAvailability(
+    start_at: string,
+    end_at: string,
+    lang: RequestLang = 'vi',
+  ): Promise<{ isAvailable: boolean; message: string }> {
+    const isEn = lang === 'en';
     const startAt = new Date(start_at);
     const endAt = new Date(end_at);
 
     if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt <= startAt) {
-      throw new BadRequestException('Thời gian bắt đầu hoặc kết thúc không hợp lệ');
+      throw new BadRequestException(
+        isEn
+          ? 'Invalid start or end time'
+          : 'Thời gian bắt đầu hoặc kết thúc không hợp lệ',
+      );
     }
 
     if (startAt.getTime() < Date.now() + 2 * 3600 * 1000) {
       return {
         isAvailable: false,
-        message: 'Vui lòng đặt lịch trước ít nhất 2 giờ so với thời điểm hiện tại',
+        message: isEn
+          ? 'Please book at least 2 hours in advance'
+          : 'Vui lòng đặt lịch trước ít nhất 2 giờ so với thời điểm hiện tại',
       };
     }
 
@@ -317,8 +343,12 @@ export class BookingsService {
     return {
       isAvailable: !isBusy,
       message: isBusy
-        ? 'Khung giờ này (kèm 90 phút setup trước và 30 phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.'
-        : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
+        ? isEn
+          ? 'This time slot (including 90-minute pre-setup and 30-minute cleanup buffers) is already booked. Please select another slot.'
+          : 'Khung giờ này (kèm 90 phút setup trước và 30 phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.'
+        : isEn
+          ? 'This time slot is completely available for booking.'
+          : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
     };
   }
 
@@ -1960,7 +1990,7 @@ export class BookingsService {
     if (activeProvider === 'sepay' && this.sePayService) {
       const cfg = this.sePayService.getConfigSummary();
       const bookingOverride = Number(
-        this.configService.get<number>('sepay.bookingAmountOverride', 1000),
+        this.configService.get<number>('sepay.bookingAmountOverride', 0),
       );
       merchant = {
         provider: `SePay VietQR (${cfg.bankCode})`,
@@ -2112,7 +2142,7 @@ export class BookingsService {
   }
 
   /**
-   * Helper: Tính phí di chuyển theo quận/huyện
+   * Helper: Tính phí di chuyển theo tỉnh/thành & quận/huyện (khớp 100% với Frontend)
    */
   private computeTravelFee(district?: string, city?: string): number {
     if (!district && !city) return 0;
@@ -2120,14 +2150,18 @@ export class BookingsService {
     const normalizedCity = (city || '').toLowerCase();
     const normalizedDistrict = (district || '').toLowerCase();
 
-    // 1. Trụ sở chính TP. Hồ Chí Minh -> Miễn phí
+    // 1. Trụ sở chính TP. Hồ Chí Minh (nội thành miễn phí, huyện ngoại thành xa +200.000đ)
     if (normalizedCity.includes('hồ chí minh') || normalizedCity.includes('hcm')) {
+      const outerHcmDistricts = ['củ chi', 'cần giờ', 'hóc môn', 'bình chánh', 'nhà bè'];
+      if (outerHcmDistricts.some((d) => normalizedDistrict.includes(d))) {
+        return 200000;
+      }
       return 0;
     }
 
     // 2. Các tỉnh lân cận miền Nam (Bình Dương, Đồng Nai, Long An, Bà Rịa - Vũng Tàu, Tây Ninh, Tiền Giang)
     const nearby = [
-      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang'
+      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang',
     ];
     if (nearby.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
       return 500000;
@@ -2136,7 +2170,9 @@ export class BookingsService {
     // 3. Hà Nội và các tỉnh Miền Bắc / Bắc Trung Bộ
     const north = [
       'hà nội', 'hải phòng', 'quảng ninh', 'bắc ninh', 'hà nam', 'hải dương', 'hưng yên',
-      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh'
+      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh',
+      'hà giang', 'cao bằng', 'bắc kạn', 'tuyên quang', 'lào cai', 'yên bái', 'thái nguyên',
+      'lạng sơn', 'bắc giang', 'phú thọ', 'điện biên', 'lai châu', 'sơn la', 'hòa bình',
     ];
     if (north.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
       return 1500000;

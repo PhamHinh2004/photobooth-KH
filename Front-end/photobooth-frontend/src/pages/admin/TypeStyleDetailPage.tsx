@@ -13,6 +13,7 @@ import {
   TrophyOutlined,
 } from '@ant-design/icons';
 import { FrameItem, typeStylesAdminApi } from '@/api/type-styles.admin.api';
+import { getAspectRatioLabel } from '@/types/frame-aspect-ratio';
 
 const sessionLabel: Record<string, string> = { single: 'Cá nhân', group: 'Nhóm', both: 'Cả hai' };
 const sessionColor: Record<string, string> = {
@@ -205,7 +206,7 @@ const TypeStyleDetailPage = () => {
             title="Theo bố cục (aspect ratio)"
             data={stats.by_aspect_ratio}
             total={stats.frame_count}
-            labelOf={(k) => (k === 'unknown' ? 'Không xác định' : k)}
+            labelOf={(k) => (k === 'unknown' ? 'Không xác định' : getAspectRatioLabel(k))}
           />
           <div className="bg-gradient-to-br from-[#1a1a2e] to-[#16213e] p-5 rounded-2xl shadow-sm text-white relative overflow-hidden">
             <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-[#e94560]/20 rounded-full blur-2xl" />
@@ -279,7 +280,9 @@ const TypeStyleDetailPage = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-3 text-sm font-bold text-gray-700">{f.aspect_ratio || '-'}</td>
+                      <td className="px-6 py-3 text-sm font-bold text-gray-700">
+                        {f.aspect_ratio ? getAspectRatioLabel(f.aspect_ratio) : '-'}
+                      </td>
                       <td className="px-6 py-3">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-700">
                           <span className={`w-2 h-2 rounded-full ${sessionColor[f.session_type_supported]}`} />
@@ -364,7 +367,9 @@ const TypeStyleDetailPage = () => {
                     className="w-full h-28 object-contain rounded-lg bg-gray-50"
                   />
                   <div className="text-xs font-bold text-gray-800 mt-2 truncate">{f.name}</div>
-                  <div className="text-[10px] text-gray-400">{f.aspect_ratio || '-'} · {f.usage_count} lượt</div>
+                  <div className="text-[10px] text-gray-400">
+                    {f.aspect_ratio ? getAspectRatioLabel(f.aspect_ratio) : '-'} · {f.usage_count} lượt
+                  </div>
                 </button>
               );
             })}

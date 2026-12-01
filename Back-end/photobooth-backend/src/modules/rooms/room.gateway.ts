@@ -307,6 +307,16 @@ export class RoomGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.server.to(`shared:${payload.roomId}`).emit('shared:op_applied', payload);
   }
 
+  @OnEvent('room.shared_edit_expired')
+  onSharedEditExpired(payload: { roomId: string; editEndsAt: string; serverNow: string }) {
+    this.server.to(`room:${payload.roomId}`).emit('room:shared_edit_expired', payload);
+  }
+
+  @OnEvent('room.voice_ended')
+  onVoiceEnded(payload: { roomId: string; reason: string; endedAt: string }) {
+    this.server.to(`room:${payload.roomId}`).emit('room:voice_ended', payload);
+  }
+
   private requireAccountId(client: Socket) {
     const accountId = (client.data as RoomSocketData).user?.sub;
     if (typeof accountId !== 'string' || !accountId) {

@@ -1,11 +1,14 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, message } from 'antd';
+import i18n from '@/i18n';
 import { ApiError, roomsApi } from '../api/rooms.api';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { RoomStatus } from '../types';
 
 export default function GroupJoinPage() {
+  const { t } = useTranslation();
   const { code } = useParams();
   const navigate = useNavigate();
   const { setCurrentRoom } = useGroupCaptureStore();
@@ -22,7 +25,7 @@ export default function GroupJoinPage() {
 
         // Try to join if not expired
         if (room.status === 'expired') {
-          message.error('Phòng đã hết hạn');
+          message.error(i18n.t('groupCapture.join.roomExpired'));
           navigate('/group/new', { replace: true });
           return;
         }
@@ -32,13 +35,13 @@ export default function GroupJoinPage() {
         } catch (error) {
           if (cancelled) return;
           if (error instanceof ApiError && error.status === 410) {
-            message.error('Đã hết thời gian chờ. Phòng chưa đủ thành viên nên buổi chụp đã kết thúc.');
+            message.error(i18n.t('groupCapture.join.lobbyTimedOut'));
             navigate('/group/new', { replace: true });
             return;
           }
           if (error instanceof ApiError && error.status === 400) {
-            const isFull = /phòng đã (đầy|đủ người)/i.test(error.message);
-            message.error(isFull ? 'Phòng đã đủ người.' : error.message);
+            const isFull = /ph\u00f2ng \u0111\u00e3 (\u0111\u1ea7y|\u0111\u1ee7 ng\u01b0\u1eddi)/i.test(error.message);
+            message.error(isFull ? i18n.t('groupCapture.join.roomFull') : error.message);
             navigate('/group/new', { replace: true });
             return;
           }
@@ -62,7 +65,7 @@ export default function GroupJoinPage() {
 
       } catch (error) {
         if (cancelled) return;
-        message.error(error instanceof ApiError ? error.message : 'Không tìm thấy phòng hoặc lỗi kết nối');
+        message.error(error instanceof ApiError ? error.message : i18n.t('groupCapture.join.notFoundOrError'));
         navigate('/', { replace: true });
       }
     }
@@ -76,7 +79,7 @@ export default function GroupJoinPage() {
   return (
     <div className="flex h-[60vh] items-center justify-center flex-col gap-4">
       <Spin size="large" />
-      <div className="text-gray-500">Đang vào phòng...</div>
+      <div className="text-gray-500">{t('groupCapture.join.joining')}</div>
     </div>
   );
 }

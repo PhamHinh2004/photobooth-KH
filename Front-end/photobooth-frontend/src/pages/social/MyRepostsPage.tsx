@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { socialApi } from '../../api/social.api';
 import { PostCard } from '../../components/social/PostCard';
 import { Loader2 } from 'lucide-react';
 
 export default function MyRepostsPage() {
+  const { t } = useTranslation();
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function MyRepostsPage() {
         }
       } catch (err: any) {
         if (!cancelled) {
-          setError(err.response?.data?.message || 'Không thể tải danh sách bài viết đã đăng lại.');
+          setError(err.response?.data?.message || t('socialFull.repostsLoadError'));
         }
       } finally {
         if (!cancelled) {
@@ -29,7 +31,7 @@ export default function MyRepostsPage() {
     }
     fetchPosts();
     return () => { cancelled = true; };
-  }, []);
+  }, [t]);
 
   if (loading) {
     return (
@@ -52,16 +54,16 @@ export default function MyRepostsPage() {
   return (
     <div className="max-w-xl mx-auto py-8 px-4 sm:px-0">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-zinc-800">Bài Đã Đăng Lại</h1>
+        <h1 className="text-2xl font-bold text-zinc-800">{t('socialFull.repostsTitle')}</h1>
         <div className="text-sm text-zinc-500 bg-zinc-100 px-3 py-1 rounded-full font-medium">
-          {posts.length} bài
+          {t('socialFull.repostsCount', { count: posts.length })}
         </div>
       </div>
 
       {posts.length === 0 ? (
         <div className="text-center text-zinc-500 py-12 bg-white rounded-2xl border border-zinc-200">
-          <p className="text-lg font-medium text-zinc-600 mb-2">Chưa có bài viết nào</p>
-          <p className="text-sm">Bạn chưa đăng lại bài viết nào trên KH Booth.</p>
+          <p className="text-lg font-medium text-zinc-600 mb-2">{t('socialFull.repostsEmptyTitle')}</p>
+          <p className="text-sm">{t('socialFull.repostsEmptyDesc')}</p>
         </div>
       ) : (
         <div className="space-y-6">

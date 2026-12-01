@@ -1,4 +1,5 @@
 import frameOptionsData from '@/data/frame_options.json';
+import i18n from '@/i18n';
 import type { PackageOption } from '@/types/capture.types';
 
 export interface GroupFrameLayout extends PackageOption {
@@ -8,14 +9,18 @@ export interface GroupFrameLayout extends PackageOption {
 const soloOptions = frameOptionsData as PackageOption[];
 const soloOptionsById = new Map(soloOptions.map((option) => [option.id, option]));
 
-function createLayout(id: string, rows: number[], customTitle?: string): GroupFrameLayout {
+function createLayout(id: string, rows: number[]): GroupFrameLayout {
   const soloOption = soloOptionsById.get(id);
   const slotsCount = rows.reduce((total, count) => total + count, 0);
 
   return {
     id,
-    title: customTitle ?? soloOption?.title ?? `Grid ${id} (${slotsCount} Slot)`,
-    subtitle: soloOption?.subtitle ?? `Bố cục trơn ${slotsCount} ô cho chụp nhóm`,
+    title: i18n.t(`groupCapture.layouts.titles.${id}`, {
+      defaultValue: i18n.t('groupCapture.layouts.fallbackTitle', { id, count: slotsCount }),
+    }),
+    subtitle: i18n.t(`groupCapture.layouts.subtitles.${id}`, {
+      defaultValue: i18n.t('groupCapture.layouts.defaultSubtitle', { count: slotsCount }),
+    }),
     slotsCount,
     shotsCount: slotsCount,
     dimensions: soloOption?.dimensions ?? '10x15 cm',
@@ -25,22 +30,31 @@ function createLayout(id: string, rows: number[], customTitle?: string): GroupFr
   };
 }
 
-const layoutsByGroupSize: Record<number, GroupFrameLayout[]> = {
-  2: [createLayout('2x2', [2, 2]), createLayout('1x4', [1, 1, 1, 1]), createLayout('2x3', [2, 2, 2])],
-  3: [createLayout('3x2', [3, 3], 'Grid 3×2 (6 Slot)')],
-  4: [createLayout('2x2', [2, 2]), createLayout('1x4', [1, 1, 1, 1]), createLayout('4x2', [4, 4])],
+const layoutSpecsByGroupSize: Record<number, Array<{ id: string; rows: number[] }>> = {
+  2: [
+    { id: '2x2', rows: [2, 2] },
+    { id: '1x4', rows: [1, 1, 1, 1] },
+    { id: '2x3', rows: [2, 2, 2] },
+  ],
+  3: [{ id: '3x2', rows: [3, 3] }],
+  4: [
+    { id: '2x2', rows: [2, 2] },
+    { id: '1x4', rows: [1, 1, 1, 1] },
+    { id: '4x2', rows: [4, 4] },
+  ],
   5: [
-    createLayout('5_3_2', [3, 2], 'Frame trơn 5 ô · 3 trên, 2 dưới'),
-    createLayout('5_2_3', [2, 3], 'Frame trơn 5 ô · 2 trên, 3 dưới'),
+    { id: '5_3_2', rows: [3, 2] },
+    { id: '5_2_3', rows: [2, 3] },
   ],
-  6: [createLayout('3x2', [3, 3])],
+  6: [{ id: '3x2', rows: [3, 3] }],
   7: [
-    createLayout('7_4_3', [4, 3], 'Frame trơn 7 ô · 4 trên, 3 dưới'),
-    createLayout('7_3_4', [3, 4], 'Frame trơn 7 ô · 3 trên, 4 dưới'),
+    { id: '7_4_3', rows: [4, 3] },
+    { id: '7_3_4', rows: [3, 4] },
   ],
-  8: [createLayout('4x2', [4, 4])],
+  8: [{ id: '4x2', rows: [4, 4] }],
 };
 
 export function getGroupFrameLayouts(groupSize: number): GroupFrameLayout[] {
-  return layoutsByGroupSize[groupSize] ?? [];
+  const specs = layoutSpecsByGroupSize[groupSize] ?? [];
+  return specs.map((spec) => createLayout(spec.id, spec.rows));
 }

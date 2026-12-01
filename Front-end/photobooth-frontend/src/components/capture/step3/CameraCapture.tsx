@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Spin } from 'antd'
 import { BulbOutlined, VideoCameraOutlined } from '@ant-design/icons'
 import gifshot from 'gifshot'
 import type { PackageOption, Frame } from '@/types/capture.types'
 import baseFramesData from '@/data/base_frames.json'
+import { findBaseFrameConfig } from '@/types/frame-aspect-ratio'
 
 interface CameraCaptureProps {
   selectedPackage: PackageOption
@@ -58,6 +60,7 @@ export default function CameraCapture({
   selectedFrame,
   onComplete,
 }: CameraCaptureProps) {
+  const { t } = useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -83,12 +86,14 @@ export default function CameraCapture({
   const shotsRequired = selectedPackage.shotsCount || 4
 
   // Determine slot aspect ratio
+  const baseFramesList = Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]
+  const fallbackBaseFrame =
+    findBaseFrameConfig(baseFramesList, selectedFrame.aspect_ratio) ||
+    baseFramesList.find((b: any) => b.id === '1x4')
   const layoutToUse =
     selectedFrame.layout_config && selectedFrame.layout_config.slots?.length > 0
       ? selectedFrame.layout_config
-      : (Array.isArray(baseFramesData) ? baseFramesData : [baseFramesData]).find(
-          (b: any) => b.id === selectedFrame.aspect_ratio || b.id === '1x4'
-        )?.layout_config
+      : fallbackBaseFrame?.layout_config
 
   const firstSlot = layoutToUse?.slots?.[0]
   const slotRatio = firstSlot ? firstSlot.width / firstSlot.height : 3 / 4
@@ -101,11 +106,12 @@ export default function CameraCapture({
       slotRows.push({ y: slot.y, count: 1 })
     }
   })
+  const dimensionMatch = /^(\d+)x(\d+)$/i.exec(selectedFrame.aspect_ratio?.trim() ?? '')
   const previewGridColumns = slotRows.length
     ? Math.max(...slotRows.map((row) => row.count))
-    : Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[0]) || 1)
+    : Math.max(1, Number(dimensionMatch?.[1]) || 1)
   const previewGridRows =
-    slotRows.length || Math.max(1, Number(selectedFrame.aspect_ratio.split('x')[1]) || 1)
+    slotRows.length || Math.max(1, Number(dimensionMatch?.[2]) || 1)
 
   // Initialize Camera
   useEffect(() => {
@@ -134,7 +140,7 @@ export default function CameraCapture({
         }
       } catch (err) {
         console.error('Lỗi truy cập camera:', err)
-        setError('Không thể truy cập camera. Vui lòng cấp quyền webcam và thử lại.')
+        setError(t('studioFull.step3.cameraError'))
       }
     }
 
@@ -219,7 +225,7 @@ export default function CameraCapture({
       videoBlob = await stopRecording()
     } catch (error) {
       console.error('Không thể hoàn tất video hậu trường:', error)
-      setRecordingWarning('Không thể hoàn tất video hậu trường. Ảnh và GIF vẫn được lưu.')
+      setRecordingWarning(t('studioFull.step3.recordingFinishWarning'))
     }
 
     setPhotos((currentPhotos) => {
@@ -327,7 +333,7 @@ export default function CameraCapture({
 
     recordedChunksRef.current = []
     if (typeof MediaRecorder === 'undefined') {
-      setRecordingWarning('Trình duyệt này không hỗ trợ ghi video hậu trường.')
+      setRecordingWarning(t('studioFull.step3.recordingUnsupported'))
     } else {
       const mimeTypes = [
         'video/webm;codecs=vp9',
@@ -353,7 +359,7 @@ export default function CameraCapture({
       } catch (error) {
         mediaRecorderRef.current = null
         console.warn('MediaRecorder error:', error)
-        setRecordingWarning('Không thể bắt đầu quay video trên trình duyệt này.')
+        setRecordingWarning(t('studioFull.step3.recordingStartError'))
       }
     }
 
@@ -370,7 +376,7 @@ export default function CameraCapture({
           key={slotIdx}
           className="w-full aspect-square rounded-lg overflow-hidden bg-black shadow-inner relative"
         >
-          <img src={photo} alt={`Slot ${slotIdx + 1}`} className="w-full h-full object-cover" />
+          <img src={photo} alt={t('studioFull.step3.slotAlt', { index: slotIdx + 1 })} className="w-full h-full object-cover" />
           <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 text-white font-mono px-1 rounded">
             #{slotIdx + 1}
           </span>
@@ -382,7 +388,7 @@ export default function CameraCapture({
         key={slotIdx}
         className="w-full aspect-square rounded-lg bg-[#8c8c94] px-1 text-center text-[10px] font-semibold leading-tight text-white/90 flex items-center justify-center shadow-inner"
       >
-        SLOT #{String(slotIdx + 1).padStart(2, '0')}
+        {t('studioFull.step3.slotPlaceholder', { index: String(slotIdx + 1).padStart(2, '0') })}
       </div>
     )
   }
@@ -399,7 +405,7 @@ export default function CameraCapture({
             onClick={() => window.location.reload()}
             className="px-6 py-2.5 rounded-xl bg-red-500 text-white font-bold text-sm shadow-lg hover:bg-red-600 transition-all cursor-pointer"
           >
-            Tải Lại Trang
+            {t('studioFull.step3.reloadPage')}
           </button>
         </div>
       ) : (
@@ -422,12 +428,15 @@ export default function CameraCapture({
                   <div className="inline-flex max-w-full items-center gap-2 self-start rounded-full border border-white/80 bg-white/90 px-3 py-1.5 text-[10px] font-semibold text-emerald-600 shadow-sm backdrop-blur-md sm:text-[11px]">
                     <span aria-hidden="true" className="h-2 w-2 flex-shrink-0 rounded-full bg-red-500 animate-ping" />
                     <span className="whitespace-nowrap">
-                      {recordingWarning || 'REC BTS (HẬU TRƯỜNG ĐANG QUAY)'}
+                      {recordingWarning || t('studioFull.step3.recBtsLabel')}
                     </span>
                   </div>
                   <div className="inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-gradient-to-r from-[#FF00FF] to-[#9333ea] px-3 py-1.5 text-[10px] font-semibold text-white shadow-md sm:self-auto sm:text-[11px]">
                     <span className="whitespace-nowrap">
-                      Ô ĐANG CHỤP: {Math.min(currentShotIndex + 1, shotsRequired)} / {shotsRequired}
+                      {t('studioFull.step3.currentShotBadge', {
+                        current: Math.min(currentShotIndex + 1, shotsRequired),
+                        total: shotsRequired,
+                      })}
                     </span>
                   </div>
                 </div>
@@ -446,7 +455,7 @@ export default function CameraCapture({
                       </span>
                     </div>
                     <span className="mt-3 px-4 py-1 rounded-full bg-black/60 text-white font-bold text-xs uppercase tracking-widest backdrop-blur-md border border-white/20">
-                      Chuẩn bị chụp ảnh {currentShotIndex + 1}
+                      {t('studioFull.step3.prepareShot', { index: currentShotIndex + 1 })}
                     </span>
                   </div>
                 )}
@@ -456,7 +465,7 @@ export default function CameraCapture({
                   <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-[2px] flex flex-col items-center justify-center animate-fadeIn">
                     <div className="text-center">
                       <div className="text-base sm:text-lg font-black text-[#FF00FF] drop-shadow-md mb-1 uppercase tracking-wider">
-                        ✨ Chuẩn Bị Kiểu Dáng Mới!
+                        {t('studioFull.step3.prepareNewPose')}
                       </div>
                       <div className="w-24 h-24 rounded-full border-4 border-[#FF00FF] flex items-center justify-center shadow-[0_0_40px_rgba(255,0,255,0.6)] bg-black/40 mx-auto my-2">
                         <span className="text-5xl sm:text-6xl font-black text-white animate-bounce">
@@ -464,7 +473,7 @@ export default function CameraCapture({
                         </span>
                       </div>
                       <span className="px-4 py-1 rounded-full bg-black/60 text-pink-200 font-bold text-xs uppercase tracking-wider backdrop-blur-md border border-white/20">
-                        Nghỉ 3 giây tạo dáng
+                        {t('studioFull.step3.breakPoseHint')}
                       </span>
                     </div>
                   </div>
@@ -475,9 +484,9 @@ export default function CameraCapture({
                   <div className="absolute inset-0 z-50 bg-black/70 backdrop-blur-md flex flex-col items-center justify-center text-white">
                     <Spin size="large" />
                     <h3 className="mt-4 text-xl font-black text-white animate-pulse">
-                      ĐANG TẠO DẢI ẢNH &amp; LIVE GIF...
+                      {t('studioFull.step3.creatingStripTitle')}
                     </h3>
-                    <p className="text-gray-400 text-xs mt-1">Đang hoàn thiện các khung hình đẹp nhất của bạn</p>
+                    <p className="text-gray-400 text-xs mt-1">{t('studioFull.step3.creatingStripDesc')}</p>
                   </div>
                 )}
               </div>
@@ -486,7 +495,7 @@ export default function CameraCapture({
                 <div className="mt-3 lg:hidden">
                   {isCapturing ? (
                     <div className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/90 px-4 text-sm font-semibold text-slate-700">
-                      Đang chụp tự động...
+                      {t('studioFull.step3.autoCapturingMobile')}
                     </div>
                   ) : (
                     <button
@@ -496,7 +505,7 @@ export default function CameraCapture({
                       className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] px-4 text-sm font-semibold text-white shadow-md transition-opacity active:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <VideoCameraOutlined aria-hidden="true" />
-                      {stream ? 'Bắt đầu chụp' : 'Đang kết nối camera...'}
+                      {stream ? t('studioFull.step3.startCaptureMobile') : t('studioFull.step3.connectingCameraMobile')}
                     </button>
                   )}
                 </div>
@@ -509,10 +518,10 @@ export default function CameraCapture({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[11px] font-bold uppercase tracking-wide text-sky-700">
-                    Mẹo chụp ảnh
+                    {t('studioFull.step3.tipTitle')}
                   </div>
                   <div className="mt-1 text-xs leading-relaxed text-gray-600">
-                    Giữ mắt nhìn thẳng ống kính thay vì màn hình để có ánh nhìn tự nhiên, cuốn hút.
+                    {t('studioFull.step3.tipDesc')}
                   </div>
                 </div>
               </div>
@@ -525,7 +534,7 @@ export default function CameraCapture({
                 <div className="flex items-center gap-2 mb-2 pb-3 border-b border-gray-100">
                   <span className="text-[#c026d3] text-lg font-bold">⊟</span>
                   <h3 className="font-semibold text-sm text-gray-800 tracking-normal uppercase">
-                    TIẾN TRÌNH DẢI ẢNH
+                    {t('studioFull.step3.stripProgressTitle')}
                   </h3>
                 </div>
 
@@ -565,14 +574,14 @@ export default function CameraCapture({
                       disabled={!stream}
                       className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#177292] via-[#5264aa] to-[#b314b9] hover:opacity-95 text-white font-semibold text-sm md:text-base shadow-[0_6px_25px_rgba(179,20,185,0.4)] transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      <span>{stream ? 'BẮT ĐẦU CHỤP TỰ ĐỘNG' : 'ĐANG KẾT NỐI CAMERA...'}</span>
+                      <span>{stream ? t('studioFull.step3.startAutoCapture') : t('studioFull.step3.connectingCamera')}</span>
                     </button>
                   ) : (
                     <button
                       disabled
                       className="w-full py-3.5 rounded-2xl bg-gray-200 text-gray-500 font-semibold text-sm flex items-center justify-center gap-2 cursor-not-allowed"
                     >
-                      <span>ĐANG CHỤP TỰ ĐỘNG...</span>
+                      <span>{t('studioFull.step3.autoCapturingDesktop')}</span>
                     </button>
                   )}
                 </div>
@@ -581,8 +590,9 @@ export default function CameraCapture({
                 <div className="bg-fuchsia-50/70 border border-fuchsia-100 rounded-2xl p-3 text-xs text-gray-600 mt-3 flex items-start gap-2.5">
                   <span className="text-base">⏱️</span>
                   <div className="leading-relaxed">
-                    Hệ thống sẽ tự động chụp liên tiếp {shotsRequired} bức ảnh với{' '}
-                    <span className="text-[#d946ef] font-bold">khoảng nghỉ 3 giây</span> giữa mỗi kiểu để bạn kịp tạo dáng mới!
+                    {t('studioFull.step3.autoCaptureNoteBefore', { count: shotsRequired })}
+                    <span className="text-[#d946ef] font-bold">{t('studioFull.step3.autoCaptureNoteHighlight')}</span>
+                    {t('studioFull.step3.autoCaptureNoteAfter')}
                   </div>
                 </div>
               </div>
@@ -592,7 +602,7 @@ export default function CameraCapture({
           {/* Sound Toggle (Right Aligned) */}
           <div className="flex justify-end mt-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-gray-600 bg-white/70 px-4 py-1.5 rounded-full border border-gray-200 shadow-2xs">
-              <span>Âm thanh chụp:</span>
+              <span>{t('studioFull.step3.shutterSoundLabel')}</span>
               <button
                 type="button"
                 onClick={() => setSoundEnabled((v) => !v)}
@@ -602,7 +612,7 @@ export default function CameraCapture({
                     : 'bg-gray-100 text-gray-500 border-gray-300'
                 }`}
               >
-                {soundEnabled ? '🔊 Bật' : '🔇 Tắt'}
+                {soundEnabled ? t('studioFull.step3.soundOn') : t('studioFull.step3.soundOff')}
               </button>
             </div>
           </div>
@@ -615,7 +625,7 @@ export default function CameraCapture({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
-                  Webcam đang kết nối
+                  {t('studioFull.step3.connectedWebcamLabel')}
                 </div>
                 <div className="truncate text-sm font-medium text-gray-900" title={cameraDeviceName}>
                   {cameraDeviceName}
@@ -628,7 +638,7 @@ export default function CameraCapture({
               <span className={`h-2 w-2 rounded-full ${
                 stream ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
               }`} />
-              {stream ? 'Sẵn sàng' : 'Đang kết nối'}
+              {stream ? t('studioFull.step3.statusReady') : t('studioFull.step3.statusConnecting')}
             </div>
           </div>
         </>

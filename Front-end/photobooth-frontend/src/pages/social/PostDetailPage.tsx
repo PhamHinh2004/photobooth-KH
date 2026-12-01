@@ -3,9 +3,11 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { socialApi } from '../../api/social.api';
 import { PostDetailLayout } from '../../components/social/PostDetailLayout';
 import { Spin } from 'antd';
+import { useTranslation } from 'react-i18next';
 
 export default function PostDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [post, setPost] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -44,9 +46,9 @@ export default function PostDetailPage() {
   if (!post) {
     return (
       <div className="min-h-screen flex flex-col justify-center items-center">
-        <h2 className="text-2xl font-bold mb-4">Không tìm thấy bài viết</h2>
+        <h2 className="text-2xl font-bold mb-4">{t('social.postNotFound')}</h2>
         <button onClick={() => navigate('/reviews')} className="text-pink-500 hover:underline">
-          Quay lại trang cộng đồng
+          {t('social.backToCommunityShort')}
         </button>
       </div>
     );
@@ -59,7 +61,7 @@ export default function PostDetailPage() {
           onClick={() => navigate('/reviews')} 
           className="text-zinc-500 hover:text-zinc-800 font-medium flex items-center gap-2 transition-colors"
         >
-          ← Quay lại Cộng đồng Đánh giá
+          {t('social.backToCommunity')}
         </button>
       </div>
       <PostDetailLayout post={post} onCommentDeleted={handleCommentDeleted} />

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { savePhoto } from '@/api/capture.api'
 import type { Frame, PhotoRecord } from '@/types/capture.types'
 
@@ -38,6 +39,7 @@ export default function ResultScreen({
   customerId,
   onReset,
 }: ResultScreenProps) {
+  const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState<PhotoRecord | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -75,7 +77,7 @@ export default function ResultScreen({
       })
       setSaved(result)
     } catch {
-      setSaveError('Lưu ảnh lên server thất bại. Ảnh đã được tải về máy của bạn!')
+      setSaveError(t('captureExtra.resultLegacy.saveError'))
     } finally {
       setSaving(false)
     }
@@ -86,10 +88,10 @@ export default function ResultScreen({
       {/* Title */}
       <div className="text-center mb-8">
         <h2 className="text-2xl md:text-3xl font-extrabold text-white mb-2">
-          Bước 6: Nhận Ảnh Kỷ Niệm & QR Code 🎁
+          {t('captureExtra.resultLegacy.title')}
         </h2>
         <p className="text-white/60 text-sm">
-          Quét mã QR để lưu ảnh về điện thoại hoặc bấm Tải ảnh về máy lập tức
+          {t('captureExtra.resultLegacy.subtitle')}
         </p>
       </div>
 
@@ -108,7 +110,7 @@ export default function ResultScreen({
               />
             </div>
           </div>
-          <span className="text-white/40 text-xs mt-3">✨ Xem trước trên thiết bị di động</span>
+          <span className="text-white/40 text-xs mt-3">{t('captureExtra.resultLegacy.mobilePreview')}</span>
         </div>
 
         {/* Right Column: QR Code & Actions */}
@@ -118,8 +120,8 @@ export default function ResultScreen({
             <div className="w-36 h-36 bg-white p-2 rounded-xl shadow-lg mb-3 flex items-center justify-center">
               <img src={qrCodeUrl} alt="QR Code Share Link" className="w-full h-full" />
             </div>
-            <p className="text-white font-bold text-sm">Quét mã QR tải ngay</p>
-            <p className="text-white/50 text-xs mt-0.5">Dùng ứng dụng Camera trên smartphone</p>
+            <p className="text-white font-bold text-sm">{t('captureExtra.resultLegacy.scanQrTitle')}</p>
+            <p className="text-white/50 text-xs mt-0.5">{t('captureExtra.resultLegacy.scanQrHint')}</p>
           </div>
 
           {/* Action buttons */}
@@ -134,17 +136,17 @@ export default function ResultScreen({
                   }`}
               >
                 {saving ? (
-                  <span>⏳ Đang lưu ảnh lên hệ thống...</span>
+                  <span>{t('captureExtra.resultLegacy.savingBtn')}</span>
                 ) : (
                   <>
-                    <span>⬇️ TẢI ẢNH PNG VỀ MÁY & LƯU LỊCH SỬ</span>
+                    <span>{t('captureExtra.resultLegacy.downloadAndSaveBtn')}</span>
                   </>
                 )}
               </button>
             ) : (
               <div className="p-4 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-center">
-                <p className="text-emerald-300 font-bold text-sm">✅ Ảnh đã được lưu thành công vào lịch sử!</p>
-                <p className="text-white/60 text-xs mt-1">Mã Token: {saved.share_token}</p>
+                <p className="text-emerald-300 font-bold text-sm">{t('captureExtra.resultLegacy.savedSuccess')}</p>
+                <p className="text-white/60 text-xs mt-1">{t('captureExtra.resultLegacy.shareTokenLabel', { token: saved.share_token })}</p>
               </div>
             )}
 
@@ -153,7 +155,7 @@ export default function ResultScreen({
                 onClick={handleDownload}
                 className="w-full py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm transition-all"
               >
-                ⬇️ Tải Lại File PNG
+                {t('captureExtra.resultLegacy.downloadAgainBtn')}
               </button>
             )}
 
@@ -167,7 +169,7 @@ export default function ResultScreen({
               onClick={onReset}
               className="w-full py-3.5 rounded-2xl border border-white/15 text-white/70 hover:border-pink-500/60 hover:text-white transition-all text-sm font-semibold flex items-center justify-center gap-2"
             >
-              <span>🔄 Bắt Đầu Lượt Chụp Mới</span>
+              <span>{t('captureExtra.resultLegacy.newSessionBtn')}</span>
             </button>
           </div>
         </div>

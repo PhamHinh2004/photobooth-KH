@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
 import { authApi } from '@/api/auth.api'
 import './ChangePasswordPage.css'
@@ -12,6 +13,7 @@ const getApiError = (error: unknown, fallback: string) => {
 }
 
 const ChangePasswordPage: React.FC = () => {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' })
   const [visible, setVisible] = useState<Record<PasswordField, boolean>>({
@@ -36,19 +38,19 @@ const ChangePasswordPage: React.FC = () => {
     const { currentPassword, newPassword, confirmPassword } = form
 
     if (newPassword.length < 8) {
-      setErrorMsg('Mật khẩu mới phải có ít nhất 8 ký tự.')
+      setErrorMsg(t('changePassword.minLengthError'))
       return
     }
     if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
-      setErrorMsg('Mật khẩu mới phải có chữ hoa, chữ thường và số.')
+      setErrorMsg(t('changePassword.complexityError'))
       return
     }
     if (newPassword !== confirmPassword) {
-      setErrorMsg('Mật khẩu xác nhận không khớp.')
+      setErrorMsg(t('changePassword.mismatchError'))
       return
     }
     if (newPassword === currentPassword) {
-      setErrorMsg('Mật khẩu mới không được giống mật khẩu hiện tại.')
+      setErrorMsg(t('changePassword.sameAsCurrentError'))
       return
     }
 
@@ -56,20 +58,20 @@ const ChangePasswordPage: React.FC = () => {
     setErrorMsg(null)
     try {
       const response = await authApi.changePassword(form)
-      message.success(response.message || 'Đổi mật khẩu thành công')
+      message.success(response.message || t('changePassword.success'))
       setForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
       navigate('/profile')
     } catch (error: unknown) {
-      setErrorMsg(getApiError(error, 'Không thể đổi mật khẩu. Vui lòng thử lại.'))
+      setErrorMsg(getApiError(error, t('changePassword.fallbackError')))
     } finally {
       setLoading(false)
     }
   }
 
   const fields: Array<{ key: PasswordField; label: string; autoComplete: string }> = [
-    { key: 'currentPassword', label: 'Mật khẩu hiện tại', autoComplete: 'current-password' },
-    { key: 'newPassword', label: 'Mật khẩu mới', autoComplete: 'new-password' },
-    { key: 'confirmPassword', label: 'Xác nhận mật khẩu mới', autoComplete: 'new-password' },
+    { key: 'currentPassword', label: t('changePassword.currentPasswordLabel'), autoComplete: 'current-password' },
+    { key: 'newPassword', label: t('changePassword.newPasswordLabel'), autoComplete: 'new-password' },
+    { key: 'confirmPassword', label: t('changePassword.confirmPasswordLabel'), autoComplete: 'new-password' },
   ]
 
   return (
@@ -77,14 +79,14 @@ const ChangePasswordPage: React.FC = () => {
       <div className="change-password-noise" aria-hidden="true" />
       <section className="change-password-shell">
         <button type="button" className="change-password-back" onClick={() => navigate('/profile')}>
-          <span aria-hidden="true">←</span> Quay lại hồ sơ
+          <span aria-hidden="true">←</span> {t('changePassword.backToProfile')}
         </button>
         <div className="change-password-card">
           <div className="change-password-window"><span>SECURITY.SETTINGS</span><i /><i /><b /></div>
           <div className="change-password-heading">
             <p className="change-password-kicker">ACCOUNT SECURITY</p>
-            <h1>Đổi mật khẩu<span>.</span></h1>
-            <p>Cập nhật mật khẩu để giữ tài khoản của bạn luôn an toàn.</p>
+            <h1>{t('changePassword.title')}<span>.</span></h1>
+            <p>{t('changePassword.subtitle')}</p>
           </div>
 
           {errorMsg && <div className="change-password-error" role="alert"><span className="material-symbols-outlined">warning</span>{errorMsg}</div>}
@@ -101,15 +103,15 @@ const ChangePasswordPage: React.FC = () => {
                     autoComplete={autoComplete}
                     required
                   />
-                  <button type="button" aria-label={visible[key] ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} onClick={() => toggleVisibility(key)}>
+                  <button type="button" aria-label={visible[key] ? t('changePassword.hidePassword') : t('changePassword.showPassword')} onClick={() => toggleVisibility(key)}>
                     <span className="material-symbols-outlined">{visible[key] ? 'visibility_off' : 'visibility'}</span>
                   </button>
                 </div>
               </label>
             ))}
-            <p className="change-password-hint">Mật khẩu mới cần tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và chữ số.</p>
+            <p className="change-password-hint">{t('changePassword.hint')}</p>
             <button type="submit" className="change-password-submit" disabled={loading}>
-              {loading ? 'ĐANG CẬP NHẬT...' : 'CẬP NHẬT MẬT KHẨU'}
+              {loading ? t('changePassword.submitting') : t('changePassword.submit')}
               <span className="material-symbols-outlined">lock_reset</span>
             </button>
           </form>

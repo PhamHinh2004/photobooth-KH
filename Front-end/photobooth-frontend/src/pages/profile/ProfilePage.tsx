@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next'
+import { changeAppLanguage } from '@/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, message, Modal, Spin, Tag } from 'antd'
@@ -7,6 +9,7 @@ import { socialApi } from '@/api/social.api'
 import { subscriptionApi, type MySubscriptionOverview } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
+import { localizeSubscriptionPlan } from '@/i18n/backend-i18n'
 import type { CustomerProfile, GroupPhotoHistoryResponse, GroupPhotoHistoryVariant, PhotoSession } from '@/types/auth.types'
 import './ProfilePage.css'
 
@@ -30,10 +33,13 @@ type MemoryItem = {
 
 const provinceApiUrl = 'https://provinces.open-api.vn/api/?depth=1'
 
-const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : 'Chưa cập nhật'
 const getRemainingStorageTime = (expiresAt: string) => new Date(expiresAt).getTime() - Date.now()
 
 const ProfilePage = () => {
+  const { t, i18n } = useTranslation()
+  const isEn = i18n.language?.startsWith('en')
+  const dateLocale = isEn ? 'en-US' : 'vi-VN'
+  const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium' }).format(new Date(value)) : t('profileFull.notUpdated')
   const navigate = useNavigate()
   const authUser = useAuthStore((state) => state.user)
   const setAuthUser = useAuthStore((state) => state.setUser)
@@ -93,7 +99,7 @@ const ProfilePage = () => {
         setSubOverview(subRes)
         setForm({ fullName: profileData.fullName || '', birthday: profileData.birthday?.slice(0, 10) || '', city: profileData.city || '', gender: profileData.gender || 'others', image: profileData.image || '' })
       } catch {
-        message.error('Không thể tải hồ sơ. Vui lòng đăng nhập lại.')
+        message.error(t('profileFull.loadError'))
         navigate('/login')
       } finally {
         setLoading(false)
@@ -117,19 +123,19 @@ const ProfilePage = () => {
 
   const handleCancelSubscription = () => {
     Modal.confirm({
-      title: 'Hủy gia hạn gói thành viên?',
-      content: 'Bạn vẫn được sử dụng đầy đủ đặc quyền của gói cho đến hết ngày hết hạn hiện tại.',
-      okText: 'Xác nhận hủy gia hạn',
+      title: t('profileFull.cancelSubTitle'),
+      content: t('profileFull.cancelSubContent'),
+      okText: t('profileFull.cancelSubConfirm'),
       okButtonProps: { danger: true },
-      cancelText: 'Giữ lại',
+      cancelText: t('profileFull.keepPlan'),
       onOk: async () => {
         try {
           setSubActionLoading(true)
-          await subscriptionApi.cancelAtPeriodEnd('Hủy từ trang hồ sơ cá nhân')
-          message.success('Đã ghi nhận hủy gia hạn cuối kỳ.')
+          await subscriptionApi.cancelAtPeriodEnd(t('profileFull.cancelReason'))
+          message.success(t('profileFull.cancelSubSuccess'))
           await reloadSubscription()
         } catch (err: any) {
-          message.error(err?.response?.data?.message || 'Không thể hủy gia hạn gói')
+          message.error(err?.response?.data?.message || t('profileFull.cancelSubError'))
         } finally {
           setSubActionLoading(false)
         }
@@ -141,10 +147,10 @@ const ProfilePage = () => {
     try {
       setSubActionLoading(true)
       await subscriptionApi.resumeSubscription()
-      message.success('Đã khôi phục gói thành viên thành công!')
+      message.success(t('profileFull.resumeSubSuccess'))
       await reloadSubscription()
     } catch (err: any) {
-      message.error(err?.response?.data?.message || 'Không thể khôi phục gói')
+      message.error(err?.response?.data?.message || t('profileFull.resumeSubError'))
     } finally {
       setSubActionLoading(false)
     }
@@ -213,7 +219,7 @@ const ProfilePage = () => {
         setHistory(merged)
         setVisibleCount(PAGE_SIZE)
       } catch {
-        message.error('Không thể tải lịch sử chụp.')
+        message.error(t('profileFull.loadHistoryError'))
       } finally {
         setHistoryLoading(false)
       }
@@ -259,7 +265,7 @@ const ProfilePage = () => {
       setGroupAlbumExpired(!hasValidExpiry || expiryDelay <= 0)
       setGroupAlbumExpiryDelay(hasValidExpiry ? Math.max(0, expiryDelay) : null)
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Không thể tải các phiên bản ảnh nhóm.')
+      message.error(error instanceof Error ? error.message : t('profileFull.loadGroupVariantsError'))
     } finally {
       setGroupVariantsLoading(false)
     }
@@ -268,11 +274,11 @@ const ProfilePage = () => {
   const handleAvatar = (file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      message.warning('Vui lòng chọn file hình ảnh.')
+      message.warning(t('profileFull.selectImageWarning'))
       return
     }
     if (file.size > 2 * 1024 * 1024) {
-      message.warning('Ảnh đại diện không được lớn hơn 2MB.')
+      message.warning(t('profileFull.avatarSizeWarning'))
       return
     }
     setAvatarFile(file)
@@ -281,7 +287,7 @@ const ProfilePage = () => {
 
   const saveProfile = async () => {
     if (!form.fullName.trim()) {
-      message.warning('Họ và tên không được để trống.')
+      message.warning(t('profileFull.fullNameRequired'))
       return
     }
     setSaving(true)
@@ -302,27 +308,27 @@ const ProfilePage = () => {
       }
       setEditing(false)
       setPreviewImage(null)
-      message.success('Đã cập nhật hồ sơ.')
+      message.success(t('profileFull.updateSuccess'))
     } catch {
-      message.error('Cập nhật hồ sơ thất bại.')
+      message.error(t('profileFull.updateError'))
     } finally {
       setSaving(false)
     }
   }
 
-  if (loading) return <div className="profile-loading">ĐANG TẢI HỒ SƠ...</div>
+  if (loading) return <div className="profile-loading">{t('profile.loading')}</div>
   if (!profile) return null
 
   const currentTier = subOverview?.current_tier || 'free'
   const activeSub = subOverview?.active_subscription
-  const activePlan = activeSub?.plan
+  const activePlan = activeSub?.plan ? localizeSubscriptionPlan(activeSub.plan, isEn) : undefined
   const startStr = activeSub?.current_period_start
-    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(activeSub.current_period_start),
       )
     : null
   const endStr = activeSub?.current_period_end
-    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    ? new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(activeSub.current_period_end),
       )
     : null
@@ -337,7 +343,7 @@ const ProfilePage = () => {
           <button className="profile-brand" onClick={() => navigate('/')}><span>KH</span> BOOTH</button>
           <span
             onClick={() => navigate('/pricing')}
-            title="Xem chi tiết các gói thành viên"
+            title={t('profileFull.viewPlansTooltip')}
             className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider cursor-pointer ${
               currentTier === 'pro'
                 ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-sm'
@@ -349,15 +355,15 @@ const ProfilePage = () => {
             {currentTier === 'free' ? 'FREE' : `${currentTier.toUpperCase()} VIP`}
           </span>
         </div>
-        <button className="profile-back" onClick={() => navigate('/')}>← Về trang chủ</button>
+        <div className="flex items-center gap-2"><div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/70 rounded-full border border-slate-200 font-label-mono text-xs"><button type="button" onClick={() => void changeAppLanguage('vi')} className={`bg-transparent border-0 cursor-pointer ${!isEn ? 'text-secondary font-bold' : 'text-slate-500'}`}>VI</button><span className="text-slate-300">|</span><button type="button" onClick={() => void changeAppLanguage('en')} className={`bg-transparent border-0 cursor-pointer ${isEn ? 'text-secondary font-bold' : 'text-slate-500'}`}>EN</button></div><button className="profile-back" onClick={() => navigate('/')}>{t('profile.backHome')}</button></div>
       </header>
 
       <main className="profile-shell">
-        <div className="profile-heading"><div><p className="profile-kicker">YOUR PERSONAL SPACE</p><h1>Hồ sơ <em>của bạn.</em></h1></div><span className="profile-id">ID / {profile.account.id.slice(0, 8).toUpperCase()}</span></div>
+        <div className="profile-heading"><div><p className="profile-kicker">YOUR PERSONAL SPACE</p><h1>{t('profile.headingPrefix')} <em>{t('profile.headingHighlight')}</em></h1></div><span className="profile-id">ID / {profile.account.id.slice(0, 8).toUpperCase()}</span></div>
 
         <section className="profile-overview chrome-panel">
           <div className="profile-identity">
-            <div className="profile-avatar">{displayImage ? <img src={displayImage} alt="Ảnh đại diện" /> : <span>{initials}</span>}{editing && <label className="avatar-edit"><input type="file" accept="image/*" onChange={(event) => handleAvatar(event.target.files?.[0])} />✎</label>}</div>
+            <div className="profile-avatar">{displayImage ? <img src={displayImage} alt={t('profileFull.avatarAlt')} /> : <span>{initials}</span>}{editing && <label className="avatar-edit"><input type="file" accept="image/*" onChange={(event) => handleAvatar(event.target.files?.[0])} />✎</label>}</div>
             <div>
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <p className="profile-kicker !m-0">MEMBER SINCE</p>
@@ -372,15 +378,15 @@ const ProfilePage = () => {
                   }`}
                 >
                   {activeSub
-                    ? `${currentTier.toUpperCase()} • Còn ${subOverview?.remaining_days ?? 0} ngày`
-                    : 'HẠNG FREE'}
+                    ? t('profileFull.tierDaysLeft', { tier: currentTier.toUpperCase(), count: subOverview?.remaining_days ?? 0 })
+                    : t('profile.tierFree')}
                 </span>
               </div>
-              <h2>{profile.fullName || 'Khách hàng'}</h2>
+              <h2>{profile.fullName || t('profileFull.customerFallback')}</h2>
               <p className="profile-email">{profile.account.email}</p>
             </div>
           </div>
-          <div className="profile-stats"><div><strong>{totalPhotos}</strong><span>ẢNH ĐÃ CHỤP</span></div><div><strong>{soloPhotos}</strong><span>SOLO</span></div><div><strong>{groupPhotos}</strong><span>GROUP</span></div></div>
+          <div className="profile-stats"><div><strong>{totalPhotos}</strong><span>{t('profileFull.statTotalPhotos')}</span></div><div><strong>{soloPhotos}</strong><span>SOLO</span></div><div><strong>{groupPhotos}</strong><span>GROUP</span></div></div>
         </section>
 
         {/* Subscription Detail Banner Card */}
@@ -403,45 +409,45 @@ const ProfilePage = () => {
                   color={currentTier === 'pro' ? 'gold' : currentTier === 'plus' ? 'magenta' : 'default'}
                   className="!m-0 !font-black !uppercase"
                 >
-                  HẠNG {currentTier.toUpperCase()}
+                  {t('profile.tierPrefix')} {currentTier.toUpperCase()}
                 </Tag>
                 {activeSub?.cancel_at_period_end && (
                   <Tag color="orange" className="!m-0 !font-bold">
-                    Đã tắt gia hạn (Giữ quyền đến hết hạn)
+                    {t('profileFull.renewalOffTag')}
                   </Tag>
                 )}
               </div>
 
               <h3 className={`text-xl font-extrabold m-0 ${currentTier === 'pro' ? 'text-white' : 'text-slate-900'}`}>
                 {subLoading
-                  ? 'Đang kiểm tra gói thành viên...'
-                  : activePlan?.name || 'KH Free • Gói cơ bản miễn phí'}
+                  ? t('profile.checkingPlan')
+                  : activePlan?.name || t('profile.freePlanLabel')}
               </h3>
 
               {activeSub ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 text-xs">
                   <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
-                    <div className="opacity-65 text-[10px] uppercase font-bold">Ngày kích hoạt</div>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">{t('profile.startDate')}</div>
                     <div className="font-bold mt-0.5">{startStr || '—'}</div>
                   </div>
                   <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
-                    <div className="opacity-65 text-[10px] uppercase font-bold">Ngày hết hạn</div>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">{t('profile.endDate')}</div>
                     <div className={`font-extrabold mt-0.5 ${currentTier === 'pro' ? 'text-amber-300' : 'text-fuchsia-700'}`}>
                       {endStr || '—'}
                     </div>
                   </div>
                   <div className={`rounded-xl p-3 border ${currentTier === 'pro' ? 'bg-white/5 border-white/10' : 'bg-white border-fuchsia-100'}`}>
-                    <div className="opacity-65 text-[10px] uppercase font-bold">Thời gian còn lại & Ưu đãi</div>
+                    <div className="opacity-65 text-[10px] uppercase font-bold">{t('profile.remainingAndPerks')}</div>
                     <div className="font-bold mt-0.5">
-                      Còn {subOverview?.remaining_days ?? 0} ngày
+                      {t('profileFull.daysRemaining', { count: subOverview?.remaining_days ?? 0 })}
                       {(subOverview?.benefits?.booking_discount_pct || 0) > 0 &&
-                        ` • Giảm ${subOverview?.benefits.booking_discount_pct}% Booking`}
+                        t('profileFull.bookingDiscountSuffix', { pct: subOverview?.benefits.booking_discount_pct })}
                     </div>
                   </div>
                 </div>
               ) : (
                 <p className="text-xs text-slate-600 m-0 max-w-2xl leading-relaxed">
-                  Bạn đang sử dụng các mẫu Frame Free cơ bản. Nâng cấp lên <b>KH Plus</b> hoặc <b>KH Pro VIP</b> để mở khóa kho Frame độc quyền và nhận chiết khấu khi đặt lịch chụp sự kiện.
+                  {t('profile.freeUpgradeHint')}
                 </p>
               )}
 
@@ -475,9 +481,9 @@ const ProfilePage = () => {
               >
                 {activeSub
                   ? currentTier === 'plus'
-                    ? 'Nâng cấp Pro / Gia hạn →'
-                    : 'Gia hạn cộng dồn ngày →'
-                  : 'Nâng cấp Plus / Pro →'}
+                    ? t('profileFull.upgradeProRenew')
+                    : t('profileFull.renewExtend')
+                  : t('profileFull.upgradePlusPro')}
               </button>
 
               {activeSub && (
@@ -488,7 +494,7 @@ const ProfilePage = () => {
                     onClick={handleResumeSubscription}
                     className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white border-0 cursor-pointer hover:opacity-90 disabled:opacity-50"
                   >
-                    {subActionLoading ? 'Đang xử lý...' : 'Khôi phục gia hạn'}
+                    {subActionLoading ? t('profileFull.processing') : t('profileFull.resumeRenewal')}
                   </button>
                 ) : (
                   <button
@@ -501,7 +507,7 @@ const ProfilePage = () => {
                         : 'bg-white border-rose-200 text-rose-600 hover:bg-rose-50'
                     }`}
                   >
-                    {subActionLoading ? 'Đang xử lý...' : 'Hủy gia hạn cuối kỳ'}
+                    {subActionLoading ? t('profileFull.processing') : t('profileFull.cancelRenewalEnd')}
                   </button>
                 )
               )}
@@ -510,9 +516,9 @@ const ProfilePage = () => {
         </section>
 
         <section className="profile-content-grid">
-          <article className="profile-card profile-details-card chrome-panel"><div className="window-strip"><span>PROFILE.DAT</span><i /><i /><b /></div><div className="card-heading"><div><p className="profile-kicker">PERSONAL DETAILS</p><h2>Thông tin cá nhân</h2></div>{editing ? <div className="detail-actions"><button onClick={() => setEditing(false)}>Hủy</button><button className="save-button" onClick={() => void saveProfile()} disabled={saving}>{saving ? 'ĐANG LƯU' : 'LƯU THAY ĐỔI'}</button></div> : <button className="edit-button" onClick={() => setEditing(true)}>✎ Chỉnh sửa</button>}</div>
-            <div className="details-form"><label>HỌ VÀ TÊN<input disabled={!editing} value={form.fullName} onChange={(event) => updateField('fullName', event.target.value)} /></label><label>EMAIL ĐĂNG NHẬP<input value={profile.account.email} disabled /></label><label>SỐ ĐIỆN THOẠI<input value={profile.phone || 'Chưa cập nhật'} disabled /></label><label>NGÀY SINH<input type="date" disabled={!editing} value={form.birthday} onChange={(event) => updateField('birthday', event.target.value)} /></label><label>THÀNH PHỐ<select disabled={!editing} value={form.city} onChange={(event) => updateField('city', event.target.value)}><option value="">Chọn tỉnh / thành phố</option>{provinces.map((province) => <option key={province.code} value={province.name}>{province.name}</option>)}</select></label><label>GIỚI TÍNH<select disabled={!editing} value={form.gender || 'others'} onChange={(event) => updateField('gender', event.target.value)}><option value="male">Nam</option><option value="female">Nữ</option><option value="others">Khác</option></select></label></div>
-            <div className="joined-date"><span>◷</span><div><small>NGÀY GIA NHẬP</small><strong>{formatDate(profile.account.createdAt)}</strong></div></div>
+          <article className="profile-card profile-details-card chrome-panel"><div className="window-strip"><span>PROFILE.DAT</span><i /><i /><b /></div><div className="card-heading"><div><p className="profile-kicker">PERSONAL DETAILS</p><h2>{t('profileFull.personalDetailsTitle')}</h2></div>{editing ? <div className="detail-actions"><button onClick={() => setEditing(false)}>{t('profileFull.cancel')}</button><button className="save-button" onClick={() => void saveProfile()} disabled={saving}>{saving ? t('profileFull.saving') : t('profileFull.saveChanges')}</button></div> : <button className="edit-button" onClick={() => setEditing(true)}>{t('profileFull.edit')}</button>}</div>
+            <div className="details-form"><label>{t('profileFull.fullNameLabel')}<input disabled={!editing} value={form.fullName} onChange={(event) => updateField('fullName', event.target.value)} /></label><label>{t('profileFull.loginEmailLabel')}<input value={profile.account.email} disabled /></label><label>{t('profileFull.phoneLabel')}<input value={profile.phone || t('profileFull.notUpdated')} disabled /></label><label>{t('profileFull.birthdayLabel')}<input type="date" disabled={!editing} value={form.birthday} onChange={(event) => updateField('birthday', event.target.value)} /></label><label>{t('profileFull.cityLabel')}<select disabled={!editing} value={form.city} onChange={(event) => updateField('city', event.target.value)}><option value="">{t('profileFull.selectProvince')}</option>{provinces.map((province) => <option key={province.code} value={province.name}>{province.name}</option>)}</select></label><label>{t('profileFull.genderLabel')}<select disabled={!editing} value={form.gender || 'others'} onChange={(event) => updateField('gender', event.target.value)}><option value="male">{t('profileFull.genderMale')}</option><option value="female">{t('profileFull.genderFemale')}</option><option value="others">{t('profileFull.genderOthers')}</option></select></label></div>
+            <div className="joined-date"><span>◷</span><div><small>{t('profileFull.joinedDateLabel')}</small><strong>{formatDate(profile.account.createdAt)}</strong></div></div>
           </article>
 
           <article className="profile-card history-card chrome-panel">
@@ -522,11 +528,11 @@ const ProfilePage = () => {
             <div className="card-heading">
               <div>
                 <p className="profile-kicker">YOUR MEMORIES</p>
-                <h2>Lịch sử chụp</h2>
+                <h2>{t('profileFull.historyTitle')}</h2>
               </div>
               <select value={sort} onChange={(event) => setSort(event.target.value as SortOrder)}>
-                <option value="newest">Mới nhất</option>
-                <option value="oldest">Cũ nhất</option>
+                <option value="newest">{t('profileFull.sortNewest')}</option>
+                <option value="oldest">{t('profileFull.sortOldest')}</option>
               </select>
             </div>
 
@@ -535,15 +541,15 @@ const ProfilePage = () => {
               <div className="history-stats-bar">
                 <div className="history-stat">
                   <span className="history-stat-value">{totalPhotos}</span>
-                  <span className="history-stat-label">Tổng lần chụp</span>
+                  <span className="history-stat-label">{t('profileFull.totalSessions')}</span>
                 </div>
                 <div className="history-stat">
                   <span className="history-stat-value solo">{soloPhotos}</span>
-                  <span className="history-stat-label">Chụp đơn</span>
+                  <span className="history-stat-label">{t('profileFull.soloSessions')}</span>
                 </div>
                 <div className="history-stat">
                   <span className="history-stat-value group">{groupPhotos}</span>
-                  <span className="history-stat-label">Chụp nhóm</span>
+                  <span className="history-stat-label">{t('profileFull.groupSessions')}</span>
                 </div>
               </div>
             )}
@@ -551,13 +557,13 @@ const ProfilePage = () => {
             {/* Filter tabs */}
             <div className="history-tabs">
               <button className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')}>
-                Tất cả {filter === 'all' && history.length > 0 && <span className="tab-badge">{totalPhotos}</span>}
+                {t('profileFull.tabAll')} {filter === 'all' && history.length > 0 && <span className="tab-badge">{totalPhotos}</span>}
               </button>
               <button className={filter === 'solo' ? 'active' : ''} onClick={() => setFilter('solo')}>
-                Chụp đơn {filter === 'solo' && history.length > 0 && <span className="tab-badge">{soloPhotos}</span>}
+                {t('profileFull.soloSessions')} {filter === 'solo' && history.length > 0 && <span className="tab-badge">{soloPhotos}</span>}
               </button>
               <button className={filter === 'group' ? 'active' : ''} onClick={() => setFilter('group')}>
-                Chụp nhóm {filter === 'group' && history.length > 0 && <span className="tab-badge">{groupPhotos}</span>}
+                {t('profileFull.groupSessions')} {filter === 'group' && history.length > 0 && <span className="tab-badge">{groupPhotos}</span>}
               </button>
             </div>
 
@@ -567,7 +573,7 @@ const ProfilePage = () => {
                 <div className="history-loading-dots">
                   <span /><span /><span />
                 </div>
-                <p>Đang tải lịch sử...</p>
+                <p>{t('profileFull.loadingHistory')}</p>
               </div>
             ) : history.length ? (
               <>
@@ -575,19 +581,19 @@ const ProfilePage = () => {
                   {visibleHistory.map((photo) => (
                     <figure key={photo.id} className="photo-card">
                       <div className="photo-card-img-wrap">
-                        <img src={photo.imageUrl} alt={photo.title || 'Ảnh photobooth'} loading="lazy" />
+                        <img src={photo.imageUrl} alt={photo.title || t('profileFull.photoAlt')} loading="lazy" />
                         <div className="photo-card-overlay">
                           <span className={`photo-type-badge ${photo.sessionType}`}>
-                            {photo.sessionType === 'solo' ? '👤 Solo' : '👥 Nhóm'}
+                            {photo.sessionType === 'solo' ? t('profileFull.badgeSolo') : t('profileFull.badgeGroup')}
                           </span>
-                          <span className="photo-source-badge">{photo.isPosted ? 'Đã đăng' : 'Chỉ lưu'}</span>
+                          <span className="photo-source-badge">{photo.isPosted ? t('profileFull.statusPosted') : t('profileFull.statusSavedOnly')}</span>
                           <button
                             className="photo-view-btn"
                             onClick={() => photo.sessionType === 'group'
                               ? void openGroupSession(photo)
                               : window.open(photo.imageUrl, '_blank', 'noopener,noreferrer')}
                           >
-                            {photo.sessionType === 'group' && photo.source === 'history' ? '🔍 Xem các phiên bản' : '🔍 Xem ảnh'}
+                            {photo.sessionType === 'group' && photo.source === 'history' ? t('profileFull.viewVariants') : t('profileFull.viewPhoto')}
                           </button>
                         </div>
                       </div>
@@ -603,14 +609,14 @@ const ProfilePage = () => {
                 {/* Show more / summary */}
                 <div className="history-footer">
                   <span className="history-showing">
-                    Hiển thị <strong>{visibleHistory.length}</strong> / <strong>{history.length}</strong> lần chụp
+                    {t('profileFull.showingPrefix')} <strong>{visibleHistory.length}</strong> / <strong>{history.length}</strong> {t('profileFull.showingSuffix')}
                   </span>
                   {hasMore && (
                     <button
                       className="load-more-btn"
                       onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
                     >
-                      Xem thêm {Math.min(PAGE_SIZE, history.length - visibleCount)} ảnh ↓
+                      {t('profileFull.loadMorePhotos', { count: Math.min(PAGE_SIZE, history.length - visibleCount) })}
                     </button>
                   )}
                   {!hasMore && history.length > PAGE_SIZE && (
@@ -618,7 +624,7 @@ const ProfilePage = () => {
                       className="collapse-btn"
                       onClick={() => setVisibleCount(PAGE_SIZE)}
                     >
-                      Thu gọn ↑
+                      {t('profileFull.collapse')}
                     </button>
                   )}
                 </div>
@@ -626,16 +632,16 @@ const ProfilePage = () => {
             ) : (
               <div className="history-empty">
                 <span>✦</span>
-                <h3>Chưa có kỷ niệm nào</h3>
-                <p>Những bức ảnh bạn lưu lại sẽ xuất hiện ở đây.</p>
-                <button onClick={() => navigate('/capture')}>BẮT ĐẦU CHỤP ↗</button>
+                <h3>{t('profileFull.emptyHistoryTitle')}</h3>
+                <p>{t('profileFull.emptyHistoryDesc')}</p>
+                <button onClick={() => navigate('/capture')}>{t('profileFull.startCaptureCta')}</button>
               </div>
             )}
           </article>
         </section>
       </main>
       <Modal
-        title="Các phiên bản ảnh nhóm"
+        title={t('profileFull.groupModalTitle')}
         open={Boolean(selectedGroupSession)}
         onCancel={() => {
           setSelectedGroupSession(null)
@@ -651,13 +657,13 @@ const ProfilePage = () => {
             <div>
               <p className="font-semibold text-slate-800">
                 {groupAlbumExpired
-                  ? (groupAlbum ? 'Album đã hết thời hạn lưu trữ' : 'Không có thông tin album')
-                  : 'Album kỷ niệm của buổi chụp nhóm'}
+                  ? (groupAlbum ? t('profileFull.albumExpired') : t('profileFull.albumMissing'))
+                  : t('profileFull.albumMemoryTitle')}
               </p>
               <p className="mt-1 text-xs text-slate-500">
                 {groupAlbum
-                  ? `Thời hạn lưu đến ${formatDate(groupAlbum.expiresAt)}`
-                  : 'Không thể xác định đường dẫn thư mục lưu trữ.'}
+                  ? t('profileFull.albumExpiresUntil', { date: formatDate(groupAlbum.expiresAt) })
+                  : t('profileFull.albumPathError')}
               </p>
             </div>
           </div>
@@ -670,7 +676,7 @@ const ProfilePage = () => {
               navigate(`/group/${encodeURIComponent(groupAlbum.roomCode)}/album`)
             }}
           >
-            {groupAlbumExpired ? 'Folder đã hết hạn' : 'Mở folder album'}
+            {groupAlbumExpired ? t('profileFull.folderExpired') : t('profileFull.openAlbumFolder')}
           </Button>
         </div>
         {groupVariantsLoading ? (
@@ -681,7 +687,7 @@ const ProfilePage = () => {
               <a key={variant.id} href={variant.photoUrl} target="_blank" rel="noreferrer" className="text-center">
                 <img
                   src={variant.photoUrl}
-                  alt={`Ảnh do ${variant.username} chỉnh sửa`}
+                  alt={t('profileFull.variantEditedByAlt', { username: variant.username })}
                   className="mb-2 aspect-square w-full rounded-lg object-cover"
                 />
                 <strong className="block">{variant.username}</strong>
@@ -690,7 +696,7 @@ const ProfilePage = () => {
             ))}
           </div>
         ) : (
-          <p className="py-8 text-center text-slate-500">Chưa có phiên bản ảnh nào được lưu.</p>
+          <p className="py-8 text-center text-slate-500">{t('profileFull.noVariantsSaved')}</p>
         )}
       </Modal>
     </div>

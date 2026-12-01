@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import PackageSelector from '@/components/capture/step1/PackageSelector';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
@@ -5,6 +6,7 @@ import { getGroupFrameLayouts } from '../groupFrameLayouts';
 import { useGroupCaptureStore } from '../store/roomStore';
 
 export default function GroupSizePage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { draft, selectedLayoutId, setSelectedLayoutId, setSelectedFrameId } = useGroupCaptureStore();
   const layouts = getGroupFrameLayouts(draft.maxParticipants);
@@ -18,10 +20,10 @@ export default function GroupSizePage() {
       <PackageSelector
         options={layouts}
         initialSelectedId={selectedLayoutId ?? layouts[0]?.id}
-        heading="Bước 2: Chọn kích thước Frame"
-        description={`Chọn bố cục ảnh phù hợp cho nhóm ${draft.maxParticipants} người. Các lựa chọn được giới hạn theo số thành viên.`}
-        backLabel="Quay lại cấu hình phòng"
-        continueLabel="Tiếp tục: chọn Style (Bước 3)"
+        heading={t('groupCapture.size.heading')}
+        description={t('groupCapture.size.description', { count: draft.maxParticipants })}
+        backLabel={t('groupCapture.size.backLabel')}
+        continueLabel={t('groupCapture.size.continueLabel')}
         onBack={() => navigate('/group/new')}
         onSelectPackage={(layout) => {
           if (layout.id !== selectedLayoutId) setSelectedFrameId(null);

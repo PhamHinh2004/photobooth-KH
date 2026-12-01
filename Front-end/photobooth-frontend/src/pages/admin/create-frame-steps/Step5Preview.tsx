@@ -4,6 +4,7 @@ import { message } from 'antd';
 import html2canvas from 'html2canvas';
 import baseFramesData from '../../../data/base_frames.json';
 import { adminApi } from '../../../api/admin.api';
+import { findBaseFrameConfig, normalizeAspectRatio } from '@/types/frame-aspect-ratio';
 
 interface Props {
   selectedLayout: string;
@@ -13,14 +14,14 @@ interface Props {
 }
 
 const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameStyle, coords }) => {
-  const currentBaseFrame = baseFramesData.find(f => f.id === selectedLayout) || baseFramesData[0];
+  const currentBaseFrame = findBaseFrameConfig(baseFramesData, selectedLayout) || baseFramesData[0];
   const { canvas_width, canvas_height } = currentBaseFrame.layout_config;
   const frameRef = useRef<HTMLDivElement>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const [isExporting, setIsExporting] = React.useState(false);
 
   const expectedHoles = coords?.length || 0;
-  const isLandscape = selectedLayout === '3x2' || selectedLayout === '4x2' || selectedLayout.includes('landscape');
+  const isLandscape = canvas_width > canvas_height;
 
   // Punch holes in the background image
   React.useEffect(() => {
@@ -48,9 +49,33 @@ const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameSty
     }
   }, [uploadedImage, coords, canvas_width, canvas_height]);
 
+  const exportExactFramePngBlob = async (): Promise<Blob | null> => {
+    if (!frameRef.current) return null;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const capturedCanvas = await html2canvas(frameRef.current, {
+      backgroundColor: null,
+      scale: 2,
+      useCORS: true,
+    });
+
+    // Chuẩn hóa kích thước ảnh xuất khớp chính xác canvas_width × canvas_height để đạt validation backend
+    const targetCanvas = document.createElement('canvas');
+    targetCanvas.width = canvas_width;
+    targetCanvas.height = canvas_height;
+    const targetCtx = targetCanvas.getContext('2d');
+    if (!targetCtx) {
+      return new Promise<Blob | null>((resolve) => capturedCanvas.toBlob(resolve, 'image/png'));
+    }
+
+    targetCtx.clearRect(0, 0, canvas_width, canvas_height);
+    targetCtx.drawImage(capturedCanvas, 0, 0, canvas_width, canvas_height);
+    return new Promise<Blob | null>((resolve) => targetCanvas.toBlob(resolve, 'image/png'));
+  };
+
   const handleSaveToDevice = () => {
     const configData = {
-      layout: selectedLayout,
+      layout: normalizeAspectRatio(selectedLayout) || selectedLayout,
       style: frameStyle,
       base_width: canvas_width,
       base_height: canvas_height,
@@ -77,16 +102,7 @@ const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameSty
       setIsExporting(true);
       message.loading({ content: 'Đang kết xuất hình ảnh Frame chuẩn...', key: 'downloadImage' });
 
-      // Wait for React to re-render and hide placeholders
-      await new Promise(resolve => setTimeout(resolve, 150));
-
-      const canvas = await html2canvas(frameRef.current, {
-        backgroundColor: null, // Ensure transparent background
-        scale: 2,
-        useCORS: true,
-      });
-
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      const blob = await exportExactFramePngBlob();
       if (!blob) throw new Error('Không tạo được file ảnh PNG');
       const filename = `frame_transparent_${selectedLayout}_${new Date().getTime()}.png`;
       const blobUrl = URL.createObjectURL(blob);
@@ -121,56 +137,43 @@ const Step5Preview: React.FC<Props> = ({ selectedLayout, uploadedImage, frameSty
       setIsExporting(true);
       message.loading({ content: 'Đang kết xuất và xuất bản lên Server...', key: 'publish' });
 
-      // Đợi component render xong trạng thái ẩn placeholder
-      await new Promise(resolve => setTimeout(resolve, 150));
+      const blob = await exportExactFramePngBlob();
+      if (!blob) {
+        message.error({ content: 'Lỗi tạo file ảnh.', key: 'publish', duration: 3 });
+        return;
+      }
 
-      const canvas = await html2canvas(frameRef.current, {
-        backgroundColor: null,
-        scale: 2,
-        useCORS: true,
-      });
+      const normalizedRatio = normalizeAspectRatio(selectedLayout);
+      const formData = new FormData();
+      formData.append('name', `Frame ${normalizedRatio || selectedLayout} - ${frameStyle}`);
+      if (normalizedRatio) {
+        formData.append('aspect_ratio', normalizedRatio);
+      }
+      formData.append('session_type_supported', 'both');
+      formData.append('sort_order', '0');
+      formData.append('is_active', 'false');
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          message.error({ content: 'Lỗi tạo file ảnh.', key: 'publish', duration: 3 });
-          return;
-        }
+      const layoutConfig = {
+        canvas_width: canvas_width,
+        canvas_height: canvas_height,
+        slots: coords.map(c => ({
+          x: Math.round(c.x),
+          y: Math.round(c.y),
+          width: Math.round(c.w),
+          height: Math.round(c.h)
+        }))
+      };
+      formData.append('layout_config', JSON.stringify(layoutConfig));
 
-        try {
-          const formData = new FormData();
-          formData.append('name', `Frame ${selectedLayout} - ${frameStyle}`);
-          formData.append('aspect_ratio', selectedLayout);
-          formData.append('session_type_supported', 'both');
-          formData.append('sort_order', '0');
-          formData.append('is_active', 'false');
+      // Gắn file blob vừa tạo
+      formData.append('file', blob, `frame_${normalizedRatio || selectedLayout}_${new Date().getTime()}.png`);
 
-          const layoutConfig = {
-            canvas_width: canvas_width,
-            canvas_height: canvas_height,
-            slots: coords.map(c => ({
-              x: c.x,
-              y: c.y,
-              width: c.w,
-              height: c.h
-            }))
-          };
-          formData.append('layout_config', JSON.stringify(layoutConfig));
-
-          // Gắn file blob vừa tạo
-          formData.append('file', blob, `frame_${selectedLayout}_${new Date().getTime()}.png`);
-
-          await adminApi.createFrame(formData);
-          message.success({ content: 'Đã lưu Frame mới ở trạng thái tạm ẩn (Inactive). Bật kích hoạt trong Quản lý Frame để hiển thị & thông báo cho người dùng!', key: 'publish', duration: 4 });
-        } catch (error: any) {
-          console.error('Publish error:', error);
-          message.error({ content: 'Lỗi xuất bản: ' + (error?.response?.data?.message || error.message), key: 'publish', duration: 3 });
-        } finally {
-          setIsExporting(false);
-        }
-      }, 'image/png');
-    } catch (error) {
-      console.error(error);
-      message.error({ content: 'Lỗi khi kết xuất hình ảnh.', key: 'publish', duration: 3 });
+      await adminApi.createFrame(formData);
+      message.success({ content: 'Đã lưu Frame mới ở trạng thái tạm ẩn (Inactive). Bật kích hoạt trong Quản lý Frame để hiển thị & thông báo cho người dùng!', key: 'publish', duration: 4 });
+    } catch (error: any) {
+      console.error('Publish error:', error);
+      message.error({ content: 'Lỗi xuất bản: ' + (error?.response?.data?.message || error.message), key: 'publish', duration: 3 });
+    } finally {
       setIsExporting(false);
     }
   };

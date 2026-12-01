@@ -32,4 +32,9 @@ export class SuggestCaptionDto {
   @IsOptional()
   @IsString()
   keywords?: string;
+
+  @ApiPropertyOptional({ description: 'Ngôn ngữ phản hồi mong muốn (vi | en)' })
+  @IsOptional()
+  @IsString()
+  language?: string;
 }

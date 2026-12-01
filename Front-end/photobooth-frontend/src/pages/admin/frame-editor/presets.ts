@@ -1,5 +1,6 @@
 import type { FrameTemplate } from './types';
 import baseFramesData from '@/data/base_frames.json';
+import { normalizeAspectRatio } from '@/types/frame-aspect-ratio';
 
 export interface BaseFrameLayout {
   id: string;
@@ -160,19 +161,7 @@ export const BASE_FRAME_PRESETS: BaseFrameLayout[] = [
 ];
 
 export const normalizeAspectRatioForBackend = (ratio?: string): string | undefined => {
-  if (!ratio) return undefined;
-  const map: Record<string, string> = {
-    '5p_3-2': '5_3_2',
-    '5p_2-3': '5_2_3',
-    '7p_4-3': '7_4_3',
-    '7p_3-4': '7_3_4',
-  };
-  const normalized = map[ratio] || ratio;
-  const valid = [
-    '2x2', '1x4', '2x3', '3x2', '3x3', '4x2', '2x4',
-    '2x4_vertical', '2x4_horizontal', '5_3_2', '5_2_3', '7_4_3', '7_3_4'
-  ];
-  return valid.includes(normalized) ? normalized : undefined;
+  return normalizeAspectRatio(ratio);
 };
 
 // Preset Backgrounds, Stickers, Icons, GIF & Templates for Frame Editor

@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { detectRegions, sortReadingOrder, type Slot, type Region } from './detect-slots';
 import { openMask, expandMaskToEdges } from './refine-mask';
 import { loadCorsImage } from '../imageUrl';
@@ -13,10 +14,38 @@ export interface AutoResult {
 }
 
 export const CANDIDATES = [
-  { label: 'Trắng (#FFFFFF)', r: 255, g: 255, b: 255 },
-  { label: 'Xanh Lá (#00FF00)', r: 0, g: 255, b: 0 },
-  { label: 'Hồng Tím (#FF00FF)', r: 255, g: 0, b: 255 },
-  { label: 'Xanh Dương (#0000FF)', r: 0, g: 0, b: 255 },
+  {
+    get label() {
+      return i18n.t('frameMeta.autoPrepare.markerColors.white');
+    },
+    r: 255,
+    g: 255,
+    b: 255,
+  },
+  {
+    get label() {
+      return i18n.t('frameMeta.autoPrepare.markerColors.green');
+    },
+    r: 0,
+    g: 255,
+    b: 0,
+  },
+  {
+    get label() {
+      return i18n.t('frameMeta.autoPrepare.markerColors.magenta');
+    },
+    r: 255,
+    g: 0,
+    b: 255,
+  },
+  {
+    get label() {
+      return i18n.t('frameMeta.autoPrepare.markerColors.blue');
+    },
+    r: 0,
+    g: 0,
+    b: 255,
+  },
 ];
 
 export async function loadFramePixels(file: File): Promise<{
@@ -44,7 +73,7 @@ export async function loadFramePixelsFromUrl(url: string): Promise<{
   height: number;
 }> {
   const img = await loadCorsImage(url, { timeoutMs: 15000 }).catch(() => {
-    throw new Error('Không thể tải hình ảnh từ URL: ' + url);
+    throw new Error(i18n.t('frameMeta.autoPrepare.loadImageError', { url }));
   });
 
   const canvas = document.createElement('canvas');
@@ -126,7 +155,7 @@ export function autoPrepare(
   }
 
   if (!best || best.res.regions.length === 0) {
-    warnings.push('Không tự động phát hiện được ô slot nào. Bạn có thể chọn màu khác hoặc áp dụng Preset.');
+    warnings.push(i18n.t('frameMeta.autoPrepare.noSlotsWarning'));
     return empty;
   }
 
@@ -173,7 +202,11 @@ export function autoPrepare(
     const slotArea = s.width * s.height;
     if (slotArea > 0 && b.n / slotArea < 0.9) {
       warnings.push(
-        `Lỗ tại (${s.x}, ${s.y}) bị chi tiết thiết kế che ${Math.round((1 - b.n / slotArea) * 100)}%: phần che sẽ được giữ nguyên đè lên ảnh.`,
+        i18n.t('frameMeta.autoPrepare.coveredSlotWarning', {
+          x: s.x,
+          y: s.y,
+          percent: Math.round((1 - b.n / slotArea) * 100),
+        }),
       );
     }
     slots.push(s);
@@ -283,7 +316,7 @@ export async function exportPunchedBlob(
   ctx.putImageData(workingData, 0, 0);
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không thể xuất PNG từ canvas'))), 'image/png');
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(i18n.t('frameMeta.autoPrepare.exportPngError')))), 'image/png');
   });
 }
 

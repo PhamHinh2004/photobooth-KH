@@ -1,13 +1,23 @@
 import React, { useEffect, useState } from 'react'
 import { message, Modal, Input, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { Download, ExternalLink, Film, FolderOpen, Image as ImageIcon, Loader2, Video } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth.store'
+import {
+  formatCurrency,
+  isEnglishLang,
+  localizeBookingAddOnSummary,
+  localizeBookingEventType,
+} from '@/i18n/backend-i18n'
 import { bookingApi, type BankTransferInfo, type BookingResponse, type BookingSessionItem } from '@/api/booking.api'
 import { getBookingSessionResults } from '@/api/capture.api'
 import { ZaloPayPaymentModal } from '@/components/booking/ZaloPayPaymentModal'
 
 export const MyBookingsPage: React.FC = () => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
+  const dateLocale = isEn ? 'en-US' : 'vi-VN'
   const navigate = useNavigate()
   const { isAuthenticated } = useAuthStore()
 
@@ -48,7 +58,7 @@ export const MyBookingsPage: React.FC = () => {
       const res = await bookingApi.getMyBookings()
       setBookings(res.data || [])
     } catch {
-      message.error('Không thể tải danh sách đơn đặt chỗ.')
+      message.error(t('myBookings.toast.loadError'))
     } finally {
       setLoading(false)
     }
@@ -87,7 +97,7 @@ export const MyBookingsPage: React.FC = () => {
       const list = await getBookingSessionResults(booking.id)
       setAlbumSessions(Array.isArray(list) ? list : [])
     } catch {
-      message.error('Không thể tải danh sách ảnh sự kiện lúc này.')
+      message.error(t('myBookings.toast.albumError'))
     } finally {
       setAlbumLoading(false)
     }
@@ -118,7 +128,7 @@ export const MyBookingsPage: React.FC = () => {
       })
       setPayModalOpen(true)
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Không thể tạo mã thanh toán VietQR.')
+      message.error(err.response?.data?.message || t('myBookings.toast.payLinkError'))
     }
   }
 
@@ -133,18 +143,18 @@ export const MyBookingsPage: React.FC = () => {
   const handleConfirmCancel = async () => {
     if (!cancelingBookingId) return
     if (!cancelReason.trim()) {
-      message.warning('Vui lòng nhập lý do hủy lịch.')
+      message.warning(t('myBookings.toast.reasonRequired'))
       return
     }
 
     try {
       setCanceling(true)
       await bookingApi.cancelBooking(cancelingBookingId, cancelReason)
-      message.success('Đã hủy lịch chụp thành công.')
+      message.success(t('myBookings.toast.cancelSuccess'))
       setCancelModalOpen(false)
       fetchBookings()
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Không thể hủy đơn đặt lịch.')
+      message.error(err.response?.data?.message || t('myBookings.toast.cancelError'))
     } finally {
       setCanceling(false)
     }
@@ -153,17 +163,17 @@ export const MyBookingsPage: React.FC = () => {
   const renderStatusBadge = (status: string) => {
     switch (status) {
       case 'confirmed':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Đã Xác Nhận</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">{t('myBookings.status.confirmed')}</span>
       case 'pending_payment':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">Chờ Thanh Toán</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200">{t('myBookings.status.pending_payment')}</span>
       case 'in_progress':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 animate-pulse">Đang Diễn Ra</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200 animate-pulse">{t('myBookings.status.in_progress')}</span>
       case 'completed':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Đã Hoàn Tất</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">{t('myBookings.status.completed')}</span>
       case 'cancelled':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Đã Hủy</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">{t('myBookings.status.cancelled')}</span>
       case 'expired':
-        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-gray-200">Quá Hạn</span>
+        return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-500 border border-gray-200">{t('myBookings.status.expired')}</span>
       default:
         return <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600">{status}</span>
     }
@@ -175,10 +185,10 @@ export const MyBookingsPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl sm:text-3xl font-black font-headline text-gray-900">
-              Lịch Hẹn & Đơn Đặt Photobooth
+              {t('myBookings.title')}
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
-              Quản lý danh sách các sự kiện đã đặt chỗ, theo dõi tiến trình và thanh toán qua ZaloPay / VietQR.
+              {t('myBookings.subtitle')}
             </p>
           </div>
 
@@ -188,19 +198,19 @@ export const MyBookingsPage: React.FC = () => {
             className="px-4 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold rounded-2xl shadow-sm hover:shadow-md transition-all text-xs flex items-center justify-center gap-1.5 cursor-pointer border-0 w-fit"
           >
             <span className="material-symbols-outlined text-base">add_circle</span>
-            <span>Đặt Lịch Mới</span>
+            <span>{t('myBookings.newBookingBtn')}</span>
           </button>
         </div>
 
         {/* Status Filters */}
         <div className="bg-white rounded-2xl p-2 border border-gray-100 shadow-sm mb-6 flex overflow-x-auto gap-1 text-xs font-semibold">
           {[
-            { key: 'all', label: 'Tất cả' },
-            { key: 'pending_payment', label: 'Chờ thanh toán' },
-            { key: 'confirmed', label: 'Đã xác nhận' },
-            { key: 'in_progress', label: 'Đang diễn ra' },
-            { key: 'completed', label: 'Đã hoàn tất' },
-            { key: 'cancelled', label: 'Đã hủy' },
+            { key: 'all', label: t('myBookings.tabs.all') },
+            { key: 'pending_payment', label: t('myBookings.tabs.pending_payment') },
+            { key: 'confirmed', label: t('myBookings.tabs.confirmed') },
+            { key: 'in_progress', label: t('myBookings.tabs.in_progress') },
+            { key: 'completed', label: t('myBookings.tabs.completed') },
+            { key: 'cancelled', label: t('myBookings.tabs.cancelled') },
           ].map((tab) => (
             <button
               key={tab.key}
@@ -221,23 +231,23 @@ export const MyBookingsPage: React.FC = () => {
         {loading ? (
           <div className="py-20 text-center">
             <Spin size="large" />
-            <p className="text-xs text-gray-400 mt-3">Đang tải lịch hẹn của bạn...</p>
+            <p className="text-xs text-gray-400 mt-3">{t('myBookings.loading')}</p>
           </div>
         ) : filteredBookings.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
             <div className="w-16 h-16 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mx-auto mb-4">
               <span className="material-symbols-outlined text-3xl">event_busy</span>
             </div>
-            <h3 className="font-bold text-base text-gray-800 mb-1">Chưa có lịch đặt nào</h3>
+            <h3 className="font-bold text-base text-gray-800 mb-1">{t('myBookings.emptyTitle')}</h3>
             <p className="text-xs text-gray-500 max-w-sm mx-auto mb-5">
-              Bạn chưa có sự kiện nào trong danh mục này. Hãy lên kế hoạch cho bữa tiệc đáng nhớ tiếp theo cùng KH BOOTH ngay!
+              {t('myBookings.emptyDesc')}
             </p>
             <button
               type="button"
               onClick={() => navigate('/booking')}
               className="px-5 py-2.5 bg-purple-600 text-white font-bold rounded-2xl shadow-sm hover:bg-purple-700 text-xs cursor-pointer border-0"
             >
-              Khám Phá Bảng Giá & Đặt Lịch
+              {t('myBookings.emptyCta')}
             </button>
           </div>
         ) : (
@@ -256,15 +266,15 @@ export const MyBookingsPage: React.FC = () => {
                     <div className="flex items-center gap-2.5">
                       <span className="text-2xl">📸</span>
                       <div>
-                        <h3 className="font-bold text-sm text-gray-900 font-headline">{b.event_type}</h3>
-                        <p className="text-[11px] text-gray-400 font-mono">Mã đơn: #{b.id.slice(0, 8).toUpperCase()}</p>
+                        <h3 className="font-bold text-sm text-gray-900 font-headline">{localizeBookingEventType(b.event_type, isEn)}</h3>
+                        <p className="text-[11px] text-gray-400 font-mono">{t('myBookings.orderCode', { code: b.id.slice(0, 8).toUpperCase() })}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       {renderStatusBadge(b.status)}
                       {b.album_delivered_at && (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-50 text-pink-700 border border-pink-200">
-                          ☁️ Đã giao Album
+                          {t('myBookings.driveDelivered')}
                         </span>
                       )}
                     </div>
@@ -274,33 +284,36 @@ export const MyBookingsPage: React.FC = () => {
                     <div className="space-y-1.5 text-gray-600">
                       <div className="flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-sm text-purple-600">calendar_today</span>
-                        <span><b>Thời gian:</b> {start.toLocaleDateString('vi-VN')} ({start.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} - {end.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })})</span>
+                        <span><b>{t('myBookings.timeLabel')}</b> {start.toLocaleDateString(dateLocale)} ({start.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })} - {end.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })})</span>
                       </div>
                       <div className="flex items-start gap-1.5">
                         <span className="material-symbols-outlined text-sm text-purple-600 shrink-0">location_on</span>
-                        <span><b>Địa điểm:</b> {b.address}</span>
+                        <span><b>{t('myBookings.locationLabel')}</b> {b.address}</span>
                       </div>
                       {b.add_on && (
                         <div className="flex items-start gap-1.5">
                           <span className="material-symbols-outlined text-sm text-purple-600 shrink-0">style</span>
-                          <span className="text-gray-500"><b>Chi tiết:</b> {b.add_on}</span>
+                          <span className="text-gray-500"><b>{t('myBookings.detailsLabel')}</b> {localizeBookingAddOnSummary(b.add_on, isEn)}</span>
                         </div>
                       )}
                     </div>
 
                     <div className="space-y-1.5 text-gray-600 sm:text-right">
-                      <div className="text-[11px] text-gray-400">Tổng chi phí dự kiến:</div>
+                      <div className="text-[11px] text-gray-400">{t('myBookings.estimatedTotal')}</div>
                       <div className="text-xl font-black font-headline text-purple-700">
-                        {b.total.toLocaleString('vi-VN')} đ
+                        {formatCurrency(b.total, isEn)}
                       </div>
                       {b.payment && (
                         <div className="text-[11px]">
-                          Thanh toán: <b className="text-[#0068FF]">SePay / VietQR</b> ({b.payment.status === 'paid' ? 'Đã thanh toán' : 'Chưa thanh toán'})
+                          {t('myBookings.paymentLabel')} <b className="text-[#0068FF]">SePay / VietQR</b> ({b.payment.status === 'paid' ? t('myBookings.paid') : t('myBookings.unpaid')})
                         </div>
                       )}
                       {b.refund && (
                         <div className="text-[11px] text-rose-600 font-medium">
-                          Yêu cầu hoàn tiền: {b.refund.amount.toLocaleString('vi-VN')}đ ({b.refund.status === 'processed' ? 'Đã xử lý' : 'Đang duyệt'})
+                          {t('myBookings.refundInfo', {
+                            amount: new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN').format(b.refund.amount),
+                            status: b.refund.status === 'processed' ? t('myBookings.refundProcessed') : t('myBookings.refundPending'),
+                          })}
                         </div>
                       )}
                     </div>
@@ -309,7 +322,7 @@ export const MyBookingsPage: React.FC = () => {
                   {/* Card Actions */}
                   <div className="pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
                     <div className="text-[11px] text-gray-400">
-                      Tạo lúc: {new Date(b.created_at).toLocaleString('vi-VN')}
+                      {t('myBookings.createdAt', { time: new Date(b.created_at).toLocaleString(dateLocale) })}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -322,7 +335,7 @@ export const MyBookingsPage: React.FC = () => {
                           className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs inline-flex items-center gap-1.5 shadow-sm transition-colors"
                         >
                           <FolderOpen className="w-3.5 h-3.5" />
-                          <span>Mở Google Drive</span>
+                          <span>{t('myBookings.openDriveBtn')}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
@@ -331,7 +344,7 @@ export const MyBookingsPage: React.FC = () => {
                         b.drive_export?.status === 'UPLOADING') && (
                         <span className="px-3 py-1.5 bg-sky-50 text-sky-700 border border-sky-200 font-semibold rounded-xl text-xs inline-flex items-center gap-1.5">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Đang đồng bộ Drive...</span>
+                          <span>{t('myBookings.syncingDrive')}</span>
                         </span>
                       )}
 
@@ -343,7 +356,7 @@ export const MyBookingsPage: React.FC = () => {
                           className="px-3.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <ImageIcon className="w-3.5 h-3.5" />
-                          <span>Xem Album ({b.sessions_count})</span>
+                          <span>{t('myBookings.viewAlbumBtn', { count: b.sessions_count })}</span>
                         </button>
                       )}
 
@@ -354,7 +367,7 @@ export const MyBookingsPage: React.FC = () => {
                           onClick={() => handlePayNow(b)}
                           className="px-3.5 py-1.5 bg-[#0068FF] hover:bg-[#0052cc] text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-sm cursor-pointer border-0 transition-colors"
                         >
-                          <span>Thanh toán VietQR ngay</span>
+                          <span>{t('myBookings.payNowBtn')}</span>
                           <span className="material-symbols-outlined text-sm">payments</span>
                         </button>
                       )}
@@ -366,7 +379,7 @@ export const MyBookingsPage: React.FC = () => {
                           onClick={() => handleOpenCancel(b.id)}
                           className="px-3 py-1.5 bg-gray-100 hover:bg-rose-50 hover:text-rose-600 text-gray-600 font-medium rounded-xl text-xs cursor-pointer border-0 transition-colors"
                         >
-                          Hủy lịch chụp
+                          {t('myBookings.cancelBtn')}
                         </button>
                       )}
                     </div>
@@ -387,8 +400,8 @@ export const MyBookingsPage: React.FC = () => {
         centered
         title={
           albumBooking
-            ? `Album sự kiện ${albumBooking.event_type} (#${albumBooking.id.slice(0, 8).toUpperCase()})`
-            : 'Album sự kiện'
+            ? t('myBookings.albumModal.titleWithBooking', { eventType: localizeBookingEventType(albumBooking.event_type, isEn), code: albumBooking.id.slice(0, 8).toUpperCase() })
+            : t('myBookings.albumModal.titleDefault')
         }
       >
         {albumBooking && (
@@ -396,9 +409,9 @@ export const MyBookingsPage: React.FC = () => {
             {albumBooking.drive_export?.driveFolderUrl && (
               <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="text-xs text-emerald-900">
-                  <div className="font-bold">Thư mục Google Drive đã sẵn sàng!</div>
+                  <div className="font-bold">{t('myBookings.albumModal.driveReadyTitle')}</div>
                   <div className="text-emerald-700 mt-0.5">
-                    Toàn bộ ảnh, Live GIF và video hậu trường đã được đồng bộ lên Google Drive.
+                    {t('myBookings.albumModal.driveReadyDesc')}
                   </div>
                 </div>
                 <a
@@ -408,7 +421,7 @@ export const MyBookingsPage: React.FC = () => {
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex-shrink-0"
                 >
                   <FolderOpen className="w-4 h-4" />
-                  <span>Mở thư mục Drive</span>
+                  <span>{t('myBookings.albumModal.openDriveFolderBtn')}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -422,7 +435,7 @@ export const MyBookingsPage: React.FC = () => {
               </div>
             ) : albumSessions.length === 0 ? (
               <div className="py-12 text-center text-xs text-gray-500">
-                Chưa có ảnh chụp nào được lưu cho đơn đặt lịch này.
+                {t('myBookings.albumModal.empty')}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[60vh] overflow-y-auto pr-1">
@@ -436,12 +449,12 @@ export const MyBookingsPage: React.FC = () => {
                       {item.photo?.processed_file_url ? (
                         <img
                           src={item.photo.processed_file_url}
-                          alt="Ảnh sự kiện"
+                          alt={t('myBookings.albumModal.imgAlt')}
                           loading="lazy"
                           className="max-h-full max-w-full object-contain rounded-lg"
                         />
                       ) : (
-                        <span className="text-xs text-slate-400">Không có ảnh</span>
+                        <span className="text-xs text-slate-400">{t('myBookings.albumModal.noImg')}</span>
                       )}
                     </div>
                     <div className="bg-white p-2.5 flex items-center justify-between gap-2 text-[11px]">
@@ -453,7 +466,7 @@ export const MyBookingsPage: React.FC = () => {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-700 font-bold hover:bg-purple-100"
                           >
-                            <Download className="w-3 h-3" /> Ảnh
+                            <Download className="w-3 h-3" /> {t('myBookings.albumModal.downloadPhoto')}
                           </a>
                         )}
                         {item.gif?.image_url && (
@@ -463,7 +476,7 @@ export const MyBookingsPage: React.FC = () => {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-fuchsia-50 text-fuchsia-700 font-bold hover:bg-fuchsia-100"
                           >
-                            <Film className="w-3 h-3" /> GIF
+                            <Film className="w-3 h-3" /> {t('myBookings.albumModal.downloadGif')}
                           </a>
                         )}
                         {item.recording?.file_url && (
@@ -473,7 +486,7 @@ export const MyBookingsPage: React.FC = () => {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 text-sky-700 font-bold hover:bg-sky-100"
                           >
-                            <Video className="w-3 h-3" /> Video
+                            <Video className="w-3 h-3" /> {t('myBookings.albumModal.downloadVideo')}
                           </a>
                         )}
                       </div>
@@ -512,30 +525,30 @@ export const MyBookingsPage: React.FC = () => {
         onCancel={() => setCancelModalOpen(false)}
         onOk={handleConfirmCancel}
         confirmLoading={canceling}
-        title="Xác nhận Hủy Đơn Đặt Chỗ"
-        okText="Xác nhận hủy"
-        cancelText="Đóng"
+        title={t('myBookings.cancelModal.title')}
+        okText={t('myBookings.cancelModal.okText')}
+        cancelText={t('myBookings.cancelModal.cancelText')}
         okButtonProps={{ danger: true }}
       >
         <div className="space-y-3 py-2 text-xs text-gray-600">
           <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-amber-800">
-            <p className="font-bold mb-1">Chính sách hoàn tiền sự kiện:</p>
+            <p className="font-bold mb-1">{t('myBookings.cancelModal.policyTitle')}</p>
             <ul className="list-disc pl-4 space-y-0.5">
-              <li>Hủy trước &ge; 7 ngày: Hoàn 100% số tiền.</li>
-              <li>Hủy từ 3 - 7 ngày: Hoàn 50% số tiền.</li>
-              <li>Hủy dưới 3 ngày: Không hoàn tiền.</li>
+              <li>{t('myBookings.cancelModal.policy1')}</li>
+              <li>{t('myBookings.cancelModal.policy2')}</li>
+              <li>{t('myBookings.cancelModal.policy3')}</li>
             </ul>
           </div>
 
           <div>
             <label className="block font-semibold text-gray-700 mb-1">
-              Lý do bạn muốn hủy lịch chụp: *
+              {t('myBookings.cancelModal.reasonLabel')}
             </label>
             <Input.TextArea
               rows={3}
               value={cancelReason}
               onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="VD: Thay đổi thời gian tổ chức tiệc, sự cố thời tiết..."
+              placeholder={t('myBookings.cancelModal.reasonPlaceholder')}
             />
           </div>
         </div>

@@ -11,6 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'crypto';
+import { RequestLang } from '../../common/request-lang.util';
 
 import { SubscriptionPlan } from './entities/subscription-plan.entity';
 import {
@@ -81,7 +82,7 @@ export interface CheckoutSubscriptionResult {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const HOLD_MINUTES = 15;
-const MIN_ZALOPAY_AMOUNT = 1000;
+const MIN_PAYMENT_AMOUNT = 1000;
 
 @Injectable()
 export class SubscriptionsService implements OnModuleInit {
@@ -202,11 +203,78 @@ export class SubscriptionsService implements OnModuleInit {
     this.logger.log('[Subscriptions] Đã seed 4 gói thuê bao mặc định (Plus/Pro)');
   }
 
-  async getPublicPlans(): Promise<SubscriptionPlan[]> {
-    return this.planRepo.find({
+  private localizePlan(plan: SubscriptionPlan, lang: RequestLang): SubscriptionPlan {
+    if (lang !== 'en' || !plan) return plan;
+
+    const PLAN_EN_BY_CODE: Record<
+      string,
+      { name: string; description: string; features: string[] }
+    > = {
+      PLUS_7D: {
+        name: 'KH Plus • 7-Day Pass',
+        description:
+          'Unlock the entire exclusive Plus frame collection for hangouts, anniversaries, and graduations over 7 days.',
+        features: [
+          'Unlock all Plus-tier frame templates',
+          'Room host unlocks Plus frames for the entire LiveKit group booth',
+          'Download full-HD original photos & instant QR sharing',
+        ],
+      },
+      PLUS_30D: {
+        name: 'KH Plus • Monthly Plan',
+        description:
+          'Enjoy the full Plus frame library updated weekly with fresh designs for 30 days.',
+        features: [
+          'Unlock all Plus-tier frame templates for 30 days',
+          'Room host unlocks Plus frames for the entire LiveKit group booth',
+          'Get +1 bonus custom frame free when booking an event booth',
+        ],
+      },
+      PRO_30D: {
+        name: 'KH Pro • VIP Monthly Plan',
+        description:
+          'Ultimate privileges: unlock 100% of Pro & Plus frames plus exclusive VIP perks for event photobooth bookings.',
+        features: [
+          'Unlock 100% of limited-edition Pro & Plus frame collections',
+          'Room host unlocks all VIP frames for LiveKit group rooms',
+          'Instant 5% VIP discount + 2 extra frames for event photobooth bookings',
+          'Automatic prorated credit when upgrading from Plus',
+        ],
+      },
+      PRO_365D: {
+        name: 'KH Pro • Annual Plan (Save 33%)',
+        description:
+          'A full year of unlimited creativity with the entire VIP frame catalog and highest event privileges.',
+        features: [
+          'Unlock 100% of Pro & Plus frame collections for 365 days',
+          'Save 33% compared to paying monthly',
+          'Instant 10% VIP discount + 3 extra frames for event photobooth bookings',
+          'Highlighted VIP Pro badge on your profile',
+        ],
+      },
+    };
+
+    const code = (plan.code || '').toUpperCase();
+    const tr = PLAN_EN_BY_CODE[code];
+    if (!tr) return plan;
+
+    return {
+      ...plan,
+      name: tr.name,
+      description: plan.description ? tr.description : plan.description,
+      features:
+        Array.isArray(plan.features) && plan.features.length > 0
+          ? tr.features
+          : plan.features,
+    };
+  }
+
+  async getPublicPlans(lang: RequestLang = 'vi'): Promise<SubscriptionPlan[]> {
+    const plans = await this.planRepo.find({
       where: { is_active: true },
       order: { sort_order: 'ASC', price: 'ASC' },
     });
+    return plans.map((plan) => this.localizePlan(plan, lang));
   }
 
   /**
@@ -220,7 +288,9 @@ export class SubscriptionsService implements OnModuleInit {
     targetPlan: SubscriptionPlan,
     activeSub: (UserSubscription & { plan?: SubscriptionPlan }) | null,
     now: Date = new Date(),
+    lang: RequestLang = 'vi',
   ): SubscriptionQuote {
+    const localizedPlan = this.localizePlan(targetPlan, lang);
     const basePrice = Math.round(Number(targetPlan.price));
     const durationMs = targetPlan.duration_days * MS_PER_DAY;
 
@@ -233,7 +303,7 @@ export class SubscriptionsService implements OnModuleInit {
     if (!isStillValid || !activeSub) {
       return {
         mode: 'NEW',
-        plan: targetPlan,
+        plan: localizedPlan,
         base_price: basePrice,
         prorated_credit: 0,
         unused_days: 0,
@@ -249,8 +319,13 @@ export class SubscriptionsService implements OnModuleInit {
     const targetRank = TIER_RANK[targetPlan.tier] ?? 0;
 
     if (targetRank < currentRank) {
+      const endDateStr = new Date(activeSub.current_period_end!).toLocaleDateString(
+        lang === 'en' ? 'en-US' : 'vi-VN',
+      );
       throw new BadRequestException(
-        `Bạn đang sử dụng gói hạng "${activeSub.tier.toUpperCase()}" cao hơn và còn hạn đến ${new Date(activeSub.current_period_end!).toLocaleDateString('vi-VN')}. Vui lòng sử dụng hết kỳ hạn hiện tại hoặc hủy gia hạn cuối kỳ trước khi chuyển xuống gói thấp hơn.`,
+        lang === 'en'
+          ? `You currently have an active "${activeSub.tier.toUpperCase()}" tier valid until ${endDateStr}. Please finish your current billing cycle or cancel auto-renewal before switching to a lower tier.`
+          : `Bạn đang sử dụng gói hạng "${activeSub.tier.toUpperCase()}" cao hơn và còn hạn đến ${endDateStr}. Vui lòng sử dụng hết kỳ hạn hiện tại hoặc hủy gia hạn cuối kỳ trước khi chuyển xuống gói thấp hơn.`,
       );
     }
 
@@ -263,7 +338,7 @@ export class SubscriptionsService implements OnModuleInit {
       );
       return {
         mode: 'EXTEND',
-        plan: targetPlan,
+        plan: localizedPlan,
         base_price: basePrice,
         prorated_credit: 0,
         unused_days: Number(
@@ -285,13 +360,13 @@ export class SubscriptionsService implements OnModuleInit {
 
     const unusedRatio = Math.min(1, remainingMs / totalOldCycleMs);
     const rawCredit = Math.floor(oldPlanPrice * unusedRatio);
-    const maxAllowedCredit = Math.max(0, basePrice - MIN_ZALOPAY_AMOUNT);
+    const maxAllowedCredit = Math.max(0, basePrice - MIN_PAYMENT_AMOUNT);
     const proratedCredit = Math.min(rawCredit, maxAllowedCredit);
-    const payableAmount = Math.max(MIN_ZALOPAY_AMOUNT, basePrice - proratedCredit);
+    const payableAmount = Math.max(MIN_PAYMENT_AMOUNT, basePrice - proratedCredit);
 
     return {
       mode: 'UPGRADE',
-      plan: targetPlan,
+      plan: localizedPlan,
       base_price: basePrice,
       prorated_credit: proratedCredit,
       unused_days: Number((remainingMs / MS_PER_DAY).toFixed(2)),
@@ -414,7 +489,7 @@ export class SubscriptionsService implements OnModuleInit {
     return active;
   }
 
-  async getMySubscriptionOverview(accountId: string) {
+  async getMySubscriptionOverview(accountId: string, lang: RequestLang = 'vi') {
     const [active, history] = await Promise.all([
       this.findActiveSubscription(accountId),
       this.userSubRepo.find({
@@ -439,9 +514,18 @@ export class SubscriptionsService implements OnModuleInit {
           )
         : 0;
 
+    const localizedActive =
+      active && active.plan
+        ? { ...active, plan: this.localizePlan(active.plan, lang) }
+        : active;
+
+    const localizedHistory = history.map((item) =>
+      item.plan ? { ...item, plan: this.localizePlan(item.plan, lang) } : item,
+    );
+
     return {
       current_tier: active ? active.tier : SubscriptionTier.FREE,
-      active_subscription: active,
+      active_subscription: localizedActive,
       remaining_days: remainingDays,
       benefits: active
         ? {
@@ -452,25 +536,34 @@ export class SubscriptionsService implements OnModuleInit {
             booking_discount_pct: 0,
             free_extra_frames: 0,
           },
-      history,
+      history: localizedHistory,
     };
   }
 
-  async previewCheckout(accountId: string, planId: string) {
+  async previewCheckout(
+    accountId: string,
+    planId: string,
+    lang: RequestLang = 'vi',
+  ) {
     const plan = await this.planRepo.findOne({
       where: { id: planId, is_active: true },
     });
     if (!plan) {
-      throw new NotFoundException('Gói thuê bao không tồn tại hoặc đã ngừng kinh doanh');
+      throw new NotFoundException(
+        lang === 'en'
+          ? 'Subscription plan does not exist or is no longer available'
+          : 'Gói thuê bao không tồn tại hoặc đã ngừng kinh doanh',
+      );
     }
 
     const activeSub = await this.findActiveSubscription(accountId);
-    const quote = this.computeSubscriptionQuote(plan, activeSub);
+    const quote = this.computeSubscriptionQuote(plan, activeSub, new Date(), lang);
 
     return {
       mode: quote.mode,
-      plan,
+      plan: quote.plan,
       current_tier: quote.current_tier,
+      payment_provider: this.paymentGateway?.getActiveProviderName() || 'zalopay',
       base_price: quote.base_price,
       prorated_credit: quote.prorated_credit,
       unused_days: quote.unused_days,
@@ -480,9 +573,59 @@ export class SubscriptionsService implements OnModuleInit {
     };
   }
 
+  private async resolveValidCachedCheckout(
+    accountId: string,
+    idempotencyKey: string | undefined,
+    planId: string,
+  ): Promise<CheckoutSubscriptionResult | null> {
+    const cachedResult = await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
+      'sub_checkout',
+      accountId,
+      idempotencyKey,
+      { planId },
+    );
+    if (!cachedResult) {
+      return null;
+    }
+
+    const subId = cachedResult.subscription?.id;
+    if (!subId) {
+      return { ...cachedResult, idempotent_replayed: true };
+    }
+
+    const dbSub = await this.userSubRepo.findOne({ where: { id: subId } });
+    const isExpiredPending =
+      dbSub?.status === SubscriptionStatus.PENDING_PAYMENT &&
+      dbSub.expires_hold_at &&
+      new Date(dbSub.expires_hold_at).getTime() <= Date.now();
+
+    if (
+      !dbSub ||
+      dbSub.status === SubscriptionStatus.CANCELLED ||
+      dbSub.status === SubscriptionStatus.EXPIRED ||
+      isExpiredPending
+    ) {
+      await this.redisLock.invalidateIdempotency(
+        'sub_checkout',
+        accountId,
+        idempotencyKey,
+      );
+      return null;
+    }
+
+    return {
+      ...cachedResult,
+      subscription: {
+        ...cachedResult.subscription,
+        status: dbSub.status,
+      },
+      idempotent_replayed: true,
+    };
+  }
+
   /**
-   * Khởi tạo giao dịch thanh toán Gói thuê bao qua ZaloPay:
-   * - Lớp 1: Redis Idempotency-Key (chặn click lặp tuần tự trong 15 phút)
+   * Khởi tạo giao dịch thanh toán Gói thuê bao qua Payment Gateway đang kích hoạt (SePay VietQR / ZaloPay):
+   * - Lớp 1: Redis Idempotency-Key (chặn click lặp tuần tự trong 15 phút, tự bỏ qua cache đã bị hủy/hết hạn)
    * - Lớp 2: Redis Distributed Mutex Lock với Atomic Lua Script (chặn Double-Click cùng mili-giây)
    * - Lớp 3: PostgreSQL Transaction + Advisory Lock fallback
    */
@@ -490,36 +633,36 @@ export class SubscriptionsService implements OnModuleInit {
     account: Account,
     planId: string,
     idempotencyKey?: string,
+    lang: RequestLang = 'vi',
   ): Promise<CheckoutSubscriptionResult> {
     const accountId = account.id!;
 
     // 1. Kiểm tra Idempotency Cache trước khi chiếm lock
-    const cachedResult = await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
-      'sub_checkout',
+    const cachedResult = await this.resolveValidCachedCheckout(
       accountId,
       idempotencyKey,
-      { planId },
+      planId,
     );
     if (cachedResult) {
-      return { ...cachedResult, idempotent_replayed: true };
+      return cachedResult;
     }
 
     const lockKey = `lock:sub:checkout:${accountId}`;
     return this.redisLock.withLock(
       lockKey,
       12000,
-      'Hệ thống đang khởi tạo mã thanh toán cho tài khoản của bạn. Vui lòng không bấm lặp nhiều lần.',
+      lang === 'en'
+        ? 'Generating a payment code for your account. Please do not click repeatedly.'
+        : 'Hệ thống đang khởi tạo mã thanh toán cho tài khoản của bạn. Vui lòng không bấm lặp nhiều lần.',
       async ({ isFallback }) => {
         // Kiểm tra lại Idempotency sau khi vào vùng khóa (Double-Checked Locking)
-        const doubleCheck =
-          await this.redisLock.checkIdempotency<CheckoutSubscriptionResult>(
-            'sub_checkout',
-            accountId,
-            idempotencyKey,
-            { planId },
-          );
+        const doubleCheck = await this.resolveValidCachedCheckout(
+          accountId,
+          idempotencyKey,
+          planId,
+        );
         if (doubleCheck) {
-          return { ...doubleCheck, idempotent_replayed: true };
+          return doubleCheck;
         }
 
         const plan = await this.planRepo.findOne({
@@ -527,12 +670,14 @@ export class SubscriptionsService implements OnModuleInit {
         });
         if (!plan) {
           throw new NotFoundException(
-            'Gói thuê bao không tồn tại hoặc đã tạm ngừng mở bán',
+            lang === 'en'
+              ? 'Subscription plan does not exist or is temporarily unavailable'
+              : 'Gói thuê bao không tồn tại hoặc đã tạm ngừng mở bán',
           );
         }
 
         const activeSub = await this.findActiveSubscription(accountId);
-        const quote = this.computeSubscriptionQuote(plan, activeSub);
+        const quote = this.computeSubscriptionQuote(plan, activeSub, new Date(), lang);
         const orderRefId = randomUUID();
         const expiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
 
@@ -686,12 +831,12 @@ export class SubscriptionsService implements OnModuleInit {
   }
 
   /**
-   * Kích hoạt Gói Thuê Bao nguyên tử (ACID + Pessimistic Write Lock) từ ZaloPay Webhook Callback.
+   * Kích hoạt Gói Thuê Bao nguyên tử (ACID + Pessimistic Write Lock) từ Webhook Callback (SePay VietQR / ZaloPay).
    * Xử lý đầy đủ cả 3 kịch bản: Mua mới (NEW), Gia hạn cộng dồn (EXTEND) và Nâng cấp giữa kỳ (UPGRADE).
    */
   async fulfillSubscriptionPayment(
     paymentId: string,
-    zpTransId: string,
+    transactionId: string,
   ): Promise<{ activated: UserSubscription; mode: CheckoutMode }> {
     const result = await this.dataSource.transaction(async (manager) => {
       // 1. Khóa dòng Payment chống race condition khi Webhook bắn lặp
@@ -735,6 +880,7 @@ export class SubscriptionsService implements OnModuleInit {
           activated: targetSub,
           mode: (lockedPayment.metadata?.checkout_mode as CheckoutMode) || 'NEW',
           alreadyProcessed: true,
+          blockedDowngrade: false,
         };
       }
 
@@ -750,73 +896,87 @@ export class SubscriptionsService implements OnModuleInit {
 
       const now = new Date();
       const addMs = plan.duration_days * MS_PER_DAY;
-      let resolvedMode: CheckoutMode = 'NEW';
-      let activatedSub: UserSubscription;
-
-      if (
+      const isExistingStillValid = Boolean(
         existingActive &&
-        existingActive.current_period_end &&
-        new Date(existingActive.current_period_end).getTime() > now.getTime()
-      ) {
+          existingActive.current_period_end &&
+          new Date(existingActive.current_period_end).getTime() > now.getTime(),
+      );
+
+      let resolvedMode: CheckoutMode = 'NEW';
+      let periodStart = now;
+      let periodEnd = new Date(now.getTime() + addMs);
+
+      if (isExistingStillValid && existingActive) {
         const curRank = TIER_RANK[existingActive.tier] ?? 0;
         const newRank = TIER_RANK[plan.tier] ?? 0;
+
+        // Chặn hạ cấp ngoài ý muốn nếu nhận webhook trễ của đơn gói thấp sau khi user đã nâng cấp gói cao hơn
+        if (newRank < curRank) {
+          this.logger.warn(
+            `[Subscriptions] Chặn hạ cấp khi nhận thanh toán trễ (${plan.tier}) trong lúc gói ${existingActive.tier} đang hoạt động (sub=${targetSub.id}).`,
+          );
+
+          lockedPayment.status = PaymentStatus.PAID;
+          lockedPayment.paid_at = now;
+          lockedPayment.transaction_id = String(transactionId);
+          lockedPayment.metadata = {
+            ...(lockedPayment.metadata || {}),
+            fulfilled_mode: 'BLOCKED_DOWNGRADE',
+            blocked_reason: 'HIGHER_TIER_ALREADY_ACTIVE',
+            active_tier: existingActive.tier,
+          };
+          await manager.save(Payment, lockedPayment);
+
+          if (targetSub.status === SubscriptionStatus.PENDING_PAYMENT) {
+            targetSub.status = SubscriptionStatus.CANCELLED;
+            targetSub.cancelled_at = now;
+            targetSub.expires_hold_at = null;
+            targetSub.cancel_reason =
+              'Thanh toán trễ khi tài khoản đã có gói hạng cao hơn đang hoạt động';
+            await manager.save(UserSubscription, targetSub);
+          }
+
+          return {
+            activated: existingActive,
+            mode: 'UPGRADE' as CheckoutMode,
+            alreadyProcessed: true,
+            blockedDowngrade: true,
+            payment: lockedPayment,
+            planName: plan.name,
+          };
+        }
+
+        // Đóng gói cũ sang SUPERSEDED trước khi bật gói mới sang ACTIVE (tuân thủ Partial Unique Index)
+        existingActive.status = SubscriptionStatus.SUPERSEDED;
+        await manager.save(UserSubscription, existingActive);
 
         if (newRank === curRank) {
           // TIME-STACKING: Cộng nối tiếp ngày vào sau current_period_end cũ
           resolvedMode = 'EXTEND';
-          const stackedEnd = new Date(
-            new Date(existingActive.current_period_end).getTime() + addMs,
+          periodStart = existingActive.current_period_start || now;
+          periodEnd = new Date(
+            new Date(existingActive.current_period_end!).getTime() + addMs,
           );
-
-          // Đóng bản ghi pending trung gian và cộng thẳng kỳ hạn vào bản ghi ACTIVE hiện hữu
-          // (hoặc thay thế sang bản ghi mới sau khi chuyển bản ghi cũ sang SUPERSEDED để lưu đầy đủ lịch sử)
-          existingActive.status = SubscriptionStatus.SUPERSEDED;
-          await manager.save(UserSubscription, existingActive);
-
-          targetSub.status = SubscriptionStatus.ACTIVE;
-          targetSub.tier = plan.tier;
-          targetSub.current_period_start =
-            existingActive.current_period_start || now;
-          targetSub.current_period_end = stackedEnd;
-          targetSub.cancel_at_period_end = false;
-          targetSub.expires_hold_at = null;
-          targetSub.expiring_notified = false;
-          activatedSub = await manager.save(UserSubscription, targetSub);
         } else {
-          // UPGRADE PRORATION: Đóng gói cũ sang SUPERSEDED trước khi bật gói mới sang ACTIVE (tuân thủ Partial Unique Index)
           resolvedMode = 'UPGRADE';
-          existingActive.status = SubscriptionStatus.SUPERSEDED;
-          await manager.save(UserSubscription, existingActive);
-
-          targetSub.status = SubscriptionStatus.ACTIVE;
-          targetSub.tier = plan.tier;
-          targetSub.current_period_start = now;
-          targetSub.current_period_end = new Date(now.getTime() + addMs);
-          targetSub.cancel_at_period_end = false;
-          targetSub.expires_hold_at = null;
-          targetSub.expiring_notified = false;
-          activatedSub = await manager.save(UserSubscription, targetSub);
         }
-      } else {
-        if (existingActive) {
-          existingActive.status = SubscriptionStatus.EXPIRED;
-          await manager.save(UserSubscription, existingActive);
-        }
-
-        resolvedMode = 'NEW';
-        targetSub.status = SubscriptionStatus.ACTIVE;
-        targetSub.tier = plan.tier;
-        targetSub.current_period_start = now;
-        targetSub.current_period_end = new Date(now.getTime() + addMs);
-        targetSub.cancel_at_period_end = false;
-        targetSub.expires_hold_at = null;
-        targetSub.expiring_notified = false;
-        activatedSub = await manager.save(UserSubscription, targetSub);
+      } else if (existingActive) {
+        existingActive.status = SubscriptionStatus.EXPIRED;
+        await manager.save(UserSubscription, existingActive);
       }
+
+      targetSub.status = SubscriptionStatus.ACTIVE;
+      targetSub.tier = plan.tier;
+      targetSub.current_period_start = periodStart;
+      targetSub.current_period_end = periodEnd;
+      targetSub.cancel_at_period_end = false;
+      targetSub.expires_hold_at = null;
+      targetSub.expiring_notified = false;
+      const activatedSub = await manager.save(UserSubscription, targetSub);
 
       lockedPayment.status = PaymentStatus.PAID;
       lockedPayment.paid_at = now;
-      lockedPayment.transaction_id = String(zpTransId);
+      lockedPayment.transaction_id = String(transactionId);
       lockedPayment.metadata = {
         ...(lockedPayment.metadata || {}),
         fulfilled_mode: resolvedMode,
@@ -829,9 +989,19 @@ export class SubscriptionsService implements OnModuleInit {
         activated: activatedSub,
         mode: resolvedMode,
         alreadyProcessed: false,
+        blockedDowngrade: false,
         payment: lockedPayment,
       };
     });
+
+    if (result.blockedDowngrade) {
+      this.eventEmitter.emit('admin.booking_alert', {
+        type: 'SUBSCRIPTION_CONFLICT_REFUND',
+        subscription_id: result.payment?.subscription_id,
+        message: `Khách thanh toán trễ gói ${result.planName || ''} sau khi đã kích hoạt hạng cao hơn (${result.activated.tier.toUpperCase()}). Vui lòng kiểm tra đối soát/hoàn tiền.`,
+      });
+      return { activated: result.activated, mode: result.mode };
+    }
 
     // Xóa ngay cache hạng cũ trên Redis để quyền lợi có hiệu lực tức thì
     await this.redisLock.invalidateTierCache(result.activated.account_id);
@@ -850,16 +1020,28 @@ export class SubscriptionsService implements OnModuleInit {
   /**
    * Xem chi tiết trạng thái 1 đơn đăng ký gói (phục vụ Polling hoặc kiểm tra kết quả thanh toán)
    */
-  async getSubscriptionOrderStatus(subscriptionId: string, account: Account) {
+  async getSubscriptionOrderStatus(
+    subscriptionId: string,
+    account: Account,
+    lang: RequestLang = 'vi',
+  ) {
     const sub = await this.userSubRepo.findOne({
       where: { id: subscriptionId },
       relations: { plan: true },
     });
     if (!sub) {
-      throw new NotFoundException('Không tìm thấy đơn đăng ký gói thuê bao');
+      throw new NotFoundException(
+        lang === 'en'
+          ? 'Subscription order not found'
+          : 'Không tìm thấy đơn đăng ký gói thuê bao',
+      );
     }
     if (account.role !== Role.ADMIN && sub.account_id !== account.id) {
-      throw new ForbiddenException('Bạn không có quyền truy cập đơn này');
+      throw new ForbiddenException(
+        lang === 'en'
+          ? 'You do not have permission to access this order'
+          : 'Bạn không có quyền truy cập đơn này',
+      );
     }
 
     const payment = await this.paymentRepo.findOne({
@@ -867,8 +1049,11 @@ export class SubscriptionsService implements OnModuleInit {
       order: { created_at: 'DESC' },
     });
 
+    const localizedSub =
+      sub.plan ? { ...sub, plan: this.localizePlan(sub.plan, lang) } : sub;
+
     return {
-      subscription: sub,
+      subscription: localizedSub,
       payment,
       is_confirmed:
         sub.status === SubscriptionStatus.ACTIVE ||

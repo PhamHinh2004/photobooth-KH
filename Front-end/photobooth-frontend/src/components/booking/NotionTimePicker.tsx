@@ -1,4 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Calendar, Camera, Clock, CreditCard, Lock, Sparkles, Wrench } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, isEnglishLang } from '@/i18n/backend-i18n'
 
 export interface OccupiedSlot {
   id?: string
@@ -25,7 +28,16 @@ interface NotionTimePickerProps {
 const TIME_SLOTS = [
   '08:00', '09:00', '10:00', '11:00', '12:00', '13:00',
   '14:00', '15:00', '16:00', '17:00', '18:00', '19:00',
-  '20:00', '21:00', '22:00', '23:00'
+  '20:00', '21:00', '22:00', '23:00',
+]
+
+const AXIS_LABELS = [
+  { time: '08:00', label: '08:00' },
+  { time: '11:00', label: '11:00' },
+  { time: '14:00', label: '14:00' },
+  { time: '17:00', label: '17:00' },
+  { time: '20:00', label: '20:00' },
+  { time: '23:00', label: '23:00' },
 ]
 
 const SETUP_MINUTES = 90
@@ -62,6 +74,8 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   isRealtimeConnected = false,
   onConflictChange,
 }) => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
 
   const hasHoldingSlot = disabledSlots.some((s) => s.status === 'holding' && s.expires_at)
@@ -103,28 +117,46 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
     })
   }, [disabledSlots])
 
-  const findConflictForRange = (candidateStartM: number, candidateEndM: number) => {
-    const newBlockedStart = candidateStartM - SETUP_MINUTES
-    const newBlockedEnd = candidateEndM + CLEANUP_MINUTES
-    return normalizedOccupied.find(
-      (occ) => newBlockedStart < occ.blockedEndM && newBlockedEnd > occ.blockedStartM,
-    )
-  }
+  const findConflictForRange = useCallback(
+    (candidateStartM: number, candidateEndM: number) => {
+      const newBlockedStart = candidateStartM - SETUP_MINUTES
+      const newBlockedEnd = candidateEndM + CLEANUP_MINUTES
+      return normalizedOccupied.find(
+        (occ) => newBlockedStart < occ.blockedEndM && newBlockedEnd > occ.blockedStartM,
+      )
+    },
+    [normalizedOccupied],
+  )
 
   const currentConflict = useMemo(
     () => findConflictForRange(startMins, endMins),
-    [startMins, endMins, normalizedOccupied],
+    [findConflictForRange, startMins, endMins],
   )
 
   const conflictMessage = currentConflict
-    ? `Khung giờ ${startTime} - ${endTime} (cần ${setupStartTime} - ${cleanupEndTime} cho Setup & Dọn dẹp) đang trùng với lịch ${
-        currentConflict.status === 'holding' ? 'đang giữ chỗ 15p' : 'đã có khách đặt'
-      } (${currentConflict.start_time} - ${currentConflict.end_time}).`
+    ? t('bookingFull.timePicker.conflictMsg', {
+        start: startTime,
+        end: endTime,
+        setup: setupStartTime,
+        cleanup: cleanupEndTime,
+        statusLabel:
+          currentConflict.status === 'holding'
+            ? t('bookingFull.timePicker.statusHolding')
+            : t('bookingFull.timePicker.statusBooked'),
+        occStart: currentConflict.start_time,
+        occEnd: currentConflict.end_time,
+      })
     : null
 
+  const hasConflict = Boolean(currentConflict)
+  const onConflictChangeRef = useRef(onConflictChange)
   useEffect(() => {
-    onConflictChange?.(Boolean(currentConflict), conflictMessage)
-  }, [Boolean(currentConflict), conflictMessage])
+    onConflictChangeRef.current = onConflictChange
+  }, [onConflictChange])
+
+  useEffect(() => {
+    onConflictChangeRef.current?.(hasConflict, conflictMessage)
+  }, [hasConflict, conflictMessage])
 
   const getSlotOccupation = (slot: string) => {
     const slotM = timeToMinutes(slot)
@@ -141,7 +173,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
     return null
   }
 
-  const suggestedSlot = useMemo(() => {
+  const suggestedSlot = (() => {
     if (!currentConflict) return null
     const durationM = Math.max(MIN_DURATION_MINUTES, endMins - startMins)
     for (let s = DAY_START_MINUTES; s + durationM <= DAY_END_MINUTES; s += 60) {
@@ -150,7 +182,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
       }
     }
     return null
-  }, [currentConflict, startMins, endMins, normalizedOccupied])
+  })()
 
   const handleSelectDuration = (hours: number) => {
     let newStartMins = startMins
@@ -188,7 +220,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
 
   const activeLeftPercent = toPct(startMins)
   const activeRightPercent = toPct(endMins)
-  const activeWidthPercent = Math.max(2, activeRightPercent - activeLeftPercent)
+  const activeWidthPercent = Math.max(3, activeRightPercent - activeLeftPercent)
 
   const setupLeftPercent = toPct(setupStartMins)
   const setupWidthPercent = Math.max(0, activeLeftPercent - setupLeftPercent)
@@ -197,56 +229,57 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   const cleanupRightPercent = toPct(cleanupEndMins)
   const cleanupWidthPercent = Math.max(0, cleanupRightPercent - cleanupLeftPercent)
 
+  const floatingCenterPercent = Math.max(12, Math.min(88, activeLeftPercent + activeWidthPercent / 2))
+
   const formattedDate = useMemo(() => {
     if (!date) return ''
     const d = new Date(`${date}T00:00:00+07:00`)
-    return d.toLocaleDateString('vi-VN', {
+    return d.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'vi-VN', {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
       day: 'numeric'
     })
-  }, [date])
+  }, [date, i18n.language])
 
   return (
-    <div className="bg-white rounded-3xl p-5 md:p-6 border border-gray-100 shadow-[0_4px_25px_rgba(0,0,0,0.03)] font-body">
+    <div className="bg-slate-50/70 rounded-2xl p-4 md:p-5 border border-slate-200/80 font-body">
       {/* Header Calendar View */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-5 border-b border-gray-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-purple-50 text-purple-600 font-bold text-xs">
-              <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-purple-100 text-purple-700">
+              <Calendar className="w-4 h-4" />
             </span>
-            <h3 className="text-base font-bold text-gray-900 capitalize">{formattedDate}</h3>
+            <h3 className="text-sm md:text-base font-bold text-slate-900 capitalize">{formattedDate}</h3>
             <span
               className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                 isRealtimeConnected
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-gray-50 text-gray-500 border-gray-200'
+                  : 'bg-slate-100 text-slate-500 border-slate-200'
               }`}
               title={
                 isRealtimeConnected
-                  ? 'Đang kết nối WebSocket — cập nhật lịch bận theo thời gian thực'
-                  : 'Đang kết nối lại máy chủ realtime...'
+                  ? t('bookingFull.timePicker.wsConnectedTitle')
+                  : t('bookingFull.timePicker.wsConnectingTitle')
               }
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isRealtimeConnected ? 'bg-emerald-500 animate-ping' : 'bg-gray-400'
+                  isRealtimeConnected ? 'bg-emerald-500 animate-ping' : 'bg-slate-400'
                 }`}
               />
-              {isRealtimeConnected ? 'LIVE SYNC' : 'CONNECTING'}
+              {isRealtimeConnected ? t('bookingFull.timePicker.liveSync') : t('bookingFull.timePicker.connecting')}
             </span>
           </div>
-          <p className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
-            Chọn mốc giờ trống (tối thiểu 2 tiếng). Lịch bận của khách khác cập nhật tự động tức thì.
+          <p className="text-xs text-slate-500 mt-1">
+            {t('bookingFull.timePicker.subtitle')}
           </p>
         </div>
 
         {/* Nút chọn nhanh thời lượng */}
-        <div className="flex items-center gap-1.5 bg-gray-50 p-1.5 rounded-2xl border border-gray-100">
-          <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider px-2">Thời lượng:</span>
+        <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">{t('bookingFull.timePicker.durationLabel')}</span>
           {[2, 3, 4, 5, 6].map((h) => {
             const isSelected = durationHours === h
             return (
@@ -254,10 +287,11 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 key={h}
                 type="button"
                 onClick={() => handleSelectDuration(h)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border-0 ${
+                aria-pressed={isSelected}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                   isSelected
-                    ? 'bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-[0_2px_8px_rgba(168,85,247,0.35)] scale-105'
-                    : 'bg-white text-gray-600 hover:text-gray-900 hover:bg-gray-100 shadow-sm'
+                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                    : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 {h}h
@@ -267,91 +301,95 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         </div>
       </div>
 
-      {/* Thông số khung giờ đã chọn */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-5">
+      {/* 3 Thẻ thông số khung giờ đã chọn */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 my-4">
         {/* Setup & Cleanup Buffer */}
-        <div className="bg-amber-50/80 border border-amber-200/60 rounded-2xl p-3 flex items-center gap-3">
+        <div className="bg-white border border-amber-200/80 rounded-2xl p-3.5 flex items-start gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">build</span>
+            <Wrench className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Setup & Dọn dẹp</div>
-            <div className="text-xs font-black text-amber-900 font-mono">
-              {setupStartTime}-{startTime} & {endTime}-{cleanupEndTime}
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">{t('bookingFull.timePicker.setupCardTitle')}</div>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold font-mono text-amber-950">
+              <span className="bg-amber-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+                {setupStartTime}–{startTime}
+              </span>
+              <span className="text-amber-500">&amp;</span>
+              <span className="bg-amber-100/80 px-1.5 py-0.5 rounded whitespace-nowrap">
+                {endTime}–{cleanupEndTime}
+              </span>
             </div>
-            <div className="text-[10px] text-amber-700/80">90p setup + 30p thu dọn (Miễn phí)</div>
+            <div className="text-[11px] text-amber-700/90 mt-1 whitespace-nowrap">
+              {t('bookingFull.timePicker.setupCardNote')}
+            </div>
           </div>
         </div>
 
         {/* Khung giờ chụp chính */}
         <div
-          className={`rounded-2xl p-3 flex items-center gap-3 border ${
-            currentConflict
-              ? 'bg-rose-50 border-rose-300'
-              : 'bg-purple-50/80 border-purple-200/70'
+          className={`bg-white rounded-2xl p-3.5 flex items-start gap-3 border min-w-0 ${
+            currentConflict ? 'bg-rose-50/40 border-rose-300' : 'border-purple-200/80'
           }`}
         >
           <div
-            className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm ${
-              currentConflict
-                ? 'bg-rose-600'
-                : 'bg-gradient-to-br from-purple-600 to-pink-500'
+            className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs ${
+              currentConflict ? 'bg-rose-600' : 'bg-gradient-to-br from-purple-600 to-pink-600'
             }`}
           >
-            <span className="material-symbols-outlined text-lg">
-              {currentConflict ? 'event_busy' : 'photo_camera'}
-            </span>
+            {currentConflict ? <AlertTriangle className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <div
               className={`text-[11px] font-bold uppercase tracking-wider ${
-                currentConflict ? 'text-rose-800' : 'text-purple-800'
+                currentConflict ? 'text-rose-700' : 'text-purple-700'
               }`}
             >
-              {currentConflict ? 'Khung giờ bị trùng' : 'Khung giờ chụp chính'}
+              {currentConflict ? t('bookingFull.timePicker.mainSlotConflict') : t('bookingFull.timePicker.mainSlotTitle')}
             </div>
             <div
-              className={`text-sm font-black font-mono ${
-                currentConflict ? 'text-rose-950' : 'text-purple-950'
+              className={`text-base font-black font-mono mt-0.5 whitespace-nowrap ${
+                currentConflict ? 'text-rose-900' : 'text-slate-900'
               }`}
             >
-              {startTime} - {endTime}
+              {startTime} – {endTime}
             </div>
             <div
-              className={`text-[10px] font-bold ${
-                currentConflict ? 'text-rose-600' : 'text-purple-700'
+              className={`text-[11px] font-semibold mt-0.5 ${
+                currentConflict ? 'text-rose-600' : 'text-purple-600'
               }`}
             >
-              {durationHours} tiếng chụp không giới hạn
+              {t('bookingFull.timePicker.unlimitedHours', { hours: durationHours })}
             </div>
           </div>
         </div>
 
         {/* Đơn giá giờ */}
-        <div className="bg-emerald-50/80 border border-emerald-200/60 rounded-2xl p-3 flex items-center gap-3">
+        <div className="bg-white border border-emerald-200/80 rounded-2xl p-3.5 flex items-start gap-3 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-lg">payments</span>
+            <CreditCard className="w-4 h-4" />
           </div>
-          <div>
-            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Phí thuê buồng chụp</div>
-            <div className="text-sm font-black text-emerald-950 font-mono">
-              {(durationHours * 1200000).toLocaleString('vi-VN')} đ
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{t('bookingFull.timePicker.rentalCardTitle')}</div>
+            <div className="text-base font-black text-emerald-950 font-mono mt-0.5 whitespace-nowrap">
+              {formatCurrency(durationHours * 1200000, isEn)}
             </div>
-            <div className="text-[10px] text-emerald-700">1.200.000 đ / giờ x {durationHours}h</div>
+            <div className="text-[11px] text-emerald-700 mt-0.5 whitespace-nowrap">
+              {t('bookingFull.timePicker.hourlyFormula', { hours: durationHours })}
+            </div>
           </div>
         </div>
       </div>
 
       {/* Danh sách các khung giờ đã có người đặt trong ngày */}
       {normalizedOccupied.length > 0 && (
-        <div className="mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+        <div className="mb-4 p-3.5 rounded-2xl bg-white border border-slate-200/80">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-2.5">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-              <span className="material-symbols-outlined text-sm text-rose-500">schedule</span>
-              <span>Khung giờ đã có khách đặt trong ngày ({normalizedOccupied.length})</span>
+              <Clock className="w-3.5 h-3.5 text-rose-500" />
+              <span>{t('bookingFull.timePicker.occupiedHeader', { count: normalizedOccupied.length })}</span>
             </div>
             <span className="text-[11px] text-slate-500">
-              Đã bao gồm 90p setup trước & 30p dọn dẹp sau
+              {t('bookingFull.timePicker.occupiedNote')}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -375,17 +413,17 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                     }`}
                   />
                   <span className="font-mono font-bold">
-                    {occ.start_time} - {occ.end_time}
+                    {occ.start_time} – {occ.end_time}
                   </span>
                   <span className="text-[10px] opacity-75 font-mono">
-                    (Khóa: {bStart}-{bEnd})
+                    {t('bookingFull.timePicker.lockedRange', { start: bStart, end: bEnd })}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                       isHolding ? 'bg-amber-200/70 text-amber-900' : 'bg-rose-200/70 text-rose-900'
                     }`}
                   >
-                    {isHolding ? `Giữ chỗ${countdown ? ` ${countdown}` : ''}` : 'Đã đặt'}
+                    {isHolding ? t('bookingFull.timePicker.holdingBadge', { countdown: countdown ? ` ${countdown}` : '' }) : t('bookingFull.timePicker.bookedBadge')}
                   </span>
                 </div>
               )
@@ -396,11 +434,14 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
 
       {/* Banner cảnh báo xung đột & gợi ý giờ trống */}
       {currentConflict && (
-        <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div
+          role="alert"
+          className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
           <div className="flex items-start gap-2.5 text-xs text-rose-800">
-            <span className="material-symbols-outlined text-lg text-rose-600 shrink-0">warning</span>
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div>
-              <div className="font-bold">Khung giờ bạn chọn đang xung đột với lịch đã đặt</div>
+              <div className="font-bold">{t('bookingFull.timePicker.conflictBannerTitle')}</div>
               <div className="mt-0.5 leading-relaxed">{conflictMessage}</div>
             </div>
           </div>
@@ -408,60 +449,101 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
             <button
               type="button"
               onClick={() => onChange(suggestedSlot.start, suggestedSlot.end)}
-              className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer border-0 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold whitespace-nowrap cursor-pointer border-0 shadow-sm transition-colors"
             >
-              Chọn giờ trống: {suggestedSlot.start} - {suggestedSlot.end}
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{t('bookingFull.timePicker.suggestSlotBtn', { start: suggestedSlot.start, end: suggestedSlot.end })}</span>
             </button>
           )}
         </div>
       )}
 
       {/* CHÚ THÍCH TRẠNG THÁI MÀU SẮC (LEGEND) */}
-      <div className="flex flex-wrap items-center gap-4 py-2.5 px-3 bg-gray-50/80 rounded-2xl border border-gray-100 text-xs mb-3">
-        <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Trạng thái:</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 px-3.5 bg-white rounded-xl border border-slate-200/80 text-xs mb-4">
+        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('bookingFull.timePicker.legendLabel')}</span>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-          <span className="text-gray-600">Còn trống (Đặt ngay)</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+          <span className="text-slate-600">{t('bookingFull.timePicker.legendAvailable')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-          <span className="text-amber-800 font-medium">Đang giữ chỗ 15p</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+          <span className="text-amber-800 font-medium">{t('bookingFull.timePicker.legendHolding')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
-          <span className="text-rose-800 font-medium">Đã chốt lịch (Kín chỗ)</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
+          <span className="text-rose-800 font-medium">{t('bookingFull.timePicker.legendBooked')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-slate-300 border border-slate-400"></span>
-          <span className="text-gray-600">Setup / Dọn dẹp (khóa)</span>
+          <span className="w-2.5 h-2.5 rounded-sm bg-amber-200 border border-amber-400" />
+          <span className="text-slate-600">{t('bookingFull.timePicker.legendBuffer')}</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
-          <span className="text-purple-700 font-bold">Khung giờ bạn đang chọn</span>
+          <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
+          <span className="text-purple-700 font-bold">{t('bookingFull.timePicker.legendSelected')}</span>
         </div>
       </div>
 
-      {/* Notion-style Interactive Timeline Grid */}
-      <div className="mt-4 mb-2">
-        <div className="flex justify-between items-center text-[11px] font-bold text-gray-400 uppercase tracking-wider mb-2">
-          <span>08:00 (Sáng)</span>
-          <span>12:00 (Trưa)</span>
-          <span>17:00 (Chiều)</span>
-          <span>23:00 (Đêm)</span>
+      {/* Notion-style Interactive Timeline Grid (cùng 1 hệ tọa độ %) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 md:p-4">
+        {/* Callout badge nổi phía trên thanh timeline để không bao giờ bị cắt chữ */}
+        <div className="relative h-7 mb-1.5 hidden sm:block">
+          <div
+            className={`absolute top-0 -translate-x-1/2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-mono whitespace-nowrap shadow-xs border transition-all duration-300 ${
+              currentConflict
+                ? 'bg-rose-600 text-white border-rose-700'
+                : 'bg-slate-900 text-white border-slate-800'
+            }`}
+            style={{ left: `${floatingCenterPercent}%` }}
+          >
+            <Camera className="w-3 h-3" />
+            <span>
+              {t('bookingFull.timePicker.floatingPill', { start: startTime, end: endTime, hours: durationHours })}
+            </span>
+          </div>
+        </div>
+
+        {/* Nhãn mốc trục thời gian đặt đúng tọa độ % */}
+        <div className="relative h-5 text-[10px] font-bold font-mono text-slate-400 mb-1">
+          {AXIS_LABELS.map((item, idx) => {
+            const pct = toPct(timeToMinutes(item.time))
+            const alignClass =
+              idx === 0
+                ? 'translate-x-0'
+                : idx === AXIS_LABELS.length - 1
+                  ? '-translate-x-full'
+                  : '-translate-x-1/2'
+            return (
+              <span
+                key={item.time}
+                className={`absolute top-0 whitespace-nowrap ${alignClass}`}
+                style={{ left: `${pct}%` }}
+              >
+                {item.label}
+              </span>
+            )
+          })}
         </div>
 
         {/* Trục thời gian visual */}
-        <div className="relative h-16 bg-gray-50 rounded-2xl border border-gray-200/70 p-1.5 overflow-hidden select-none">
-          {/* Lưới vạch chia giờ */}
-          <div className="absolute inset-0 flex justify-between px-3 pointer-events-none">
-            {TIME_SLOTS.map((slot, idx) => (
-              <div key={slot} className="relative h-full flex flex-col items-center">
-                <div className={`w-[1px] h-full ${idx % 3 === 0 ? 'bg-gray-300' : 'bg-gray-200/60'}`} />
-              </div>
-            ))}
+        <div className="relative h-14 bg-slate-50 rounded-xl border border-slate-200/90 overflow-hidden select-none">
+          {/* Vạch chia từng giờ đúng tọa độ % */}
+          <div className="absolute inset-0 pointer-events-none">
+            {TIME_SLOTS.slice(1, -1).map((slot, idx) => {
+              const pct = toPct(timeToMinutes(slot))
+              const isMajor = (idx + 1) % 3 === 0
+              return (
+                <div
+                  key={slot}
+                  className={`absolute top-0 bottom-0 w-px ${
+                    isMajor ? 'bg-slate-300/90' : 'bg-slate-200/70'
+                  }`}
+                  style={{ left: `${pct}%` }}
+                />
+              )
+            })}
           </div>
 
-          {/* Render các dải Slot đã có người đặt hoặc đang giữ chỗ (kèm vùng buffer khóa) */}
+          {/* Render các dải Slot đã có người đặt hoặc đang giữ chỗ */}
           {normalizedOccupied.map((d, index) => {
             const occLeft = toPct(d.eventStartM)
             const occRight = toPct(d.eventEndM)
@@ -476,15 +558,13 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
 
             return (
               <React.Fragment key={d.id || index}>
-                {/* Vùng khóa setup/dọn dẹp của đơn khác */}
                 <div
-                  className="absolute top-2 bottom-2 rounded-lg bg-slate-200/80 border border-dashed border-slate-300 z-[4]"
+                  className="absolute top-2 bottom-2 rounded-md bg-slate-200/80 border border-dashed border-slate-300 z-[4]"
                   style={{ left: `${bufLeft}%`, width: `${bufWidth}%` }}
-                  title={`Khóa setup & dọn dẹp: ${d.blocked_start_time || minutesToTime(d.blockedStartM)} - ${d.blocked_end_time || minutesToTime(d.blockedEndM)}`}
+                  title={t('bookingFull.timePicker.bufferTitle', { start: d.blocked_start_time || minutesToTime(d.blockedStartM), end: d.blocked_end_time || minutesToTime(d.blockedEndM) })}
                 />
-                {/* Vùng chụp chính của đơn khác */}
                 <div
-                  className={`absolute top-1.5 bottom-1.5 rounded-xl border flex items-center justify-center overflow-hidden z-[6] ${
+                  className={`absolute top-1.5 bottom-1.5 rounded-lg border flex items-center justify-center overflow-hidden z-[6] px-1 ${
                     isHolding
                       ? 'bg-amber-100/95 border-amber-400 text-amber-900 border-dashed'
                       : 'bg-rose-100/95 border-rose-300 text-rose-900'
@@ -495,10 +575,14 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                   }}
                   title={`${d.label}: ${d.start_time} - ${d.end_time}`}
                 >
-                  <span className="text-[10px] font-bold whitespace-nowrap px-1">
-                    {isHolding
-                      ? `⏳ ${d.start_time}-${d.end_time}${countdown ? ` (${countdown})` : ''}`
-                      : `🔒 ${d.start_time}-${d.end_time}`}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold font-mono whitespace-nowrap truncate">
+                    {isHolding ? <Clock className="w-2.5 h-2.5 shrink-0" /> : <Lock className="w-2.5 h-2.5 shrink-0" />}
+                    {occWidth >= 12 && (
+                      <span>
+                        {d.start_time}–{d.end_time}
+                        {countdown ? ` (${countdown})` : ''}
+                      </span>
+                    )}
                   </span>
                 </div>
               </React.Fragment>
@@ -506,60 +590,69 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           })}
 
           {/* Dải Buffer Setup trước 90p */}
-          <div
-            className="absolute top-1.5 bottom-1.5 bg-amber-200/80 border border-amber-300/80 rounded-l-xl transition-all duration-300 flex items-center justify-center overflow-hidden z-10"
-            style={{
-              left: `${setupLeftPercent}%`,
-              width: `${setupWidthPercent}%`,
-            }}
-            title={`Setup KTV: ${setupStartTime} - ${startTime}`}
-          >
-            <span className="text-[10px] font-bold text-amber-800 whitespace-nowrap px-1 hidden md:inline">
-              Setup 90p
-            </span>
-          </div>
+          {setupWidthPercent > 0 && (
+            <div
+              className="absolute top-1.5 bottom-1.5 bg-amber-200/85 border border-amber-300 rounded-l-lg transition-all duration-300 flex items-center justify-center overflow-hidden z-10"
+              style={{
+                left: `${setupLeftPercent}%`,
+                width: `${setupWidthPercent}%`,
+              }}
+              title={t('bookingFull.timePicker.setupTitle', { start: setupStartTime, end: startTime })}
+            >
+              {setupWidthPercent >= 8 && (
+                <span className="text-[10px] font-bold text-amber-900 whitespace-nowrap px-1 hidden md:inline">
+                  Setup
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Dải Buffer Dọn dẹp sau 30p */}
-          <div
-            className="absolute top-1.5 bottom-1.5 bg-amber-200/60 border border-amber-300/70 rounded-r-xl transition-all duration-300 flex items-center justify-center overflow-hidden z-10"
-            style={{
-              left: `${cleanupLeftPercent}%`,
-              width: `${cleanupWidthPercent}%`,
-            }}
-            title={`Dọn dẹp: ${endTime} - ${cleanupEndTime}`}
-          />
+          {cleanupWidthPercent > 0 && (
+            <div
+              className="absolute top-1.5 bottom-1.5 bg-amber-200/70 border border-amber-300 rounded-r-lg transition-all duration-300 flex items-center justify-center overflow-hidden z-10"
+              style={{
+                left: `${cleanupLeftPercent}%`,
+                width: `${cleanupWidthPercent}%`,
+              }}
+              title={t('bookingFull.timePicker.cleanupTitle', { start: endTime, end: cleanupEndTime })}
+            />
+          )}
 
           {/* Dải Giờ Chụp Đang Chọn */}
           <div
-            className={`absolute top-1 bottom-1 rounded-xl transition-all duration-300 flex items-center justify-between px-3 text-white z-20 ${
+            className={`absolute top-1 bottom-1 rounded-lg transition-all duration-300 flex items-center justify-center px-2 text-white z-20 overflow-hidden ${
               currentConflict
-                ? 'bg-gradient-to-r from-rose-600 to-red-600 shadow-[0_4px_16px_rgba(225,29,72,0.4)] ring-2 ring-rose-300'
-                : 'bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 shadow-[0_4px_16px_rgba(219,39,119,0.35)]'
+                ? 'bg-gradient-to-r from-rose-600 to-red-600 shadow-md ring-2 ring-rose-300'
+                : 'bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 shadow-md'
             }`}
             style={{
               left: `${activeLeftPercent}%`,
               width: `${activeWidthPercent}%`,
             }}
           >
-            <div className="flex items-center gap-1.5 overflow-hidden">
-              <span className="material-symbols-outlined text-[15px]">
-                {currentConflict ? 'error' : 'camera'}
-              </span>
-              <span className="text-xs font-black font-mono tracking-tight whitespace-nowrap">
-                {startTime} - {endTime} ({durationHours}h)
+            <div className="flex items-center gap-1 min-w-0">
+              {currentConflict ? (
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <Camera className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="text-[11px] font-black font-mono tracking-tight whitespace-nowrap">
+                {activeWidthPercent >= 22
+                  ? `${startTime} – ${endTime} (${durationHours}h)`
+                  : `${durationHours}h`}
               </span>
             </div>
-            <div className="w-1.5 h-6 bg-white/40 rounded-full shrink-0" />
           </div>
         </div>
 
-        {/* Nút bấm slot giờ bên dưới để chọn chính xác */}
-        <div className="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-16 gap-1 mt-3">
+        {/* Lưới 8 cột x 2 hàng cân đối để chọn chính xác mốc giờ */}
+        <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 mt-4">
           {TIME_SLOTS.map((slot) => {
             const slotM = timeToMinutes(slot)
             const isStart = slot === startTime
             const isEnd = slot === endTime
-            const isInRange = slotM >= startMins && slotM <= endMins
+            const isInRange = slotM > startMins && slotM < endMins
             const isSetupOrCleanup =
               (slotM >= setupStartMins && slotM < startMins) ||
               (slotM > endMins && slotM <= cleanupEndMins)
@@ -576,104 +669,109 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                 type="button"
                 disabled={isDisabled}
                 onClick={() => !isDisabled && handleSlotClick(slot)}
-                className={`py-1.5 rounded-xl text-[11px] font-bold font-mono transition-all border ${
+                className={`relative min-h-[42px] py-1.5 px-1 rounded-xl text-xs font-bold font-mono transition-all duration-150 border flex flex-col items-center justify-center leading-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
                   isBooked
-                    ? 'bg-rose-100 text-rose-500 border-rose-200 line-through cursor-not-allowed'
+                    ? 'bg-rose-50 text-rose-400 border-rose-200 line-through cursor-not-allowed'
                     : isHolding
-                    ? 'bg-amber-100 text-amber-800 border-amber-300 cursor-not-allowed'
+                    ? 'bg-amber-50 text-amber-800 border-amber-300 cursor-not-allowed'
                     : isBufferBlocked
                     ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
                     : isStart || isEnd
                     ? currentConflict
                       ? 'bg-rose-600 text-white border-rose-600 shadow-sm cursor-pointer'
-                      : 'bg-purple-600 text-white border-purple-600 shadow-sm scale-105 z-30 cursor-pointer'
+                      : 'bg-purple-600 text-white border-purple-600 shadow-sm cursor-pointer'
                     : isInRange
                     ? currentConflict
                       ? 'bg-rose-100 text-rose-900 border-rose-300 cursor-pointer'
                       : 'bg-purple-100 text-purple-900 border-purple-200 cursor-pointer'
                     : isSetupOrCleanup
-                    ? 'bg-amber-50 text-amber-800 border-amber-200 cursor-pointer'
-                    : 'bg-white text-gray-600 border-gray-100 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 cursor-pointer'
+                    ? 'bg-amber-50/90 text-amber-800 border-amber-200 hover:border-amber-300 cursor-pointer'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-800 cursor-pointer'
                 }`}
                 title={
                   isHolding
-                    ? `⏳ Đang giữ chỗ (${occupation?.occ.start_time} - ${occupation?.occ.end_time})`
+                    ? t('bookingFull.timePicker.slotHoldingTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
                     : isBooked
-                    ? `🔒 Đã có khách đặt (${occupation?.occ.start_time} - ${occupation?.occ.end_time})`
+                    ? t('bookingFull.timePicker.slotBookedTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
                     : isBufferBlocked
-                    ? `🔧 Thời gian setup/dọn dẹp của đơn ${occupation?.occ.start_time} - ${occupation?.occ.end_time}`
-                    : `Chọn mốc ${slot}`
+                    ? t('bookingFull.timePicker.slotBufferTitle', { start: occupation?.occ.start_time, end: occupation?.occ.end_time })
+                    : t('bookingFull.timePicker.slotSelectTitle', { slot })
                 }
               >
-                {slot}
+                <span>{slot}</span>
+                {(isStart || isEnd) && (
+                  <span className="text-[9px] font-sans font-semibold opacity-90 uppercase tracking-tight">
+                    {isStart ? t('bookingFull.timePicker.startShort') : t('bookingFull.timePicker.endShort')}
+                  </span>
+                )}
               </button>
             )
           })}
         </div>
-      </div>
 
-      {/* Điều chỉnh mốc giờ bắt đầu & kết thúc thủ công */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pt-4 mt-2 border-t border-gray-100 text-xs">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-gray-500 font-medium">Bắt đầu chụp:</span>
-            <select
-              value={startTime}
-              onChange={(e) => {
-                const newStart = e.target.value
-                const newStartM = timeToMinutes(newStart)
-                const currentEndM = timeToMinutes(endTime)
-                if (currentEndM - newStartM < MIN_DURATION_MINUTES) {
-                  onChange(newStart, minutesToTime(Math.min(DAY_END_MINUTES, newStartM + MIN_DURATION_MINUTES)))
-                } else {
-                  onChange(newStart, endTime)
-                }
-              }}
-              className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1 text-xs font-bold font-mono text-gray-800 focus:outline-none focus:border-purple-500"
-            >
-              {TIME_SLOTS.slice(0, -2).map((t) => {
-                const occ = getSlotOccupation(t)
-                return (
-                  <option key={t} value={t} disabled={Boolean(occ)}>
-                    {t} {occ ? (occ.occ.status === 'holding' ? '(Giữ chỗ)' : occ.kind === 'buffer' ? '(Setup/Dọn)' : '(Đã đặt)') : ''}
-                  </option>
-                )
-              })}
-            </select>
+        {/* Điều chỉnh mốc giờ bắt đầu & kết thúc thủ công */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-slate-100 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold">{t('bookingFull.timePicker.startLabel')}</span>
+              <select
+                value={startTime}
+                onChange={(e) => {
+                  const newStart = e.target.value
+                  const newStartM = timeToMinutes(newStart)
+                  const currentEndM = timeToMinutes(endTime)
+                  if (currentEndM - newStartM < MIN_DURATION_MINUTES) {
+                    onChange(newStart, minutesToTime(Math.min(DAY_END_MINUTES, newStartM + MIN_DURATION_MINUTES)))
+                  } else {
+                    onChange(newStart, endTime)
+                  }
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
+              >
+                {TIME_SLOTS.slice(0, -2).map((slotTime) => {
+                  const occ = getSlotOccupation(slotTime)
+                  return (
+                    <option key={slotTime} value={slotTime} disabled={Boolean(occ)}>
+                      {slotTime} {occ ? (occ.occ.status === 'holding' ? t('bookingFull.timePicker.optHolding') : occ.kind === 'buffer' ? t('bookingFull.timePicker.optBuffer') : t('bookingFull.timePicker.optBooked')) : ''}
+                    </option>
+                  )
+                })}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2">
+              <span className="text-slate-600 font-semibold">{t('bookingFull.timePicker.endLabel')}</span>
+              <select
+                value={endTime}
+                onChange={(e) => {
+                  const newEnd = e.target.value
+                  const newEndM = timeToMinutes(newEnd)
+                  const currentStartM = timeToMinutes(startTime)
+                  if (newEndM - currentStartM < MIN_DURATION_MINUTES) {
+                    onChange(minutesToTime(Math.max(DAY_START_MINUTES, newEndM - MIN_DURATION_MINUTES)), newEnd)
+                  } else {
+                    onChange(startTime, newEnd)
+                  }
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
+              >
+                {TIME_SLOTS.slice(2).map((slotTime) => {
+                  const tM = timeToMinutes(slotTime)
+                  const hasRangeConflict =
+                    tM > startMins && Boolean(findConflictForRange(startMins, tM))
+                  return (
+                    <option key={slotTime} value={slotTime} disabled={hasRangeConflict}>
+                      {slotTime} {hasRangeConflict ? t('bookingFull.timePicker.optConflict') : ''}
+                    </option>
+                  )
+                })}
+              </select>
+            </label>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-gray-500 font-medium">Kết thúc:</span>
-            <select
-              value={endTime}
-              onChange={(e) => {
-                const newEnd = e.target.value
-                const newEndM = timeToMinutes(newEnd)
-                const currentStartM = timeToMinutes(startTime)
-                if (newEndM - currentStartM < MIN_DURATION_MINUTES) {
-                  onChange(minutesToTime(Math.max(DAY_START_MINUTES, newEndM - MIN_DURATION_MINUTES)), newEnd)
-                } else {
-                  onChange(startTime, newEnd)
-                }
-              }}
-              className="bg-gray-50 border border-gray-200 rounded-xl px-2.5 py-1 text-xs font-bold font-mono text-gray-800 focus:outline-none focus:border-purple-500"
-            >
-              {TIME_SLOTS.slice(2).map((t) => {
-                const tM = timeToMinutes(t)
-                const hasRangeConflict =
-                  tM > startMins && Boolean(findConflictForRange(startMins, tM))
-                return (
-                  <option key={t} value={t} disabled={hasRangeConflict}>
-                    {t} {hasRangeConflict ? '(Trùng lịch)' : ''}
-                  </option>
-                )
-              })}
-            </select>
+          <div className="text-slate-500 text-[11px]">
+            {t('bookingFull.timePicker.footerNote')}
           </div>
-        </div>
-
-        <div className="text-gray-400 text-[11px] italic">
-          * Đã bao gồm 90 phút setup trước tiệc & 30 phút dọn dẹp sau tiệc
         </div>
       </div>
     </div>

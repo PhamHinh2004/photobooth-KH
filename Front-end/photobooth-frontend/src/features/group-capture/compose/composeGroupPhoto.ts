@@ -1,5 +1,6 @@
 import { LayoutConfig } from '../types';
 import { drawImageCover } from './drawImageCover';
+import i18n from '@/i18n';
 import { loadCorsImage } from '@/utils/imageUrl';
 
 export async function loadFrameImage(url: string): Promise<HTMLImageElement> {
@@ -16,7 +17,7 @@ export async function composeGroupPhoto(opts: {
 }) {
   const { images, layout, frameImageUrl } = opts;
   if (images.length === 0) {
-    throw new Error('Không có ảnh nào để ghép');
+    throw new Error(i18n.t('groupCapture.compose.noImages'));
   }
 
   const frameImg = await loadFrameImage(frameImageUrl);

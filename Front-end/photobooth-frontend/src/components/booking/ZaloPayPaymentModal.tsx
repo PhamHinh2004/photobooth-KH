@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Modal, Button, Spin, message } from 'antd'
 import { QRCodeSVG } from 'qrcode.react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, isEnglishLang, localizeBookingEventType } from '@/i18n/backend-i18n'
 import { bookingApi, type BankTransferInfo, type BookingResponse } from '@/api/booking.api'
 
 export interface ZaloPayPaymentModalProps {
@@ -37,6 +39,8 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
   bankInfo,
   expiresAt,
 }) => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
   const navigate = useNavigate()
   const [timeLeft, setTimeLeft] = useState<number>(0)
   const [checking, setChecking] = useState<boolean>(false)
@@ -62,9 +66,9 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
     if (!value) return
     try {
       await navigator.clipboard.writeText(value)
-      message.success(`Đã sao chép ${label}`)
+      message.success(t('bookingFull.paymentModal.copySuccess', { label }))
     } catch {
-      message.warning('Không thể sao chép tự động, vui lòng bôi đen và copy thủ công.')
+      message.warning(t('bookingFull.paymentModal.copyFail'))
     }
   }
 
@@ -100,8 +104,8 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
           clearInterval(interval)
           message.success(
             isSePay
-              ? 'Đã nhận chuyển khoản VietQR! Lịch hẹn của bạn đã được xác nhận.'
-              : 'Thanh toán ZaloPay thành công! Lịch hẹn của bạn đã được xác nhận.',
+              ? t('bookingFull.paymentModal.pollConfirmedSepay')
+              : t('bookingFull.paymentModal.pollConfirmedZalo'),
           )
           onClose()
           onSuccess?.()
@@ -127,19 +131,19 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
     try {
       const updated = await bookingApi.getBookingDetail(booking.id)
       if (updated.status === 'confirmed') {
-        message.success('Thanh toán thành công! Lịch chụp đã được xác nhận.')
+        message.success(t('bookingFull.paymentModal.checkConfirmed'))
         onClose()
         onSuccess?.()
         navigate('/my-bookings')
       } else {
         message.info(
           isSePay
-            ? 'Hệ thống chưa ghi nhận giao dịch chuyển khoản. Nếu bạn vừa chuyển, vui lòng đợi 2–5 giây rồi kiểm tra lại.'
-            : 'Hệ thống đang chờ ZaloPay xử lý webhook. Bạn vui lòng hoàn tất bước thanh toán trên cổng ZaloPay.',
+            ? t('bookingFull.paymentModal.checkPendingSepay')
+            : t('bookingFull.paymentModal.checkPendingZalo'),
         )
       }
     } catch {
-      message.error('Không thể kiểm tra trạng thái. Vui lòng thử lại sau.')
+      message.error(t('bookingFull.paymentModal.checkError'))
     } finally {
       setChecking(false)
     }
@@ -151,15 +155,15 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
     try {
       const res = await bookingApi.simulateZaloPaySuccess(booking.id)
       if (res.return_code === 1 || res.success) {
-        message.success('Đã kích hoạt ZaloPay Webhook thành công! Đơn lịch hẹn đã được XÁC NHẬN (CONFIRMED).')
+        message.success(t('bookingFull.paymentModal.simSuccess'))
         onClose()
         onSuccess?.()
         navigate('/my-bookings')
       } else {
-        message.error(`Giả lập thất bại: ${res.return_message || res.message}`)
+        message.error(t('bookingFull.paymentModal.simFail', { msg: res.return_message || res.message }))
       }
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Có lỗi xảy ra khi kích hoạt giả lập.')
+      message.error(err.response?.data?.message || t('bookingFull.paymentModal.simError'))
     } finally {
       setSimulating(false)
     }
@@ -201,12 +205,12 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
           </div>
           <div className="text-left">
             <span className="font-headline font-bold text-lg text-gray-800 block leading-tight">
-              {isSePay ? 'Thanh Toán VietQR (SePay • ACB)' : 'Cổng Thanh Toán ZaloPay'}
+              {isSePay ? t('bookingFull.paymentModal.headerSepay') : t('bookingFull.paymentModal.headerZalo')}
             </span>
             <span className="text-[11px] text-gray-500 font-medium">
               {isSePay
-                ? 'Chuyển khoản 24/7 mọi App Ngân hàng • Tự động xác nhận 1–2 giây'
-                : 'Ví ZaloPay • Quét mã VietQR • Thẻ ATM Nội địa • Visa / Master'}
+                ? t('bookingFull.paymentModal.subSepay')
+                : t('bookingFull.paymentModal.subZalo')}
             </span>
           </div>
         </div>
@@ -219,32 +223,32 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
             </div>
 
             <h3 className="font-bold text-lg text-gray-800 mb-1">
-              Thanh Toán Đặt Lịch Thành Công!
+              {t('bookingFull.paymentModal.confirmedTitle')}
             </h3>
             <p className="text-xs text-gray-500 mb-4 px-4 leading-relaxed">
-              Hệ thống đã xác nhận đơn đặt lịch chụp Photobooth. Lịch của bạn đã được chốt trên hệ thống và đội ngũ kỹ thuật viên sẽ chuẩn bị sớm.
+              {t('bookingFull.paymentModal.confirmedDesc')}
             </p>
 
             {/* Chi tiết đơn */}
             <div className="bg-gray-50/80 p-3.5 rounded-2xl border border-gray-100 text-left text-xs space-y-1.5 mb-4">
               <div className="flex justify-between items-center text-gray-600">
-                <span>Mã đơn đặt lịch:</span>
+                <span>{t('bookingFull.paymentModal.bookingCodeLabel')}</span>
                 <span className="font-mono font-bold text-gray-800">{booking?.id.slice(0, 8).toUpperCase()}</span>
               </div>
               <div className="flex justify-between items-center text-gray-600">
-                <span>Loại sự kiện:</span>
-                <span className="font-medium text-gray-800">{booking?.event_type}</span>
+                <span>{t('bookingFull.paymentModal.eventTypeLabel')}</span>
+                <span className="font-medium text-gray-800">{localizeBookingEventType(booking?.event_type, isEn)}</span>
               </div>
               <div className="flex justify-between items-center text-gray-600">
-                <span>Trạng thái:</span>
+                <span>{t('bookingFull.paymentModal.statusLabel')}</span>
                 <span className="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                  Đã Xác Nhận (CONFIRMED)
+                  {t('bookingFull.paymentModal.confirmedBadge')}
                 </span>
               </div>
               <div className="border-t border-dashed border-gray-200 pt-1.5 flex justify-between items-center font-bold">
-                <span className="text-gray-800">Số tiền đã thanh toán:</span>
+                <span className="text-gray-800">{t('bookingFull.paymentModal.paidAmountLabel')}</span>
                 <span className="text-base text-emerald-600 font-headline">
-                  {payableAmount.toLocaleString('vi-VN')} đ
+                  {formatCurrency(payableAmount, isEn)}
                 </span>
               </div>
             </div>
@@ -257,7 +261,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
               }}
               className="w-full py-3 bg-[#0068FF] hover:bg-[#0052cc] text-white font-bold rounded-2xl shadow-md transition-all text-xs cursor-pointer border-0"
             >
-              Xem Danh Sách Đơn Đặt Chỗ
+              {t('bookingFull.paymentModal.viewBookingsBtn')}
             </button>
           </div>
         ) : (
@@ -273,16 +277,16 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
             >
               <span className="material-symbols-outlined text-sm">schedule</span>
               <span>
-                Khung giờ được giữ trong: <b className="font-mono text-sm">{formatTime(timeLeft)}</b>
+                {t('bookingFull.paymentModal.holdCountdown')} <b className="font-mono text-sm">{formatTime(timeLeft)}</b>
               </span>
             </div>
 
             {timeLeft <= 0 ? (
               <div className="p-6 bg-rose-50 rounded-2xl border border-rose-200 text-rose-800 mb-4">
                 <span className="material-symbols-outlined text-4xl mb-2 text-rose-600">timer_off</span>
-                <p className="font-bold text-base mb-1">Thời gian giữ chỗ đã hết hạn!</p>
+                <p className="font-bold text-base mb-1">{t('bookingFull.paymentModal.expiredTitle')}</p>
                 <p className="text-xs text-rose-600">
-                  Khung giờ đã được nhả ra cho khách khác. Vui lòng tạo lại đơn đặt lịch mới.
+                  {t('bookingFull.paymentModal.expiredDesc')}
                 </p>
               </div>
             ) : (
@@ -290,11 +294,10 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                 {/* Thông báo chế độ kiểm thử 1.000đ ở đợt deploy 1 */}
                 {showTestAmountNotice && (
                   <div className="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2 text-left text-[11px] text-amber-800 mb-3">
-                    <b>Chế độ kiểm thử triển khai:</b> Đơn đặt lịch tạm thời thu{' '}
-                    <b className="font-mono">{payableAmount.toLocaleString('vi-VN')} đ</b> để kiểm tra
-                    luồng chuyển khoản thật (Giá gốc sự kiện:{' '}
+                    <b>{t('bookingFull.paymentModal.testModeBold')}</b> {t('bookingFull.paymentModal.testModeMid1')}{' '}
+                    <b className="font-mono">{formatCurrency(payableAmount, isEn)}</b> {t('bookingFull.paymentModal.testModeMid2')}{' '}
                     <span className="line-through font-mono">
-                      {originalBookingTotal.toLocaleString('vi-VN')} đ
+                      {formatCurrency(originalBookingTotal, isEn)}
                     </span>
                     ).
                   </div>
@@ -307,7 +310,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                       {isSePay ? (
                         <img
                           src={qrValue}
-                          alt="Mã VietQR chuyển khoản ACB SePay"
+                          alt={t('bookingFull.paymentModal.qrAlt')}
                           className="w-[210px] h-[210px] object-contain rounded-xl mx-auto block"
                         />
                       ) : (
@@ -323,11 +326,11 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                   <p className="text-[11px] text-gray-500 mt-2 font-medium">
                     {isSePay ? (
                       <>
-                        Mở <b>App Ngân hàng bất kỳ</b> quét mã VietQR ở trên
+                        {t('bookingFull.paymentModal.scanHintSepayPrefix')}<b>{t('bookingFull.paymentModal.scanHintSepayBold')}</b>{t('bookingFull.paymentModal.scanHintSepaySuffix')}
                       </>
                     ) : (
                       <>
-                        Quét mã VietQR bằng App <b>ZaloPay Sandbox</b> hoặc bấm nút bên dưới
+                        {t('bookingFull.paymentModal.scanHintZaloPrefix')}<b>{t('bookingFull.paymentModal.scanHintZaloBold')}</b>{t('bookingFull.paymentModal.scanHintZaloSuffix')}
                       </>
                     )}
                   </p>
@@ -337,7 +340,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                   /* Thông tin chuyển khoản thủ công ACB / SePay có nút Copy */
                   <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl p-3.5 text-left text-xs mb-3 space-y-2">
                     <div className="font-bold text-sky-900 flex items-center justify-between">
-                      <span>Thông tin chuyển khoản thủ công</span>
+                      <span>{t('bookingFull.paymentModal.manualTransferTitle')}</span>
                       <span className="text-[10px] font-mono bg-white text-sky-700 px-2 py-0.5 rounded-full border border-sky-200">
                         {bankInfo?.bank_code || 'ACB'} • Napas 24/7
                       </span>
@@ -345,15 +348,15 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
 
                     <div className="space-y-1.5 text-[11px] text-slate-700">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Ngân hàng:</span>
+                        <span className="text-slate-500">{t('bookingFull.paymentModal.bankLabel')}</span>
                         <span className="font-semibold text-slate-800 text-right">
-                          {bankInfo?.bank_name || 'ACB - Ngân hàng TMCP Á Châu'}
+                          {bankInfo?.bank_name || t('bookingFull.paymentModal.defaultBankName')}
                         </span>
                       </div>
 
                       {bankInfo?.account_name && (
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500">Chủ tài khoản:</span>
+                          <span className="text-slate-500">{t('bookingFull.paymentModal.accountNameLabel')}</span>
                           <span className="font-semibold text-slate-800 text-right">
                             {bankInfo.account_name}
                           </span>
@@ -362,51 +365,51 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
 
                       {bankInfo?.account_number && (
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500">Số tài khoản:</span>
+                          <span className="text-slate-500">{t('bookingFull.paymentModal.accountNumberLabel')}</span>
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono font-bold text-slate-900 select-all">
                               {bankInfo.account_number}
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleCopyText('số tài khoản', bankInfo.account_number)}
+                              onClick={() => handleCopyText(t('bookingFull.paymentModal.copyLabelAccount'), bankInfo.account_number)}
                               className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-md cursor-pointer"
                             >
-                              Copy
+                              {t('bookingFull.paymentModal.copyBtn')}
                             </button>
                           </div>
                         </div>
                       )}
 
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">Số tiền cần chuyển:</span>
+                        <span className="text-slate-500">{t('bookingFull.paymentModal.transferAmountLabel')}</span>
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono font-bold text-[#0057B8]">
-                            {payableAmount.toLocaleString('vi-VN')} đ
+                            {formatCurrency(payableAmount, isEn)}
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleCopyText('số tiền', String(Math.round(payableAmount)))}
+                            onClick={() => handleCopyText(t('bookingFull.paymentModal.copyLabelAmount'), String(Math.round(payableAmount)))}
                             className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-md cursor-pointer"
                           >
-                            Copy
+                            {t('bookingFull.paymentModal.copyBtn')}
                           </button>
                         </div>
                       </div>
 
                       {transferContent && (
                         <div className="flex items-center justify-between gap-2 pt-1 border-t border-sky-200/70">
-                          <span className="text-slate-500">Nội dung CK:</span>
+                          <span className="text-slate-500">{t('bookingFull.paymentModal.transferContentLabel')}</span>
                           <div className="flex items-center gap-1.5">
                             <span className="font-mono font-extrabold text-rose-600 bg-white px-2 py-0.5 rounded border border-rose-200 select-all">
                               {transferContent}
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleCopyText('nội dung chuyển khoản', transferContent)}
+                              onClick={() => handleCopyText(t('bookingFull.paymentModal.copyLabelContent'), transferContent)}
                               className="px-2 py-0.5 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-md cursor-pointer"
                             >
-                              Copy
+                              {t('bookingFull.paymentModal.copyBtn')}
                             </button>
                           </div>
                         </div>
@@ -414,7 +417,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                     </div>
 
                     <p className="text-[10px] text-sky-800/90 leading-relaxed pt-0.5">
-                      * Giữ nguyên <b>nội dung chuyển khoản</b> để hệ thống tự động xác nhận sau 1–2 giây.
+                      {t('bookingFull.paymentModal.keepContentNotePrefix')}<b>{t('bookingFull.paymentModal.keepContentNoteBold')}</b>{t('bookingFull.paymentModal.keepContentNoteSuffix')}
                     </p>
                   </div>
                 ) : (
@@ -422,20 +425,20 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                   <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl p-3 text-left text-xs mb-3 shadow-xs">
                     <div className="font-bold text-sky-900 mb-1 flex items-center gap-1.5">
                       <span className="material-symbols-outlined text-base text-sky-600">credit_card</span>
-                      <span>Thông tin Thẻ Test Sandbox (Miễn phí 100%):</span>
+                      <span>{t('bookingFull.paymentModal.sandboxCardTitle')}</span>
                     </div>
                     <div className="text-[11px] text-sky-800 space-y-0.5 leading-relaxed">
                       <p>
-                        • Chọn <b>Thẻ ATM</b> &rarr; Ngân hàng <b>NCB</b>
+                        {t('bookingFull.paymentModal.sandboxChooseAtm')}<b>{t('bookingFull.paymentModal.sandboxAtmBold')}</b>{t('bookingFull.paymentModal.sandboxBankText')}<b>NCB</b>
                       </p>
                       <p>
-                        • Số thẻ:{' '}
+                        {t('bookingFull.paymentModal.sandboxCardNumber')}{' '}
                         <b className="font-mono bg-white px-1.5 py-0.5 rounded border border-sky-200 select-all">
                           9704198526191432198
                         </b>
                       </p>
                       <p>
-                        • Chủ thẻ: <b className="select-all">NGUYEN VAN A</b> | Ngày: <b>03/20</b> | OTP:{' '}
+                        {t('bookingFull.paymentModal.sandboxCardHolder')} <b className="select-all">NGUYEN VAN A</b> | {t('bookingFull.paymentModal.sandboxCardDate')} <b>03/20</b> | OTP:{' '}
                         <b className="font-mono bg-white px-1.5 py-0.5 rounded border border-sky-200">111111</b>
                       </p>
                     </div>
@@ -445,23 +448,23 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                 {/* Chi tiết đơn */}
                 <div className="bg-gray-50/80 p-3.5 rounded-2xl border border-gray-100 text-left text-xs space-y-1.5 mb-3.5">
                   <div className="flex justify-between items-center text-gray-600">
-                    <span>Mã đơn đặt lịch:</span>
+                    <span>{t('bookingFull.paymentModal.bookingCodeLabel')}</span>
                     <span className="font-mono font-bold text-gray-800">{booking?.id.slice(0, 8).toUpperCase()}</span>
                   </div>
                   <div className="flex justify-between items-center text-gray-600">
-                    <span>Loại sự kiện:</span>
-                    <span className="font-medium text-gray-800">{booking?.event_type}</span>
+                    <span>{t('bookingFull.paymentModal.eventTypeLabel')}</span>
+                    <span className="font-medium text-gray-800">{localizeBookingEventType(booking?.event_type, isEn)}</span>
                   </div>
                   <div className="flex justify-between items-center text-gray-600">
-                    <span>Người liên hệ:</span>
+                    <span>{t('bookingFull.paymentModal.contactLabel')}</span>
                     <span className="font-medium text-gray-800">
                       {booking?.contact_name} ({booking?.phone})
                     </span>
                   </div>
                   <div className="border-t border-dashed border-gray-200 pt-1.5 flex justify-between items-center font-bold">
-                    <span className="text-gray-800">Số tiền thanh toán:</span>
+                    <span className="text-gray-800">{t('bookingFull.paymentModal.payableAmountLabel')}</span>
                     <span className="text-base text-[#0068FF] font-headline">
-                      {payableAmount.toLocaleString('vi-VN')} đ
+                      {formatCurrency(payableAmount, isEn)}
                     </span>
                   </div>
                 </div>
@@ -476,7 +479,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                       className="block w-full py-3 bg-[#0068FF] hover:bg-[#0052cc] text-white font-bold rounded-2xl transition-all shadow-md hover:shadow-lg text-sm text-center no-underline cursor-pointer"
                     >
                       <span className="flex items-center justify-center gap-1.5">
-                        <span>Mở Cổng Thanh Toán ZaloPay</span>
+                        <span>{t('bookingFull.paymentModal.openZaloBtn')}</span>
                         <span className="material-symbols-outlined text-base">open_in_new</span>
                       </span>
                     </a>
@@ -492,7 +495,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                         : 'border-gray-200 text-gray-700 hover:border-[#0068FF] hover:text-[#0068FF]'
                     }`}
                   >
-                    {isSePay ? 'Tôi đã chuyển khoản — Kiểm tra ngay' : 'Tôi đã hoàn tất thanh toán'}
+                    {isSePay ? t('bookingFull.paymentModal.checkSepayBtn') : t('bookingFull.paymentModal.checkZaloBtn')}
                   </Button>
 
                   {!isSePay && (
@@ -504,7 +507,7 @@ export const ZaloPayPaymentModal: React.FC<ZaloPayPaymentModalProps> = ({
                       className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer border-0 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-sm">bolt</span>
-                      <span>{simulating ? 'Đang kích hoạt...' : 'Giả Lập Thanh Toán Thành Công (Sandbox)'}</span>
+                      <span>{simulating ? t('bookingFull.paymentModal.simulatingBtn') : t('bookingFull.paymentModal.simulateBtn')}</span>
                     </button>
                   )}
                 </div>
