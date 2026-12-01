@@ -1,4 +1,6 @@
 import axiosInstance from './axios'
+import i18n from '@/i18n'
+import { isEnglishLang } from '@/i18n/backend-i18n'
 import type { Frame, GifRecord, PhotoRecord, RecordingRecord } from '@/types/capture.types'
 import type { AdminDriveExportItem, DriveShareMode } from './driveExports.admin.api'
 
@@ -220,13 +222,14 @@ export const BOOKING_CAPTURE_EARLY_MINUTES = 15
 export const BOOKING_CAPTURE_GRACE_MINUTES = 15
 
 export function formatTimeRemainingShort(ms: number): string {
+  const isEn = isEnglishLang(i18n.language)
   const totalSecs = Math.max(0, Math.ceil(ms / 1000))
   const days = Math.floor(totalSecs / 86400)
   const hours = Math.floor((totalSecs % 86400) / 3600)
   const mins = Math.floor((totalSecs % 3600) / 60)
   const secs = totalSecs % 60
-  if (days > 0) return `${days} ngày ${hours} giờ`
-  if (hours > 0) return `${hours} giờ ${mins} phút`
+  if (days > 0) return isEn ? `${days}d ${hours}h` : `${days} ngày ${hours} giờ`
+  if (hours > 0) return isEn ? `${hours}h ${mins}m` : `${hours} giờ ${mins} phút`
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 

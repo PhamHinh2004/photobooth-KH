@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import type { Frame, FilterPreset, PhotoEditorDraft, PhotoSticker } from '@/types/capture.types'
 import { removeBackground } from '@imgly/background-removal'
 import PhotoComposer from '../PhotoComposer'
@@ -7,7 +9,7 @@ import filtersData from '@/data/filters.json'
 
 const FILTER_PRESETS = filtersData as FilterPreset[]
 type FontCategory = 'Sans serif' | 'Serif' | 'Handwriting' | 'Display'
-type FontCategoryFilter = 'Tất cả' | FontCategory
+type FontCategoryFilter = 'all' | FontCategory
 
 const GOOGLE_FONTS: { name: string; category: FontCategory }[] = [
   { name: 'Be Vietnam Pro', category: 'Sans serif' },
@@ -41,7 +43,7 @@ const GOOGLE_FONTS: { name: string; category: FontCategory }[] = [
   { name: 'Fredoka', category: 'Display' },
   { name: 'Lilita One', category: 'Display' },
 ]
-const FONT_CATEGORIES: FontCategoryFilter[] = ['Tất cả', 'Sans serif', 'Serif', 'Handwriting', 'Display']
+const FONT_CATEGORIES: FontCategoryFilter[] = ['all', 'Sans serif', 'Serif', 'Handwriting', 'Display']
 const FONT_SAMPLE = 'Aa Bb 123'
 const googleFontLoads = new Map<string, Promise<void>>()
 
@@ -57,7 +59,7 @@ function loadGoogleFont(fontFamily: string): Promise<void> {
     link.onload = () => {
       void document.fonts.load(`700 24px "${fontFamily}"`, FONT_SAMPLE).then(() => resolve(), reject)
     }
-    link.onerror = () => reject(new Error(`Không tải được font ${fontFamily} từ Google Fonts.`))
+    link.onerror = () => reject(new Error(i18n.t('studioFull.step5.fontLoadError', { fontFamily })))
     document.head.appendChild(link)
   })
   googleFontLoads.set(fontFamily, load)
@@ -90,10 +92,10 @@ export type IconStyleTab = 'retro-groovy' | 'isometric' | 'hand-drawn' | '3d-dep
 
 interface StyleDefinition {
   id: IconStyleTab
-  label: string
+  labelKey: string
   icon: string
-  badge: string
-  description: string
+  badgeKey: string
+  descriptionKey: string
   searchKeywords: string
   defaultIcons: string[]
 }
@@ -101,10 +103,10 @@ interface StyleDefinition {
 const ICON_STYLES: StyleDefinition[] = [
   {
     id: 'retro-groovy',
-    label: 'Retro Groovy',
+    labelKey: 'studioFull.step5.stickers.styles.retro-groovy.label',
     icon: '🪩',
-    badge: 'Y2K & 70s Vibe',
-    description: 'Phong cách cổ điển rực rỡ, hoa cúc daisy, hòa bình, disco, màu sắc vui tươi',
+    badgeKey: 'studioFull.step5.stickers.styles.retro-groovy.badge',
+    descriptionKey: 'studioFull.step5.stickers.styles.retro-groovy.desc',
     searchKeywords: 'flower,daisy,peace,disco,rainbow,retro,sunflower,cherries,mushroom',
     defaultIcons: [
       'fluent-emoji:sunflower',
@@ -141,10 +143,10 @@ const ICON_STYLES: StyleDefinition[] = [
   },
   {
     id: 'isometric',
-    label: 'Isometric',
+    labelKey: 'studioFull.step5.stickers.styles.isometric.label',
     icon: '📐',
-    badge: '3D Trục Đo',
-    description: 'Khối hộp không gian 3 chiều góc nghiêng isometric, kiến trúc, gaming & đồ họa kỹ thuật',
+    badgeKey: 'studioFull.step5.stickers.styles.isometric.badge',
+    descriptionKey: 'studioFull.step5.stickers.styles.isometric.desc',
     searchKeywords: 'cube,box,computer,isometric,house,arcade,gaming,building',
     defaultIcons: [
       'fluent-emoji:brick',
@@ -181,10 +183,10 @@ const ICON_STYLES: StyleDefinition[] = [
   },
   {
     id: 'hand-drawn',
-    label: 'Vẽ Tay – Chân Thực',
+    labelKey: 'studioFull.step5.stickers.styles.hand-drawn.label',
     icon: '✏️',
-    badge: 'Hand-Drawn & Doodle',
-    description: 'Nét vẽ phác thảo mộc mạc, gần gũi, ngộ nghĩnh như bút chì màu và sticker sổ tay',
+    badgeKey: 'studioFull.step5.stickers.styles.hand-drawn.badge',
+    descriptionKey: 'studioFull.step5.stickers.styles.hand-drawn.desc',
     searchKeywords: 'crayon,drawing,pencil,doodle,sketch,sticker,note',
     defaultIcons: [
       'streamline-freehand-color:color-crayon',
@@ -221,10 +223,10 @@ const ICON_STYLES: StyleDefinition[] = [
   },
   {
     id: '3d-depth',
-    label: 'Chiều Sâu 3D',
+    labelKey: 'studioFull.step5.stickers.styles.3d-depth.label',
     icon: '✨',
-    badge: 'Depth & Glossy',
-    description: 'Hiệu ứng nổi khối 3D đổ bóng mềm, ánh sáng chiều sâu sống động, căng mọng',
+    badgeKey: 'studioFull.step5.stickers.styles.3d-depth.badge',
+    descriptionKey: 'studioFull.step5.stickers.styles.3d-depth.desc',
     searchKeywords: '3d,glossy,heart,star,gift,camera,fire,crown,diamond',
     defaultIcons: [
       'fluent-emoji:red-heart',
@@ -268,7 +270,7 @@ interface FilterScreenProps {
   enableBackgroundRemoval?: boolean
   initialDraft?: PhotoEditorDraft
   onDraftChange?: (draft: PhotoEditorDraft, urls: string[]) => void
-  onBack: () => void
+  onBack?: () => void
   onNext: (processedCanvas: HTMLCanvasElement, originalCanvas: HTMLCanvasElement, filter: FilterPreset) => void
 }
 
@@ -287,6 +289,9 @@ export default function FilterScreen({
   onBack,
   onNext,
 }: FilterScreenProps) {
+  const { t } = useTranslation()
+  const getFilterName = (filter: FilterPreset) =>
+    t(`studioFull.step5.filters.items.${filter.id}`, { defaultValue: filter.name })
   const [selectedFilter, setSelectedFilter] = useState<FilterPreset>(initialDraft?.selectedFilter ?? FILTER_PRESETS[0])
   const [canvases, setCanvases] = useState<{ processed: HTMLCanvasElement | null, original: HTMLCanvasElement | null }>({ processed: null, original: null })
   const [backgroundRemovedPhotos, setBackgroundRemovedPhotos] = useState<(string | null)[]>(() => initialDraft?.backgroundRemovedPhotos ?? photos.map(() => null))
@@ -305,7 +310,7 @@ export default function FilterScreen({
   const [textColor, setTextColor] = useState(initialDraft?.textColor ?? '#d946ef')
   const [selectedFont, setSelectedFont] = useState(initialDraft?.selectedFont ?? 'Dancing Script')
   const [fontQuery, setFontQuery] = useState('')
-  const [fontCategory, setFontCategory] = useState<FontCategoryFilter>('Tất cả')
+  const [fontCategory, setFontCategory] = useState<FontCategoryFilter>('all')
   const [fontWeight, setFontWeight] = useState(initialDraft?.fontWeight ?? 700)
   const [fontLoading, setFontLoading] = useState(false)
   const [fontError, setFontError] = useState<string | null>(null)
@@ -451,13 +456,13 @@ export default function FilterScreen({
         cleanup()
         worker.terminate()
         backgroundRemovalWorkerRef.current = null
-        reject(new Error(event.message || 'Không thể khởi động xử lý tách nền.'))
+        reject(new Error(event.message || t('studioFull.step5.bgWorkerError')))
       }
 
       worker.addEventListener('message', handleMessage)
       worker.addEventListener('error', handleError)
       try {
-        worker.postMessage({ type: 'remove-background', image })
+        worker.postMessage({ type: 'remove-background', image, lang: i18n.language })
       } catch (error) {
         cleanup()
         reject(error)
@@ -475,7 +480,7 @@ export default function FilterScreen({
     try {
       const response = await fetch(photos[index])
       if (!response.ok) {
-        throw new Error(`Không tải được ảnh ${index + 1} để tách nền.`)
+        throw new Error(t('studioFull.step5.bgFetchError', { index: index + 1 }))
       }
 
       const sourceBlob = await response.blob()
@@ -486,7 +491,7 @@ export default function FilterScreen({
       return true
     } catch (error) {
       console.error(`Lỗi tách nền ảnh ${index + 1}:`, error)
-      const message = error instanceof Error ? error.message : 'Không thể tách nền ảnh này. Vui lòng thử lại.'
+      const message = error instanceof Error ? error.message : t('studioFull.step5.bgRemoveError')
       setBackgroundErrors((current) => current.map((item, slotIndex) => slotIndex === index ? message : item))
       return false
     } finally {
@@ -501,7 +506,7 @@ export default function FilterScreen({
 
     if (!file.type.startsWith('image/')) {
       setBackgroundErrors((current) => current.map((error, slotIndex) =>
-        slotIndex === index ? 'Vui lòng chọn một tệp ảnh làm nền.' : error
+        slotIndex === index ? t('studioFull.step5.bgInvalidFileError') : error
       ))
       return
     }
@@ -633,7 +638,7 @@ export default function FilterScreen({
       setSelectedStickerId(stickerId)
     } catch (error) {
       console.error('Không thể tải font Google Fonts:', error)
-      setFontError(error instanceof Error ? error.message : 'Không tải được font. Vui lòng thử lại.')
+      setFontError(error instanceof Error ? error.message : t('studioFull.step5.fontLoadGenericError'))
     } finally {
       setFontLoading(false)
     }
@@ -647,14 +652,14 @@ export default function FilterScreen({
       setSelectedFont(fontFamily)
     } catch (error) {
       console.error('Không thể tải font Google Fonts:', error)
-      setFontError(error instanceof Error ? error.message : 'Không tải được font. Vui lòng thử lại.')
+      setFontError(error instanceof Error ? error.message : t('studioFull.step5.fontLoadGenericError'))
     } finally {
       setFontLoading(false)
     }
   }
 
   const visibleFonts = GOOGLE_FONTS.filter((font) =>
-    (fontCategory === 'Tất cả' || font.category === fontCategory)
+    (fontCategory === 'all' || font.category === fontCategory)
     && font.name.toLocaleLowerCase().includes(fontQuery.trim().toLocaleLowerCase())
   )
 
@@ -789,7 +794,7 @@ export default function FilterScreen({
   function handleAddCustomIcon() {
     if (!customCanvasRef.current) return
     const dataUrl = customCanvasRef.current.toDataURL('image/png')
-    addSticker(dataUrl, 'Icon tự tạo', customOutlineColor, customOutlineWidth)
+    addSticker(dataUrl, t('studioFull.step5.customIconLabel'), customOutlineColor, customOutlineWidth)
     setCustomPreview(null)
   }
 
@@ -874,7 +879,7 @@ export default function FilterScreen({
         if (active) {
           setIconAssetFailure({
             key: iconRequestKey,
-            message: 'Không tải được một số icon. Vui lòng thử lại.',
+            message: t('studioFull.step5.iconAssetsError'),
           })
         }
       }
@@ -963,11 +968,11 @@ export default function FilterScreen({
             className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent"
             style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
           >
-            Bước 5: Hậu Kỳ Ảnh &amp; Sticker
+            {t('studioFull.step5.title')}
           </span>
         </h1>
         <p className="text-gray-500 text-xs md:text-sm max-w-2xl leading-relaxed">
-          Chọn filter màu, tách nền từng ảnh, thêm lời nhắn và trang trí ảnh bằng sticker yêu thích.
+          {t('studioFull.step5.description')}
         </p>
       </div>
 
@@ -979,10 +984,10 @@ export default function FilterScreen({
           {/* Card Header badge */}
           <div className="w-full flex items-center justify-between mb-3">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-fuchsia-50 border border-fuchsia-200/60 text-[#c026d3] text-xs font-bold uppercase tracking-wider">
-             BẢN IN XEM TRƯỚC
+             {t('studioFull.step5.printPreviewBadge')}
             </span>
             <span className="text-[11px] text-gray-400 font-medium">
-              Frame: {frame.name}
+              {t('studioFull.step5.frameLabel', { name: frame.name })}
             </span>
           </div>
 
@@ -996,7 +1001,7 @@ export default function FilterScreen({
               onPointerUp={handlePreviewPointerEnd}
               onPointerCancel={handlePreviewPointerEnd}
               role="group"
-              aria-label="Bản xem trước khung ảnh"
+              aria-label={t('studioFull.step5.previewAria')}
             >
               <div
                 ref={previewViewportRef}
@@ -1034,16 +1039,16 @@ export default function FilterScreen({
               {canvases.processed && (
                 <>
                   {[
-                    { label: 'góc trên trái', x: previewFrameLeft, y: previewFitTop, cursor: 'cursor-nwse-resize' },
-                    { label: 'góc trên phải', x: previewFrameLeft + previewRenderedWidth, y: previewFitTop, cursor: 'cursor-nesw-resize' },
-                    { label: 'góc dưới trái', x: previewFrameLeft, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nesw-resize' },
-                    { label: 'góc dưới phải', x: previewFrameLeft + previewRenderedWidth, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nwse-resize' },
+                    { key: 'topLeft', label: t('studioFull.step5.corners.topLeft'), x: previewFrameLeft, y: previewFitTop, cursor: 'cursor-nwse-resize' },
+                    { key: 'topRight', label: t('studioFull.step5.corners.topRight'), x: previewFrameLeft + previewRenderedWidth, y: previewFitTop, cursor: 'cursor-nesw-resize' },
+                    { key: 'bottomLeft', label: t('studioFull.step5.corners.bottomLeft'), x: previewFrameLeft, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nesw-resize' },
+                    { key: 'bottomRight', label: t('studioFull.step5.corners.bottomRight'), x: previewFrameLeft + previewRenderedWidth, y: previewFitTop + previewRenderedHeight, cursor: 'cursor-nwse-resize' },
                   ].map((handle) => (
                     <div
-                      key={handle.label}
+                      key={handle.key}
                       role="slider"
                       tabIndex={0}
-                      aria-label={`Kéo ${handle.label} để đổi kích thước khung`}
+                      aria-label={t('studioFull.step5.resizeFrameAria', { corner: handle.label })}
                       aria-valuemin={50}
                       aria-valuemax={Math.round(previewMaxZoom * 100)}
                       aria-valuenow={Math.round(previewZoom * 100)}
@@ -1085,7 +1090,7 @@ export default function FilterScreen({
                       setContextMenu(null)
                     }}
                   >
-                    <span className="text-base">🔄</span> Xoay 180° vòng tròn
+                    <span className="text-base">🔄</span> {t('studioFull.step5.contextMenu.rotate180')}
                   </button>
                   <button
                     type="button"
@@ -1096,7 +1101,7 @@ export default function FilterScreen({
                       setContextMenu(null)
                     }}
                   >
-                    <span className="text-base">➕</span> Phóng to icon
+                    <span className="text-base">➕</span> {t('studioFull.step5.contextMenu.zoomIn')}
                   </button>
                   <button
                     type="button"
@@ -1107,7 +1112,7 @@ export default function FilterScreen({
                       setContextMenu(null)
                     }}
                   >
-                    <span className="text-base">➖</span> Thu nhỏ icon
+                    <span className="text-base">➖</span> {t('studioFull.step5.contextMenu.zoomOut')}
                   </button>
                   <button
                     type="button"
@@ -1117,7 +1122,7 @@ export default function FilterScreen({
                       setContextMenu(null)
                     }}
                   >
-                    <span className="text-base">📋</span> Nhân đôi icon
+                    <span className="text-base">📋</span> {t('studioFull.step5.contextMenu.duplicate')}
                   </button>
                   <button
                     type="button"
@@ -1127,7 +1132,7 @@ export default function FilterScreen({
                       setContextMenu(null)
                     }}
                   >
-                    <span className="text-base">🗑️</span> Xóa icon
+                    <span className="text-base">🗑️</span> {t('studioFull.step5.contextMenu.delete')}
                   </button>
                 </div>
               </>
@@ -1135,21 +1140,21 @@ export default function FilterScreen({
 
             <div className="mt-3 flex w-full items-center justify-between gap-3">
               <span className="text-[11px] text-gray-500">
-                Kéo một trong bốn góc để đổi kích thước; mép trên luôn cố định
+                {t('studioFull.step5.resizeHint')}
               </span>
               <button
                 type="button"
                 className="h-10 flex-none rounded-lg px-2 text-xs font-semibold text-fuchsia-700 transition-colors hover:bg-fuchsia-50"
                 onClick={() => updatePreviewZoom(1)}
               >
-                Vừa khung
+                {t('studioFull.step5.fitFrame')}
               </button>
             </div>
           </div>
 
           {/* Helper caption */}
           <p className="text-[11px] text-gray-400 text-center mt-3 select-none">
-            Chọn sticker hoặc chữ để xoay, kéo di chuyển và đổi kích thước.
+            {t('studioFull.step5.previewHelper')}
           </p>
         </div>
 
@@ -1162,13 +1167,13 @@ export default function FilterScreen({
               <span className="flex min-w-0 items-center gap-3">
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#d946ef] to-[#9333ea] text-sm font-bold text-white shadow-xs">1</span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900">Chọn Filter Màu Ảnh</span>
-                  <span className="block truncate text-xs text-slate-500">Tùy chỉnh tông màu cho ảnh</span>
+                  <span className="block text-sm font-bold text-slate-900">{t('studioFull.step5.filters.sectionTitle')}</span>
+                  <span className="block truncate text-xs text-slate-500">{t('studioFull.step5.filters.sectionDesc')}</span>
                 </span>
               </span>
               <span className="flex flex-none items-center gap-2">
                 <span className="hidden rounded-full border border-fuchsia-200/60 bg-fuchsia-50 px-2.5 py-1 text-xs font-semibold text-fuchsia-700 sm:inline">
-                  {selectedFilter.name}
+                  {getFilterName(selectedFilter)}
                 </span>
                 <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -1177,7 +1182,7 @@ export default function FilterScreen({
             </summary>
             <div className="border-t border-slate-100 px-4 py-4">
               <div className="mb-3 inline-flex rounded-full border border-fuchsia-200/60 bg-fuchsia-50 px-2.5 py-1 text-xs font-semibold text-fuchsia-700 sm:hidden">
-                Đang chọn: {selectedFilter.name}
+                {t('studioFull.step5.filters.selectedLabel', { name: getFilterName(selectedFilter) })}
               </div>
               <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-slate-200">
                 {FILTER_PRESETS.map((filter) => {
@@ -1199,7 +1204,7 @@ export default function FilterScreen({
                         style={{ filter: filter.cssFilter }}
                       />
                       <span className={`whitespace-nowrap text-[11px] font-bold transition-colors ${isSelected ? 'text-fuchsia-700' : 'text-slate-500 group-hover:text-slate-800'}`}>
-                        {filter.name}
+                        {getFilterName(filter)}
                       </span>
                     </button>
                   )
@@ -1213,8 +1218,8 @@ export default function FilterScreen({
               <span className="flex min-w-0 items-center gap-3">
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 text-sm font-bold text-white shadow-sm">2</span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900">Tách nền &amp; nền ảnh từng slot</span>
-                  <span className="block truncate text-xs text-slate-500">Chỉnh riêng chủ thể và nền từng ảnh</span>
+                  <span className="block text-sm font-bold text-slate-900">{t('studioFull.step5.bgRemoval.sectionTitle')}</span>
+                  <span className="block truncate text-xs text-slate-500">{t('studioFull.step5.bgRemoval.sectionDesc')}</span>
                 </span>
               </span>
               <span className="flex flex-none items-center gap-2">
@@ -1223,7 +1228,7 @@ export default function FilterScreen({
                     ? 'border-sky-100 bg-white/80 text-sky-700'
                     : 'border-slate-200 bg-white/80 text-slate-500'
                 }`}>
-                  {enableBackgroundRemoval && !precomposed ? 'AI trên thiết bị' : 'Không khả dụng'}
+                  {enableBackgroundRemoval && !precomposed ? t('studioFull.step5.bgRemoval.availableBadge') : t('studioFull.step5.bgRemoval.unavailableBadge')}
                 </span>
                 <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                   <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -1233,17 +1238,17 @@ export default function FilterScreen({
             {enableBackgroundRemoval && !precomposed ? (
               <div className="space-y-4 border-t border-sky-100/80 p-4">
                   <p className="text-xs leading-relaxed text-slate-500">
-                    Tách nền riêng cho từng slot, rồi chọn màu hoặc ảnh nền riêng cho slot đó. Ảnh gốc vẫn được giữ nguyên.
+                    {t('studioFull.step5.bgRemoval.guide')}
                   </p>
 
                   <div className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-100 bg-white/80 p-3">
                     <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-                      Màu áp dụng
+                      {t('studioFull.step5.bgRemoval.applyColorLabel')}
                       <input
                         type="color"
                         value={backgroundColor}
                         onChange={(event) => setBackgroundColor(event.target.value)}
-                        aria-label="Màu nền áp dụng cho tất cả slot"
+                        aria-label={t('studioFull.step5.bgRemoval.applyColorAllAria')}
                         className="h-8 w-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
                       />
                     </label>
@@ -1252,7 +1257,7 @@ export default function FilterScreen({
                       onClick={() => setSlotBackgrounds(photos.map(() => backgroundColor))}
                       className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] font-bold text-sky-700 transition hover:bg-sky-100"
                     >
-                      Áp dụng màu cho tất cả
+                      {t('studioFull.step5.bgRemoval.applyColorAllBtn')}
                     </button>
                     <button
                       type="button"
@@ -1260,17 +1265,19 @@ export default function FilterScreen({
                       disabled={isRemovingAll || processingSlots.some(Boolean) || backgroundRemovedPhotos.every(Boolean)}
                       className="ml-auto rounded-lg bg-gradient-to-r from-sky-600 to-cyan-600 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isRemovingAll ? `Đang tách nền ${removeAllProgress?.percent ?? 0}%` : 'Tách nền tất cả'}
+                      {isRemovingAll
+                        ? t('studioFull.step5.bgRemoval.removingAll', { percent: removeAllProgress?.percent ?? 0 })
+                        : t('studioFull.step5.bgRemoval.removeAllBtn')}
                     </button>
                     {isRemovingAll && removeAllProgress && (
                       <div className="w-full space-y-1.5" role="status" aria-live="polite">
                         <div className="flex items-center justify-between text-[10px] font-semibold text-sky-700">
-                          <span>Đang xử lý ảnh {removeAllProgress.current}/{removeAllProgress.total}</span>
+                          <span>{t('studioFull.step5.bgRemoval.processingProgress', { current: removeAllProgress.current, total: removeAllProgress.total })}</span>
                           <span>{removeAllProgress.percent}%</span>
                         </div>
                         <div
                           role="progressbar"
-                          aria-label="Tiến độ tách nền tất cả"
+                          aria-label={t('studioFull.step5.bgRemoval.progressAria')}
                           aria-valuemin={0}
                           aria-valuemax={100}
                           aria-valuenow={removeAllProgress.percent}
@@ -1290,17 +1297,17 @@ export default function FilterScreen({
                       <div key={index} className="min-w-0 rounded-xl border border-slate-200 bg-white/80 p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-800">Ảnh {index + 1}</p>
+                            <p className="text-xs font-bold text-slate-800">{t('studioFull.step5.bgRemoval.slotTitle', { index: index + 1 })}</p>
                             <p className="mt-0.5 truncate text-[10px] text-slate-500">
                               {processingSlots[index]
-                                ? 'AI đang xử lý ảnh...'
-                                : backgroundRemovedPhotos[index] ? 'Đã tách nền' : 'Đang dùng nền gốc'}
+                                ? t('studioFull.step5.bgRemoval.slotProcessing')
+                                : backgroundRemovedPhotos[index] ? t('studioFull.step5.bgRemoval.slotRemoved') : t('studioFull.step5.bgRemoval.slotOriginal')}
                             </p>
                           </div>
                           {slotBackgroundImages[index] && (
                             <img
                               src={slotBackgroundImages[index] ?? ''}
-                              alt={`Ảnh nền slot ${index + 1}`}
+                              alt={t('studioFull.step5.bgRemoval.slotBgAlt', { index: index + 1 })}
                               className="h-10 w-14 shrink-0 rounded-md border border-slate-200 object-cover"
                             />
                           )}
@@ -1310,27 +1317,27 @@ export default function FilterScreen({
                         )}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <label className="flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
-                            Màu
+                            {t('studioFull.step5.bgRemoval.colorLabel')}
                             <input
                               type="color"
                               value={slotBackgrounds[index] ?? '#ffffff'}
                               onChange={(event) => setSlotBackgrounds((current) =>
                                 current.map((color, slotIndex) => slotIndex === index ? event.target.value : color)
                               )}
-                              aria-label={`Màu nền ảnh ${index + 1}`}
+                              aria-label={t('studioFull.step5.bgRemoval.slotColorAria', { index: index + 1 })}
                               className="h-8 w-9 cursor-pointer rounded-lg border-0 bg-transparent p-0"
                             />
                           </label>
                           {backgroundRemovedPhotos[index] ? (
                             <>
                               <label className="cursor-pointer rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-[10px] font-bold text-sky-700 transition hover:bg-sky-100">
-                                {slotBackgroundImages[index] ? 'Đổi ảnh nền' : 'Thêm ảnh nền'}
+                                {slotBackgroundImages[index] ? t('studioFull.step5.bgRemoval.changeBgImage') : t('studioFull.step5.bgRemoval.addBgImage')}
                                 <input
                                   type="file"
                                   accept="image/*"
                                   onChange={(event) => handleBackgroundImageChange(index, event)}
                                   className="sr-only"
-                                  aria-label={`Chọn ảnh nền cho slot ${index + 1}`}
+                                  aria-label={t('studioFull.step5.bgRemoval.chooseBgImageAria', { index: index + 1 })}
                                 />
                               </label>
                               {slotBackgroundImages[index] && (
@@ -1341,7 +1348,7 @@ export default function FilterScreen({
                                   )}
                                   className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50"
                                 >
-                                  Gỡ ảnh nền
+                                  {t('studioFull.step5.bgRemoval.removeBgImage')}
                                 </button>
                               )}
                               <button
@@ -1352,7 +1359,7 @@ export default function FilterScreen({
                                 disabled={isRemovingAll || processingSlots.some(Boolean)}
                                 className="rounded-lg border border-slate-200 px-2.5 py-2 text-[10px] font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
                               >
-                                Ảnh gốc
+                                {t('studioFull.step5.bgRemoval.originalBtn')}
                               </button>
                             </>
                           ) : (
@@ -1362,7 +1369,7 @@ export default function FilterScreen({
                               disabled={isRemovingAll || processingSlots.some(Boolean)}
                               className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-2 text-[10px] font-bold text-sky-700 transition hover:bg-sky-100 disabled:opacity-50"
                             >
-                              {processingSlots[index] ? 'Đang xử lý...' : 'Tách nền'}
+                              {processingSlots[index] ? t('studioFull.step5.bgRemoval.processingBtn') : t('studioFull.step5.bgRemoval.removeBtn')}
                             </button>
                           )}
                         </div>
@@ -1372,7 +1379,7 @@ export default function FilterScreen({
               </div>
             ) : (
               <p className="border-t border-sky-100/80 px-4 py-3 text-xs leading-relaxed text-slate-500">
-                Tính năng này không áp dụng cho kiểu phiên chụp hoặc khung ảnh hiện tại.
+                {t('studioFull.step5.bgRemoval.notSupported')}
               </p>
             )}
           </details>
@@ -1383,14 +1390,14 @@ export default function FilterScreen({
               <span className="flex min-w-0 items-center gap-3">
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-r from-[#ec4899] to-[#f43f5e] text-sm font-bold text-white shadow-xs">3</span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900">Kho Icon &amp; Sticker</span>
-                  <span className="block truncate text-xs text-slate-500">Chọn sticker có sẵn hoặc tạo icon riêng</span>
+                  <span className="block text-sm font-bold text-slate-900">{t('studioFull.step5.stickers.sectionTitle')}</span>
+                  <span className="block truncate text-xs text-slate-500">{t('studioFull.step5.stickers.sectionDesc')}</span>
                 </span>
               </span>
               <span className="flex flex-none items-center gap-2">
                 {stickers.length > 0 && (
                   <span className="rounded-full border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[10px] font-semibold text-fuchsia-700">
-                    {stickers.length} mục
+                    {t('studioFull.step5.stickers.countBadge', { count: stickers.length })}
                   </span>
                 )}
                 <svg className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -1419,7 +1426,7 @@ export default function FilterScreen({
                     }`}
                   >
                     <span>{style.icon}</span>
-                    <span className="truncate">{style.label}</span>
+                    <span className="truncate">{t(style.labelKey)}</span>
                   </button>
                 )
               })}
@@ -1438,7 +1445,7 @@ export default function FilterScreen({
                 }`}
               >
                 <span>✂️</span>
-                <span>Tạo Riêng</span>
+                <span>{t('studioFull.step5.stickers.customTab')}</span>
               </button>
             </div>
 
@@ -1446,10 +1453,10 @@ export default function FilterScreen({
             {activeStyle && activeTab !== 'custom' && (
               <div className="flex items-center justify-between bg-gradient-to-r from-slate-50 to-fuchsia-50/50 px-3 py-2 rounded-xl border border-slate-200/70 mb-3">
                 <p className="text-[11px] text-slate-600 font-medium">
-                  <span className="font-bold text-fuchsia-700">{activeStyle.label}:</span> {activeStyle.description}
+                  <span className="font-bold text-fuchsia-700">{t(activeStyle.labelKey)}:</span> {t(activeStyle.descriptionKey)}
                 </p>
                 <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-md border border-slate-200 ml-2 whitespace-nowrap">
-                  {activeStyle.badge}
+                  {t(activeStyle.badgeKey)}
                 </span>
               </div>
             )}
@@ -1463,7 +1470,7 @@ export default function FilterScreen({
                     onChange={(e) => setIconQuery(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') void searchIcons(iconQuery) }}
                     className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-fuchsia-400/50"
-                    placeholder={`Tìm icon trong style ${activeStyle?.label || ''}...`}
+                    placeholder={t('studioFull.step5.stickers.searchPlaceholder', { style: activeStyle ? t(activeStyle.labelKey) : '' })}
                   />
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">🔍</span>
                 </div>
@@ -1472,7 +1479,7 @@ export default function FilterScreen({
                   onClick={() => void searchIcons(iconQuery)}
                   className="rounded-xl bg-gradient-to-r from-[#d946ef] to-[#9333ea] px-4 py-2 text-xs font-bold text-white hover:opacity-95 shadow-sm transition-opacity cursor-pointer"
                 >
-                  Tìm
+                  {t('studioFull.step5.stickers.searchBtn')}
                 </button>
                 {iconQuery && (
                   <button
@@ -1480,7 +1487,7 @@ export default function FilterScreen({
                     onClick={() => { setIconQuery(''); setIconResults([]) }}
                     className="rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-bold text-slate-600 transition-colors cursor-pointer"
                   >
-                    Đặt lại
+                    {t('studioFull.step5.stickers.resetBtn')}
                   </button>
                 )}
               </div>
@@ -1496,7 +1503,7 @@ export default function FilterScreen({
                   overscrollBehaviorY: 'contain',
                 }}
                 role="region"
-                aria-label="Danh sách icon có thể cuộn"
+                aria-label={t('studioFull.step5.stickers.scrollListAria')}
                 tabIndex={0}
               >
                 <div className="grid grid-cols-4 content-start gap-2.5 sm:grid-cols-6">
@@ -1504,7 +1511,7 @@ export default function FilterScreen({
                     <div className="col-span-full flex flex-col items-center justify-center gap-2 py-8">
                       <div className="h-6 w-6 animate-spin rounded-full border-2 border-fuchsia-500 border-t-transparent" />
                       <span className="text-xs text-slate-400">
-                        {iconLoading ? 'Đang tìm kiếm sticker...' : 'Đang tải bộ icon...'}
+                        {iconLoading ? t('studioFull.step5.stickers.searching') : t('studioFull.step5.stickers.loadingPack')}
                       </span>
                     </div>
                   )}
@@ -1537,14 +1544,14 @@ export default function FilterScreen({
                         }}
                         className="font-bold text-fuchsia-700 underline underline-offset-2"
                       >
-                        Thử lại
+                        {t('studioFull.step5.stickers.retryBtn')}
                       </button>
                     </div>
                   )}
 
                   {!iconLoading && !iconAssetsLoading && availableIcons.length === 0 && !iconAssetError && (
                     <div className="col-span-full py-6 text-center text-xs text-slate-400">
-                      Không tìm thấy icon phù hợp. Thử từ khóa khác như "flower", "heart", "star"...
+                      {t('studioFull.step5.stickers.emptySearch')}
                     </div>
                   )}
                 </div>
@@ -1589,14 +1596,14 @@ export default function FilterScreen({
                             <span className="text-[10px] font-bold text-fuchsia-700">{Math.floor(customProgress)}%</span>
                           </div>
                         </div>
-                        <span className="text-sm font-bold text-fuchsia-700">Đang tự động tách nền AI...</span>
-                        <span className="text-xs text-fuchsia-500 mt-1">Đang xử lý chi tiết hình ảnh</span>
+                        <span className="text-sm font-bold text-fuchsia-700">{t('studioFull.step5.stickers.custom.removingBg')}</span>
+                        <span className="text-xs text-fuchsia-500 mt-1">{t('studioFull.step5.stickers.custom.processingDetails')}</span>
                       </>
                     ) : (
                       <>
                         <span className="text-3xl mb-2">📤</span>
-                        <span className="text-sm font-bold text-fuchsia-700">Kéo thả ảnh hoặc click để tải lên</span>
-                        <span className="text-xs text-slate-500 mt-1">Hệ thống sẽ tự động tách nền bằng AI</span>
+                        <span className="text-sm font-bold text-fuchsia-700">{t('studioFull.step5.stickers.custom.uploadTitle')}</span>
+                        <span className="text-xs text-slate-500 mt-1">{t('studioFull.step5.stickers.custom.uploadDesc')}</span>
                       </>
                     )}
                     <input type="file" accept="image/*" className="hidden" onChange={handleCustomUpload} disabled={customBusy} />
@@ -1604,7 +1611,7 @@ export default function FilterScreen({
                 ) : (
                   <div className="bg-gradient-to-br from-slate-50 to-fuchsia-50 rounded-2xl p-4 border border-fuchsia-200">
                     <h4 className="text-sm font-bold text-fuchsia-700 mb-3 flex items-center gap-2">
-                      ✏️ Tùy chỉnh viền icon trước khi thêm
+                      {t('studioFull.step5.stickers.custom.outlineHeader')}
                     </h4>
 
                     {/* Preview canvas */}
@@ -1616,7 +1623,7 @@ export default function FilterScreen({
 
                     {/* Outline color */}
                     <div className="flex items-center gap-3 mb-3">
-                      <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Màu viền:</label>
+                      <label className="text-xs font-bold text-slate-700 whitespace-nowrap">{t('studioFull.step5.stickers.custom.outlineColor')}</label>
                       <div className="flex gap-1.5 flex-wrap flex-1">
                         {['#ffffff', '#000000', '#ff4d6d', '#ff6b35', '#ffd166', '#06d6a0', '#118ab2', '#8338ec', '#ff69b4', '#00f5d4'].map((color) => (
                           <button
@@ -1634,14 +1641,14 @@ export default function FilterScreen({
                           value={customOutlineColor}
                           onChange={(e) => setCustomOutlineColor(e.target.value)}
                           className="w-6 h-6 rounded-full border border-slate-200 cursor-pointer"
-                          title="Chọn màu tùy biến"
+                          title={t('studioFull.step5.stickers.custom.customColorTitle')}
                         />
                       </div>
                     </div>
 
                     {/* Outline width slider */}
                     <div className="flex items-center gap-3 mb-4">
-                      <label className="text-xs font-bold text-slate-700 whitespace-nowrap">Độ dày viền:</label>
+                      <label className="text-xs font-bold text-slate-700 whitespace-nowrap">{t('studioFull.step5.stickers.custom.outlineWidth')}</label>
                       <input
                         type="range"
                         min={0}
@@ -1661,14 +1668,14 @@ export default function FilterScreen({
                         onClick={() => setCustomPreview(null)}
                         className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
                       >
-                        ❌ Hủy
+                        {t('studioFull.step5.stickers.custom.cancelBtn')}
                       </button>
                       <button
                         type="button"
                         onClick={handleAddCustomIcon}
                         className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white text-xs font-bold hover:opacity-95 shadow-md transition-opacity cursor-pointer"
                       >
-                        ✅ Thêm icon vào ảnh
+                        {t('studioFull.step5.stickers.custom.addBtn')}
                       </button>
                     </div>
                   </div>
@@ -1681,27 +1688,27 @@ export default function FilterScreen({
               <div className="mt-4 bg-gradient-to-r from-fuchsia-50 via-pink-50 to-purple-50 p-4 rounded-2xl border border-fuchsia-200 shadow-sm animate-fadeIn">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-bold text-fuchsia-800 flex items-center gap-1.5">
-                    ✨ Đang chỉnh icon: <span className="text-slate-800 truncate max-w-[140px]">{selectedSticker.label}</span>
+                    {t('studioFull.step5.stickers.controls.editing')} <span className="text-slate-800 truncate max-w-[140px]">{selectedSticker.label}</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedStickerId(null)}
                     className="text-[11px] font-medium text-slate-400 hover:text-slate-700 px-2 py-0.5 rounded-lg hover:bg-white/80 transition-colors cursor-pointer"
                   >
-                    Bỏ chọn ✕
+                    {t('studioFull.step5.stickers.controls.deselect')}
                   </button>
                 </div>
 
                 {/* Circular Rotation Slider (0° - 360°) */}
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-[11px] font-bold text-slate-700 whitespace-nowrap flex items-center gap-1">
-                    <span>🔄</span> Góc xoay:
+                    <span>🔄</span> {t('studioFull.step5.stickers.controls.rotationLabel')}
                   </span>
                   <button
                     type="button"
                     onClick={() => rotateSticker(selectedSticker.id, (selectedSticker.rotation - 15 + 360) % 360)}
                     className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-fuchsia-50 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Xoay ngược chiều kim đồng hồ 15°"
+                    title={t('studioFull.step5.stickers.controls.rotateLeftTitle')}
                   >
                     ↺
                   </button>
@@ -1718,7 +1725,7 @@ export default function FilterScreen({
                     type="button"
                     onClick={() => rotateSticker(selectedSticker.id, (selectedSticker.rotation + 15) % 360)}
                     className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-fuchsia-50 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Xoay thuận chiều kim đồng hồ 15°"
+                    title={t('studioFull.step5.stickers.controls.rotateRightTitle')}
                   >
                     ↻
                   </button>
@@ -1730,13 +1737,13 @@ export default function FilterScreen({
                 {/* Size Slider */}
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-[11px] font-bold text-slate-700 whitespace-nowrap flex items-center gap-1">
-                    <span>🔍</span> Cỡ to nhỏ:
+                    <span>🔍</span> {t('studioFull.step5.stickers.controls.sizeLabel')}
                   </span>
                   <button
                     type="button"
                     onClick={() => resizeSticker(selectedSticker.id, selectedSticker.size - 0.02)}
                     className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-fuchsia-50 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Thu nhỏ"
+                    title={t('studioFull.step5.stickers.controls.zoomOutTitle')}
                   >
                     -
                   </button>
@@ -1753,7 +1760,7 @@ export default function FilterScreen({
                     type="button"
                     onClick={() => resizeSticker(selectedSticker.id, selectedSticker.size + 0.02)}
                     className="w-7 h-7 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-fuchsia-50 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Phóng to"
+                    title={t('studioFull.step5.stickers.controls.zoomInTitle')}
                   >
                     +
                   </button>
@@ -1768,7 +1775,7 @@ export default function FilterScreen({
                     type="button"
                     onClick={() => rotate180Circle(selectedSticker.id)}
                     className="py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-fuchsia-50 hover:text-fuchsia-700 flex items-center justify-center gap-1 transition-all cursor-pointer"
-                    title="Xoay 180° theo vòng tròn"
+                    title={t('studioFull.step5.stickers.controls.rotate180Title')}
                   >
                     🔄 180°
                   </button>
@@ -1776,23 +1783,23 @@ export default function FilterScreen({
                     type="button"
                     onClick={() => rotateSticker(selectedSticker.id, 0)}
                     className="py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-fuchsia-50 hover:text-fuchsia-700 flex items-center justify-center gap-1 transition-all cursor-pointer"
-                    title="Đặt lại góc thẳng 0°"
+                    title={t('studioFull.step5.stickers.controls.resetAngleTitle')}
                   >
-                    0° Reset
+                    {t('studioFull.step5.stickers.controls.resetAngleBtn')}
                   </button>
                   <button
                     type="button"
                     onClick={() => duplicateSticker(selectedSticker.id)}
                     className="py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-blue-600 hover:bg-blue-50 flex items-center justify-center gap-1 transition-all cursor-pointer"
                   >
-                    📋 Nhân đôi
+                    {t('studioFull.step5.stickers.controls.duplicateBtn')}
                   </button>
                   <button
                     type="button"
                     onClick={() => removeSticker(selectedSticker.id)}
                     className="py-1.5 px-2 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-red-600 hover:bg-red-50 flex items-center justify-center gap-1 transition-all cursor-pointer"
                   >
-                    🗑️ Xóa
+                    {t('studioFull.step5.stickers.controls.deleteBtn')}
                   </button>
                 </div>
               </div>
@@ -1802,14 +1809,14 @@ export default function FilterScreen({
             {stickers.length > 0 && (
               <div className="mt-3 flex items-center justify-between bg-fuchsia-50/70 rounded-xl px-3.5 py-2 border border-fuchsia-200/80">
                 <p className="text-[11px] text-fuchsia-800 font-medium">
-                  📌 {stickers.length} mục trang trí — Kéo để di chuyển, nhấp để xoay và resize
+                  {t('studioFull.step5.stickers.summary', { count: stickers.length })}
                 </p>
                 <button
                   type="button"
                   onClick={() => { setStickers([]); setSelectedStickerId(null) }}
                   className="text-[11px] text-red-500 font-bold hover:text-red-700 transition-colors cursor-pointer"
                 >
-                  Xóa tất cả
+                  {t('studioFull.step5.stickers.clearAll')}
                 </button>
               </div>
             )}
@@ -1822,9 +1829,9 @@ export default function FilterScreen({
               <span className="flex min-w-0 items-center gap-3">
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-violet-500 text-sm font-bold text-white shadow-sm">4</span>
                 <span className="min-w-0">
-                  <span className="block text-sm font-bold text-slate-900">Tạo chữ kỷ niệm</span>
+                  <span className="block text-sm font-bold text-slate-900">{t('studioFull.step5.text.sectionTitle')}</span>
                   <span className="block truncate text-xs text-slate-500">
-                    {textSticker.trim() ? `Đang soạn: ${textSticker.trim()}` : 'Thêm lời nhắn, ngày đáng nhớ và chọn kiểu chữ'}
+                    {textSticker.trim() ? t('studioFull.step5.text.drafting', { text: textSticker.trim() }) : t('studioFull.step5.text.sectionDesc')}
                   </span>
                 </span>
               </span>
@@ -1841,7 +1848,7 @@ export default function FilterScreen({
             <div className="space-y-3 border-t border-fuchsia-100/80 p-4">
               <div className="flex flex-col gap-2">
                 <label htmlFor="capture-text" className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  Nội dung
+                  {t('studioFull.step5.text.contentLabel')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -1850,31 +1857,31 @@ export default function FilterScreen({
                     onChange={(event) => setTextSticker(event.target.value)}
                     onKeyDown={(event) => { if (event.key === 'Enter') void addTextSticker() }}
                     maxLength={40}
-                    placeholder="Ví dụ: Kỷ niệm 2 đứa..."
-                    aria-label="Nội dung chữ trên ảnh"
+                    placeholder={t('studioFull.step5.text.placeholder')}
+                    aria-label={t('studioFull.step5.text.contentAria')}
                     className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-xs outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
                   />
-                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-fuchsia-200" title="Chọn màu chữ">
-                    <span className="hidden sm:inline">Màu chữ</span>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-fuchsia-200" title={t('studioFull.step5.text.colorTitle')}>
+                    <span className="hidden sm:inline">{t('studioFull.step5.text.colorLabel')}</span>
                     <input
                       type="color"
                       value={textColor}
                       onChange={(event) => setTextColor(event.target.value)}
-                      aria-label="Màu chữ"
+                      aria-label={t('studioFull.step5.text.colorAria')}
                       className="h-7 w-7 cursor-pointer rounded-lg border-0 bg-transparent p-0"
                     />
                   </label>
                 </div>
                 <div className="flex items-center justify-between text-[10px] text-slate-400">
-                  <span>Thêm chữ ký, lời nhắn hoặc ngày đáng nhớ</span>
+                  <span>{t('studioFull.step5.text.hint')}</span>
                   <span>{textSticker.length}/40</span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Chọn kiểu chữ</p>
-                  <p className="mt-0.5 text-[10px] text-slate-400">Nhấn vào font để tải và xem trước</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{t('studioFull.step5.text.chooseFont')}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{t('studioFull.step5.text.chooseFontHint')}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {FONT_CATEGORIES.map((category) => (
@@ -1888,7 +1895,7 @@ export default function FilterScreen({
                           : 'border border-slate-200 bg-white/80 text-slate-500 hover:border-fuchsia-200 hover:text-fuchsia-700'
                       }`}
                     >
-                      {category}
+                      {category === 'all' ? t('studioFull.step5.text.fontCategoryAll') : category}
                     </button>
                   ))}
                 </div>
@@ -1902,8 +1909,8 @@ export default function FilterScreen({
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && fontQuery.trim()) void selectFont(fontQuery.trim())
                   }}
-                  placeholder="Tìm font, ví dụ: Pacifico, Be Vietnam Pro..."
-                  aria-label="Tìm font Google Fonts"
+                  placeholder={t('studioFull.step5.text.fontSearchPlaceholder')}
+                  aria-label={t('studioFull.step5.text.fontSearchAria')}
                   className="w-full rounded-xl border border-slate-200 bg-white/90 py-2 pl-9 pr-3 text-xs text-slate-700 outline-none transition focus:border-fuchsia-300 focus:ring-4 focus:ring-fuchsia-100"
                 />
               </div>
@@ -1939,14 +1946,14 @@ export default function FilterScreen({
                 })}
                 {visibleFonts.length === 0 && (
                   <div className="col-span-full rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-3 text-center">
-                    <p className="text-xs text-slate-500">Không có font trong danh sách này.</p>
+                    <p className="text-xs text-slate-500">{t('studioFull.step5.text.noFonts')}</p>
                     <button
                       type="button"
                       onClick={() => void selectFont(fontQuery.trim())}
                       disabled={fontLoading || !fontQuery.trim() || !/^[A-Za-z0-9][A-Za-z0-9 .-]{0,79}$/.test(fontQuery.trim())}
                       className="mt-1 text-[11px] font-bold text-fuchsia-700 hover:text-fuchsia-900 disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Thử tải “{fontQuery || 'tên font'}” từ Google Fonts
+                      {t('studioFull.step5.text.tryLoadGoogleFont', { name: fontQuery || t('studioFull.step5.text.defaultFontName') })}
                     </button>
                   </div>
                 )}
@@ -1955,7 +1962,7 @@ export default function FilterScreen({
               <div className="flex flex-col gap-2 border-t border-fuchsia-100/80 pt-3 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center justify-between rounded-xl bg-white/80 px-3 py-2 shadow-xs">
                   <div className="min-w-0">
-                    <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">Đang chọn</span>
+                    <span className="block text-[9px] font-semibold uppercase tracking-wide text-slate-400">{t('studioFull.step5.text.selectedFontLabel')}</span>
                     <span className="solo-capture-font-preview block truncate text-sm text-slate-800" style={{ fontFamily: `"${selectedFont}", sans-serif`, fontWeight }}>
                       {textSticker.trim() || FONT_SAMPLE}
                     </span>
@@ -1963,14 +1970,14 @@ export default function FilterScreen({
                   <select
                     value={fontWeight}
                     onChange={(event) => setFontWeight(Number(event.target.value))}
-                    aria-label="Độ đậm chữ"
+                    aria-label={t('studioFull.step5.text.fontWeightAria')}
                     className="ml-2 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] text-slate-600"
                   >
-                    <option value={400}>Mảnh</option>
-                    <option value={500}>Vừa</option>
-                    <option value={600}>Đậm vừa</option>
-                    <option value={700}>Đậm</option>
-                    <option value={800}>Rất đậm</option>
+                    <option value={400}>{t('studioFull.step5.text.weights.light')}</option>
+                    <option value={500}>{t('studioFull.step5.text.weights.medium')}</option>
+                    <option value={600}>{t('studioFull.step5.text.weights.semibold')}</option>
+                    <option value={700}>{t('studioFull.step5.text.weights.bold')}</option>
+                    <option value={800}>{t('studioFull.step5.text.weights.extrabold')}</option>
                   </select>
                 </div>
                 <button
@@ -1982,10 +1989,10 @@ export default function FilterScreen({
                   {fontLoading ? (
                     <>
                       <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      Đang tải font...
+                      {t('studioFull.step5.text.loadingFont')}
                     </>
                   ) : (
-                    <>＋ Thêm chữ vào ảnh</>
+                    <>{t('studioFull.step5.text.addBtn')}</>
                   )}
                 </button>
               </div>
@@ -1998,15 +2005,17 @@ export default function FilterScreen({
       </div>
 
       {/* ── 3. Bottom Action Buttons matching ReviewScreen & FrameSelector ── */}
-      <div className="mt-8 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-6 py-3 rounded-full bg-white border border-gray-200 text-gray-700 font-bold text-sm shadow-sm hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer"
-        >
-          <span>←</span>
-          <span>QUAY LẠI</span>
-        </button>
+      <div className={`mt-8 flex items-center ${onBack ? 'justify-between' : 'justify-end'}`}>
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-6 py-3 rounded-full bg-white border border-gray-200 text-gray-700 font-bold text-sm shadow-sm hover:bg-gray-50 transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <span>←</span>
+            <span>{t('studioFull.step5.backBtn')}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -2018,7 +2027,7 @@ export default function FilterScreen({
           disabled={!canvases.processed}
           className="px-8 py-3.5 rounded-full bg-gradient-to-r from-[#89CFF0] to-[#38bdf8] text-gray-900 font-bold text-sm shadow-sm hover:opacity-95 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
         >
-          <span>HOÀN THÀNH &amp; XUẤT ẢNH</span>
+          <span>{t('studioFull.step5.finishBtn')}</span>
           <span>→</span>
         </button>
       </div>

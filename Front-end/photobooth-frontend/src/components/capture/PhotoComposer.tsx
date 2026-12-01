@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import type { PointerEvent as ReactPointerEvent } from "react"
+import { useTranslation } from "react-i18next"
 import { Spin } from "antd"
+import i18n from "@/i18n"
 import type { Frame, LayoutSlot, FilterPreset, PhotoSticker } from "@/types/capture.types"
 import baseFramesData from "@/data/base_frames.json"
 import { findBaseFrameConfig } from "@/types/frame-aspect-ratio"
@@ -193,6 +195,7 @@ export default function PhotoComposer({
   onStickerContextMenu,
   onComplete,
 }: PhotoComposerProps) {
+  const { t } = useTranslation()
   const previewRef = useRef<HTMLDivElement>(null)
   const [composing, setComposing] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -213,7 +216,7 @@ export default function PhotoComposer({
           : (baseFrame ? baseFrame.layout_config : null)
 
         if (!layoutToUse) {
-          throw new Error(`Frame "${frame.name}" không có layout_config hợp lệ`)
+          throw new Error(i18n.t("captureExtra.composer.invalidLayout", { name: frame.name }))
         }
 
         const { canvas_width, canvas_height, slots } = layoutToUse
@@ -222,7 +225,7 @@ export default function PhotoComposer({
         console.log("[Composer] photos:", photos.length)
 
         if (!slots || slots.length === 0) {
-          throw new Error(`Frame "${frame.name}" không có slots`)
+          throw new Error(i18n.t("captureExtra.composer.noSlots", { name: frame.name }))
         }
 
         await Promise.all(stickers
@@ -232,7 +235,12 @@ export default function PhotoComposer({
             sticker.label,
           )))
 
-        setDebugInfo(`${photos.length} ảnh - ${slots.length} slot - ${canvas_width}x${canvas_height}`)
+        setDebugInfo(i18n.t("captureExtra.composer.debugSummary", {
+          photos: photos.length,
+          slots: slots.length,
+          width: canvas_width,
+          height: canvas_height,
+        }))
 
         const originalPhotos = await Promise.all(photos.map(loadImageFromUrl))
         const readyPhotos = await Promise.all(photos.map((_, index) => {
@@ -318,11 +326,14 @@ export default function PhotoComposer({
             console.log("[Composer] Đã vẽ frame overlay lên canvas.")
           } catch (err) {
             console.error("[Composer] Lỗi tải ảnh frame overlay, sử dụng ảnh gốc:", err)
-            throw new Error(`Không thể tải ảnh viền khung (frame). Lỗi: ${err instanceof Error ? err.message : String(err)}. Vui lòng kiểm tra lại đường truyền hoặc link ảnh: ${frame.image_url}`)
+            throw new Error(i18n.t("captureExtra.composer.overlayLoadError", {
+              error: err instanceof Error ? err.message : String(err),
+              url: frame.image_url,
+            }))
           }
         } else {
           console.warn("[Composer] frame.image_url bị trống, không có ảnh khung nào được tải!")
-          throw new Error("Frame này chưa có ảnh viền (image_url trống), nên không thể ghép khung được.")
+          throw new Error(i18n.t("captureExtra.composer.missingImageUrl"))
         }
 
         const previewCanvas = document.createElement("canvas")
@@ -404,7 +415,7 @@ export default function PhotoComposer({
         onComplete(processedCanvas, originalCanvas)
       } catch (err) {
         if (!active) return
-        const msg = err instanceof Error ? err.message : "Ghép ảnh thất bại"
+        const msg = err instanceof Error ? err.message : i18n.t("captureExtra.composer.composeFailed")
         console.error("[Composer] Error:", err)
         setError(msg)
         setComposing(false)
@@ -421,7 +432,7 @@ export default function PhotoComposer({
     return (
       <div className="text-center py-12">
         <p className="text-red-400 mb-2 font-medium">⚠️ {error}</p>
-        <p className="text-white/40 text-sm">Vui lòng thử lại từ đầu</p>
+        <p className="text-white/40 text-sm">{t("captureExtra.composer.retryFromStart")}</p>
       </div>
     )
   }
@@ -434,7 +445,7 @@ export default function PhotoComposer({
           style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
         >
           <Spin size="large" />
-          <p className="text-pink-300 animate-pulse text-sm">Đang kết xuất ảnh hoàn chỉnh...</p>
+          <p className="text-pink-300 animate-pulse text-sm">{t("captureExtra.composer.rendering")}</p>
           {debugInfo && <p className="text-white/30 text-xs font-mono">{debugInfo}</p>}
         </div>
       )}
@@ -456,7 +467,7 @@ export default function PhotoComposer({
               key={sticker.id}
               role="button"
               tabIndex={0}
-              aria-label={`Trang trí ${sticker.label}`}
+              aria-label={t("captureExtra.composer.stickerAria", { label: sticker.label })}
               className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-xl p-1 touch-none transition-shadow ${
                 isSelected
                   ? 'ring-2 ring-fuchsia-500 ring-offset-2 ring-offset-slate-900 bg-white/20 shadow-xl'
@@ -558,7 +569,7 @@ export default function PhotoComposer({
                     }}
                   >
                     <div
-                      title="Kéo chuột vòng tròn để xoay 360°"
+                      title={t("captureExtra.composer.rotateDragTitle")}
                       className="w-5 h-5 rounded-full bg-white border-2 border-fuchsia-500 shadow-md flex items-center justify-center cursor-grab active:cursor-grabbing hover:scale-110 hover:bg-fuchsia-50 transition-transform text-[10px]"
                     >
                       🔄
@@ -575,7 +586,7 @@ export default function PhotoComposer({
                   >
                     <button
                       type="button"
-                      title="Xoay 180° vòng tròn"
+                      title={t("captureExtra.composer.rotate180Title")}
                       className="px-1.5 py-0.5 rounded hover:bg-fuchsia-600 text-xs font-bold transition-colors"
                       onClick={() => onStickerRotate?.(sticker.id, (sticker.rotation + 180) % 360)}
                     >
@@ -584,7 +595,7 @@ export default function PhotoComposer({
                     <span className="text-slate-600">|</span>
                     <button
                       type="button"
-                      title="Thu nhỏ"
+                      title={t("captureExtra.composer.zoomOutTitle")}
                       className="w-5 h-5 flex items-center justify-center rounded hover:bg-fuchsia-600 text-xs font-bold transition-colors"
                       onClick={() => onStickerResize?.(sticker.id, Math.max(0.06, sticker.size - 0.03))}
                     >
@@ -592,7 +603,7 @@ export default function PhotoComposer({
                     </button>
                     <button
                       type="button"
-                      title="Phóng to"
+                      title={t("captureExtra.composer.zoomInTitle")}
                       className="w-5 h-5 flex items-center justify-center rounded hover:bg-fuchsia-600 text-xs font-bold transition-colors"
                       onClick={() => onStickerResize?.(sticker.id, Math.min(0.45, sticker.size + 0.03))}
                     >
@@ -601,7 +612,7 @@ export default function PhotoComposer({
                     <span className="text-slate-600">|</span>
                     <button
                       type="button"
-                      title="Nhân đôi"
+                      title={t("captureExtra.composer.duplicateTitle")}
                       className="px-1.5 py-0.5 rounded hover:bg-blue-600 text-xs font-bold transition-colors"
                       onClick={() => onStickerDuplicate?.(sticker.id)}
                     >
@@ -609,7 +620,7 @@ export default function PhotoComposer({
                     </button>
                     <button
                       type="button"
-                      title="Xóa"
+                      title={t("captureExtra.composer.deleteTitle")}
                       className="px-1.5 py-0.5 rounded hover:bg-red-600 text-xs font-bold transition-colors"
                       onClick={() => onStickerDelete?.(sticker.id)}
                     >

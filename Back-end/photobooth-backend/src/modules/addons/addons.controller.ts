@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   Patch,
   Post,
@@ -19,6 +20,7 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
+import { resolveRequestLang } from '../../common/request-lang.util';
 
 @ApiTags('Add-ons')
 @Controller('addons')
@@ -28,8 +30,8 @@ export class AddonsController {
   @Public()
   @Get()
   @ApiOperation({ summary: 'Lấy danh sách dịch vụ Add-ons đang hiển thị cho trang đặt lịch' })
-  async findPublic() {
-    return this.addonsService.findPublicActive();
+  async findPublic(@Headers('accept-language') acceptLanguage?: string) {
+    return this.addonsService.findPublicActive(resolveRequestLang(acceptLanguage));
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

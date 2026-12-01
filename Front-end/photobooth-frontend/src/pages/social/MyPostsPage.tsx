@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Table, Button, Space, Popconfirm, message, Tag } from 'antd';
 import { socialApi } from '../../api/social.api';
 import { useNavigate } from 'react-router-dom';
 
 export default function MyPostsPage() {
+  const { t, i18n } = useTranslation();
+  const isEn = i18n.language?.startsWith('en');
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10, total: 0 });
@@ -21,7 +24,7 @@ export default function MyPostsPage() {
       });
     } catch (error) {
       console.error('Failed to load my posts', error);
-      message.error('Không thể tải danh sách bài viết');
+      message.error(t('myPosts.loadError'));
     } finally {
       setLoading(false);
     }
@@ -38,28 +41,28 @@ export default function MyPostsPage() {
   const handleDelete = async (id: string) => {
     try {
       await socialApi.deletePost(id);
-      message.success('Xóa bài viết thành công');
+      message.success(t('myPosts.deleteSuccess'));
       fetchPosts(pagination.current, pagination.pageSize);
     } catch (error) {
       console.error('Failed to delete post', error);
-      message.error('Có lỗi xảy ra khi xóa bài viết');
+      message.error(t('myPosts.deleteError'));
     }
   };
 
   const handleToggleHide = async (post: any) => {
     try {
       const res = await socialApi.toggleHidePost(post.id);
-      message.success(res.message || 'Cập nhật trạng thái bài viết thành công');
+      message.success(res.message || t('myPosts.toggleHideSuccess'));
       fetchPosts(pagination.current, pagination.pageSize);
     } catch (error) {
       console.error('Failed to toggle hide post', error);
-      message.error('Có lỗi xảy ra khi cập nhật trạng thái');
+      message.error(t('myPosts.toggleHideError'));
     }
   };
 
   const columns = [
     {
-      title: 'Hình ảnh',
+      title: t('myPosts.colImage'),
       dataIndex: 'cover_image_url',
       key: 'cover_image_url',
       render: (url: string) => (
@@ -67,7 +70,7 @@ export default function MyPostsPage() {
       ),
     },
     {
-      title: 'Trạng thái',
+      title: t('myPosts.colStatus'),
       key: 'status',
       render: (_: any, record: any) => {
         const isModerationHidden = record.moderation_status === 'rejected';
@@ -75,10 +78,10 @@ export default function MyPostsPage() {
         if (isModerationHidden) {
           return (
             <Space direction="vertical" size={4}>
-              <Tag color="error" className="font-medium">Đã ẩn bởi admin</Tag>
+              <Tag color="error" className="font-medium">{t('myPosts.statusAdminHidden')}</Tag>
               {record.moderation_reason && (
                 <span className="max-w-56 whitespace-normal text-xs text-red-600">
-                  Lý do: {record.moderation_reason}
+                  {t('myPosts.moderationReason', { reason: record.moderation_reason })}
                 </span>
               )}
             </Space>
@@ -86,37 +89,37 @@ export default function MyPostsPage() {
         }
         return (
           <Tag color={isCustomerHidden ? 'default' : 'success'} className="font-medium">
-            {isCustomerHidden ? 'Bạn đã ẩn' : 'Công khai'}
+            {isCustomerHidden ? t('myPosts.statusSelfHidden') : t('myPosts.statusPublic')}
           </Tag>
         );
       },
     },
     {
-      title: 'Loại chụp',
+      title: t('myPosts.colCaptureType'),
       key: 'capture_type',
       render: (_: any, record: any) => {
         const isGroup = record.session?.session_type === 'group';
         const groupName = record.session?.room?.name || record.session?.room?.room_code;
         return (
           <Space direction="vertical" size={2}>
-            <Tag color={isGroup ? 'magenta' : 'cyan'}>{isGroup ? 'Chụp Nhóm' : 'Chụp Đơn'}</Tag>
-            {isGroup && <span className="max-w-40 truncate text-xs text-zinc-500">{groupName || 'Phòng nhóm'}</span>}
+            <Tag color={isGroup ? 'magenta' : 'cyan'}>{isGroup ? t('myPosts.typeGroup') : t('myPosts.typeSolo')}</Tag>
+            {isGroup && <span className="max-w-40 truncate text-xs text-zinc-500">{groupName || t('myPosts.groupRoomFallback')}</span>}
           </Space>
         );
       },
     },
     {
-      title: 'Nội dung',
+      title: t('myPosts.colCaption'),
       dataIndex: 'caption',
       key: 'caption',
       render: (text: string) => (
         <div className="max-w-xs line-clamp-2" title={text}>
-          {text || <span className="text-gray-400 italic">Không có nội dung</span>}
+          {text || <span className="text-gray-400 italic">{t('myPosts.noCaption')}</span>}
         </div>
       ),
     },
     {
-      title: 'Tương tác',
+      title: t('myPosts.colEngagement'),
       key: 'stats',
       render: (_: any, record: any) => (
         <Space size="small" wrap>
@@ -131,13 +134,13 @@ export default function MyPostsPage() {
       ),
     },
     {
-      title: 'Ngày đăng',
+      title: t('myPosts.colDate'),
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date: string) => new Date(date).toLocaleDateString('vi-VN'),
+      render: (date: string) => new Date(date).toLocaleDateString(isEn ? 'en-US' : 'vi-VN'),
     },
     {
-      title: 'Hành động',
+      title: t('myPosts.colActions'),
       key: 'action',
       render: (_: any, record: any) => {
         const isAdminHidden = record.moderation_status === 'rejected';
@@ -146,59 +149,59 @@ export default function MyPostsPage() {
         const rank = record.trending_rank;
 
         const hideTitle = isTrending
-          ? 'CẢNH BÁO: BÀI VIẾT ĐANG TRÊN XU HƯỚNG!'
-          : 'Xác nhận ẩn bài viết';
+          ? t('myPosts.hideTrendingTitle')
+          : t('myPosts.hideNormalTitle');
 
         const hideDescription = isTrending ? (
           <div className="max-w-xs text-sm text-zinc-700 space-y-1.5 py-1">
             <p className="font-semibold text-amber-600 flex items-center gap-1">
-              🔥 Bài viết này đang giữ vị trí Top {rank || ''} trên Bảng xếp hạng xu hướng!
+              {t('myPosts.hideTrendingBanner', { rank: rank || '' })}
             </p>
             <p className="text-xs text-zinc-600 leading-relaxed">
-              Nếu bạn ẩn bài viết:
+              {t('myPosts.hideTrendingIfLabel')}
             </p>
             <ul className="list-disc list-inside text-xs text-zinc-500 space-y-0.5">
-              <li>Bài viết sẽ bị <b>gỡ khỏi Bảng xếp hạng ngay lập tức</b>.</li>
-              <li>Bài viết Top {rank ? rank + 1 : 'kế tiếp'} sẽ được đôn lên thay thế.</li>
-              <li>Khi mở ẩn lại, thứ hạng sẽ được tính toán lại theo điểm cạnh tranh thực tế.</li>
+              <li>{t('myPosts.hideTrendingRule1Prefix')} <b>{t('myPosts.hideTrendingRule1Bold')}</b>.</li>
+              <li>{t('myPosts.hideTrendingRule2', { nextRank: rank ? rank + 1 : t('myPosts.nextRankFallback') })}</li>
+              <li>{t('myPosts.hideTrendingRule3')}</li>
             </ul>
             <p className="text-xs font-medium text-zinc-800 pt-1">
-              Bạn có chắc chắn vẫn muốn ẩn bài viết này không?
+              {t('myPosts.hideTrendingConfirm')}
             </p>
           </div>
         ) : (
           <div className="max-w-xs text-sm text-zinc-600 py-1">
-            <p>Bài viết sẽ không còn hiển thị công khai trên bảng tin và trang cộng đồng.</p>
-            <p className="text-xs text-zinc-400 mt-1">Bạn có thể mở hiển thị lại bài viết bất kỳ lúc nào.</p>
+            <p>{t('myPosts.hideNormalDesc1')}</p>
+            <p className="text-xs text-zinc-400 mt-1">{t('myPosts.hideNormalDesc2')}</p>
           </div>
         );
 
         return (
           <Space size="small">
             {isAdminHidden ? (
-              <Button disabled>Đã gỡ</Button>
+              <Button disabled>{t('myPosts.removedBtn')}</Button>
             ) : (
               <Button type="primary" onClick={() => navigate(`/reviews/${record.id}`)}>
-                Xem
+                {t('myPosts.viewBtn')}
               </Button>
             )}
             <Button 
               onClick={() => navigate(`/reviews/${record.id}/analytics`)}
               className="border-amber-400 text-amber-700 hover:bg-amber-50"
             >
-              Phân tích
+              {t('myPosts.analyticsBtn')}
             </Button>
 
             {!isAdminHidden && isHidden ? (
               <Popconfirm
-                title="Hiển thị lại bài viết"
-                description="Bài viết sẽ xuất hiện trở lại trên bảng tin và được hệ thống tính toán lại thứ hạng xu hướng. Bạn có muốn tiếp tục?"
+                title={t('myPosts.unhideTitle')}
+                description={t('myPosts.unhideDesc')}
                 onConfirm={() => handleToggleHide(record)}
-                okText="Hiện lại"
-                cancelText="Hủy"
+                okText={t('myPosts.unhideOk')}
+                cancelText={t('myPosts.cancel')}
               >
                 <Button className="border-emerald-500 text-emerald-600 hover:bg-emerald-50">
-                  Hiện
+                  {t('myPosts.showBtn')}
                 </Button>
               </Popconfirm>
             ) : !isAdminHidden ? (
@@ -206,25 +209,25 @@ export default function MyPostsPage() {
                 title={hideTitle}
                 description={hideDescription}
                 onConfirm={() => handleToggleHide(record)}
-                okText={isTrending ? "Vẫn ẩn bài này" : "Đồng ý ẩn"}
-                cancelText="Hủy"
+                okText={isTrending ? t('myPosts.hideTrendingOk') : t('myPosts.hideNormalOk')}
+                cancelText={t('myPosts.cancel')}
                 okButtonProps={{ danger: isTrending }}
               >
                 <Button danger={isTrending} className={!isTrending ? "border-zinc-400 text-zinc-600 hover:bg-zinc-100" : ""}>
-                  Ẩn
+                  {t('myPosts.hideBtn')}
                 </Button>
               </Popconfirm>
             ) : null}
 
               <Popconfirm
-                title="Xóa bài viết"
-                description="Bạn có chắc chắn muốn xóa bài viết này không?"
+                title={t('myPosts.deleteTitle')}
+                description={t('myPosts.deleteDesc')}
                 onConfirm={() => handleDelete(record.id)}
-                okText="Đồng ý"
-                cancelText="Hủy"
+                okText={t('myPosts.deleteOk')}
+                cancelText={t('myPosts.cancel')}
                 okButtonProps={{ danger: true }}
               >
-                <Button danger>Xóa</Button>
+                <Button danger>{t('myPosts.deleteBtn')}</Button>
               </Popconfirm>
             </Space>
           );
@@ -238,7 +241,7 @@ export default function MyPostsPage() {
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-zinc-100">
           <h1 className="text-2xl font-bold text-zinc-800 mb-6 flex items-center gap-2">
             <span className="material-symbols-outlined text-pink-500">article</span>
-            Quản lý bài viết của bạn
+            {t('myPosts.pageTitle')}
           </h1>
           <Table 
             columns={columns} 

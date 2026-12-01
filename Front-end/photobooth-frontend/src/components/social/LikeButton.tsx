@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { socialApi } from '../../api/social.api';
 import { useAuthStore } from '../../stores/auth.store';
 import { message } from 'antd';
@@ -29,6 +30,7 @@ export function LikeButton({
   initialCount: number;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const [count, setCount] = useState(initialCount);
   const [pending, setPending] = useState(false);
   const isAuthenticated = useAuthStore((state) => !!state.token);
@@ -53,7 +55,7 @@ export function LikeButton({
     if (pending) return;
 
     if (!isAuthenticated) {
-      message.info('Vui lòng đăng nhập để thích bài viết.');
+      message.info(t('socialFull.loginToLike'));
       return;
     }
 
@@ -78,7 +80,7 @@ export function LikeButton({
       setLiked(previousLiked);
       setCount(previousCount);
       saveLikedPosts(storageKey, previousLikedPosts);
-      message.error('Có lỗi xảy ra.');
+      message.error(t('socialFull.genericError'));
     } finally {
       setPending(false);
     }

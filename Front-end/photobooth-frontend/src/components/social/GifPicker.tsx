@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Search, X, Loader2 } from 'lucide-react';
 
 const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY;
@@ -25,6 +26,7 @@ const FALLBACK_GIFS = [
 const QUICK_SEARCHES = ['trending', 'aesthetic', 'cute', 'funny', 'love', 'dance', 'party', 'kpop', 'meme', 'wink', 'hug', 'vibes', 'sparkles', 'fire', 'omg'];
 
 export function GifPicker({ onSelect, onClose }: GifPickerProps) {
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const [gifs, setGifs] = useState<GifResult[]>(FALLBACK_GIFS);
   const [loading, setLoading] = useState(false);
@@ -46,7 +48,7 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
       endpoint.searchParams.set('rating', 'g');
       if (q) {
         endpoint.searchParams.set('q', q);
-        endpoint.searchParams.set('lang', 'vi');
+        endpoint.searchParams.set('lang', i18n.language?.startsWith('en') ? 'en' : 'vi');
       }
 
       const res = await fetch(endpoint.toString(), {
@@ -112,7 +114,7 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm GIF..."
+            placeholder={t('socialFull.gifSearchPlaceholder')}
             className="w-full pl-8 pr-3 py-2 bg-zinc-50 border border-zinc-200 rounded-xl text-[13px] focus:outline-none focus:border-pink-400 focus:ring-1 focus:ring-pink-300"
           />
         </div>
@@ -136,8 +138,8 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
         {apiError && (
           <p className="px-1 pb-2 text-[11px] text-amber-700">
             {!GIPHY_API_KEY
-              ? 'Cần cấu hình VITE_GIPHY_API_KEY để tìm GIF; đang hiển thị GIF dự phòng.'
-              : 'Không thể kết nối GIPHY; đang hiển thị GIF dự phòng.'}
+              ? t('socialFull.gifMissingApiKey')
+              : t('socialFull.gifConnectionError')}
           </p>
         )}
         {loading ? (
@@ -164,7 +166,7 @@ export function GifPicker({ onSelect, onClose }: GifPickerProps) {
           </div>
         )}
         {!loading && gifs.length === 0 && searched && (
-          <p className="text-center text-[12px] text-zinc-400 py-6">Không tìm thấy GIF nào</p>
+          <p className="text-center text-[12px] text-zinc-400 py-6">{t('socialFull.gifNoResults')}</p>
         )}
       </div>
     </div>

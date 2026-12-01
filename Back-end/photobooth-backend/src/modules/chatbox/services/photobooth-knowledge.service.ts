@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Frame, FrameAspectRatio, SessionTypeSupported } from '../../frames/entities/frame.entity';
 import { ChatPoseStyle } from '../dto/chat-message.dto';
 import { CaptionMood } from '../dto/suggest-caption.dto';
+import { RequestLang } from '../../../common/request-lang.util';
 
 export interface FrameAnalysisResult {
   frameId: string;
@@ -23,7 +24,8 @@ export class PhotoboothKnowledgeService {
   /**
    * Phân tích chuyên sâu 1 Frame theo kích thước, số lượng slots và bố cục
    */
-  analyzeFrame(frame: Frame): FrameAnalysisResult {
+  analyzeFrame(frame: Frame, lang: RequestLang = 'vi'): FrameAnalysisResult {
+    const isEn = lang === 'en';
     const slotsCount = frame.layout_config?.slots?.length || 4;
     const ratio = frame.aspect_ratio || FrameAspectRatio.GRID_2X2;
 
@@ -35,9 +37,18 @@ export class PhotoboothKnowledgeService {
       slotsCount,
       sessionType: frame.session_type_supported,
       suitability: {
-        single: { score: 7, reason: 'Chụp đơn dễ dàng điều chỉnh' },
-        group2to3: { score: 8, reason: 'Phù hợp nhóm nhỏ' },
-        group4plus: { score: 6, reason: 'Cần chú ý góc đứng' },
+        single: {
+          score: 7,
+          reason: isEn ? 'Easy to adjust for solo shoots' : 'Chụp đơn dễ dàng điều chỉnh',
+        },
+        group2to3: {
+          score: 8,
+          reason: isEn ? 'Well suited for small groups of 2–3' : 'Phù hợp nhóm nhỏ',
+        },
+        group4plus: {
+          score: 6,
+          reason: isEn ? 'Needs careful positioning so faces are not blocked' : 'Cần chú ý góc đứng',
+        },
       },
       recommendationNote: '',
     };
@@ -45,67 +56,105 @@ export class PhotoboothKnowledgeService {
     if (ratio === FrameAspectRatio.STRIP_1X4) {
       result.suitability.single = {
         score: 10,
-        reason: 'Khung dải 1x4 (Strip) kinh điển kiểu Hàn Quốc cực kỳ hợp chụp đơn hoặc đôi bạn thân, chụp nửa người/cận cảnh tôn trọn khuôn mặt.',
+        reason: isEn
+          ? 'Classic Korean-style 1x4 vertical strip frame—ideal for solo or bestie duo close-ups highlighting facial expressions.'
+          : 'Khung dải 1x4 (Strip) kinh điển kiểu Hàn Quốc cực kỳ hợp chụp đơn hoặc đôi bạn thân, chụp nửa người/cận cảnh tôn trọn khuôn mặt.',
       };
       result.suitability.group4plus = {
         score: 4,
-        reason: 'Khung 1x4 dọc có slot hẹp, nhóm 4 người sẽ phải đứng chen chúc dễ bị che mặt người đứng sau.',
+        reason: isEn
+          ? 'Narrow vertical 1x4 slots feel cramped for 4+ people and people in the back risk getting obscured.'
+          : 'Khung 1x4 dọc có slot hẹp, nhóm 4 người sẽ phải đứng chen chúc dễ bị che mặt người đứng sau.',
       };
-      result.recommendationNote = 'Phù hợp nhất: Chụp 1 người hoặc cặp đôi 2 người.';
+      result.recommendationNote = isEn
+        ? 'Best for: 1 person or a duo of 2.'
+        : 'Phù hợp nhất: Chụp 1 người hoặc cặp đôi 2 người.';
     } else if (ratio === FrameAspectRatio.GRID_2X2) {
       result.suitability.single = {
         score: 9,
-        reason: '4 ô vuông cân đối, chụp đơn thay đổi 4 góc mặt (nghiêng trái, nghiêng phải, chính diện, cười tươi) rất ấn tượng.',
+        reason: isEn
+          ? '4 balanced square slots—great for solo shoots mixing 4 angles (left, right, front, bright smile).'
+          : '4 ô vuông cân đối, chụp đơn thay đổi 4 góc mặt (nghiêng trái, nghiêng phải, chính diện, cười tươi) rất ấn tượng.',
       };
       result.suitability.group4plus = {
         score: 7,
-        reason: 'Có thể chụp nhóm 4 người nếu chia đội hình 2 ngồi trước 2 đứng sau.',
+        reason: isEn
+          ? 'Works for groups of 4 with a 2-seated front / 2-standing back formation.'
+          : 'Có thể chụp nhóm 4 người nếu chia đội hình 2 ngồi trước 2 đứng sau.',
       };
-      result.recommendationNote = 'Khung quốc dân đa năng, phù hợp từ 1 đến 4 người.';
+      result.recommendationNote = isEn
+        ? 'All-rounder fan-favorite layout, ideal for 1 to 4 people.'
+        : 'Khung quốc dân đa năng, phù hợp từ 1 đến 4 người.';
     } else if (ratio === FrameAspectRatio.GRID_4X2 || ratio === FrameAspectRatio.GRID_2X4 || ratio === FrameAspectRatio.GRID_2X4_HORIZONTAL || ratio === FrameAspectRatio.GRID_2X4_VERTICAL) {
       result.suitability.single = {
         score: 6,
-        reason: '8 ô ảnh chụp đơn đòi hỏi bạn phải nghĩ nhiều pose liên tục để không bị lặp.',
+        reason: isEn
+          ? '8 solo shots require planning plenty of distinct poses so frames do not feel repetitive.'
+          : '8 ô ảnh chụp đơn đòi hỏi bạn phải nghĩ nhiều pose liên tục để không bị lặp.',
       };
       result.suitability.group4plus = {
         score: 10,
-        reason: 'Tuyệt phẩm cho nhóm từ 3 - 6 người! Bố cục 8 ô cho phép chia thành 2 hiệp chụp (mỗi hiệp 4 shot) giúp cả nhóm thỏa sức đổi concept và ai cũng có cơ hội nổi bật.',
+        reason: isEn
+          ? 'Top pick for groups of 3–6! The 8-slot layout splits naturally into 2 rounds (4 shots each) so everyone gets to shine.'
+          : 'Tuyệt phẩm cho nhóm từ 3 - 6 người! Bố cục 8 ô cho phép chia thành 2 hiệp chụp (mỗi hiệp 4 shot) giúp cả nhóm thỏa sức đổi concept và ai cũng có cơ hội nổi bật.',
       };
-      result.recommendationNote = 'Số 1 cho hội bạn thân 4 người hoặc teambuilding kỷ niệm!';
+      result.recommendationNote = isEn
+        ? '#1 choice for 4-person friend squads or team-building memories!'
+        : 'Số 1 cho hội bạn thân 4 người hoặc teambuilding kỷ niệm!';
     } else if (ratio === FrameAspectRatio.GRID_3X2 || ratio === FrameAspectRatio.GRID_2X3) {
       result.suitability.group4plus = {
         score: 9,
-        reason: '6 ô ảnh có tỷ lệ khung hình thoáng đãng, dễ dàn hàng ngang 2 người trước 2 người sau mà không lo mất góc.',
+        reason: isEn
+          ? '6 spacious slots make it easy to arrange 2 front and 2–3 back without clipping heads.'
+          : '6 ô ảnh có tỷ lệ khung hình thoáng đãng, dễ dàn hàng ngang 2 người trước 2 người sau mà không lo mất góc.',
       };
-      result.recommendationNote = 'Rất cân đối và ổn định cho nhóm 3-5 bạn.';
+      result.recommendationNote = isEn
+        ? 'Well-balanced and reliable for groups of 3–5 friends.'
+        : 'Rất cân đối và ổn định cho nhóm 3-5 bạn.';
     } else if (ratio === FrameAspectRatio.LAYOUT_5_3_2 || ratio === FrameAspectRatio.LAYOUT_5_2_3) {
       result.suitability.single = {
         score: 8,
-        reason: 'Bố cục 5 ô so le độc đáo, đủ đa dạng biểu cảm mà không quá nhiều lượt chụp.',
+        reason: isEn
+          ? 'Distinctive 5-slot staggered grid gives strong variety without feeling too long.'
+          : 'Bố cục 5 ô so le độc đáo, đủ đa dạng biểu cảm mà không quá nhiều lượt chụp.',
       };
       result.suitability.group2to3 = {
         score: 9,
-        reason: 'Rất cân đối khi chia ảnh tập thể và ảnh ghép cặp.',
+        reason: isEn
+          ? 'Great balance for mixing full-group shots and duo pairings.'
+          : 'Rất cân đối khi chia ảnh tập thể và ảnh ghép cặp.',
       };
       result.suitability.group4plus = {
         score: 10,
-        reason: 'Thiết kế tối ưu cho nhóm 5 người với 2 hàng so le (3-2 hoặc 2-3), mỗi người một ô hoặc chụp đồng bộ.',
+        reason: isEn
+          ? 'Tailor-made for 5-person groups with staggered 3-2 or 2-3 rows.'
+          : 'Thiết kế tối ưu cho nhóm 5 người với 2 hàng so le (3-2 hoặc 2-3), mỗi người một ô hoặc chụp đồng bộ.',
       };
-      result.recommendationNote = 'Lựa chọn chuẩn nhất cho nhóm 5 người hoặc bộ 5 khoảnh khắc.';
+      result.recommendationNote = isEn
+        ? 'Best match for a group of 5 or a 5-moment keepsake.'
+        : 'Lựa chọn chuẩn nhất cho nhóm 5 người hoặc bộ 5 khoảnh khắc.';
     } else if (ratio === FrameAspectRatio.LAYOUT_7_4_3 || ratio === FrameAspectRatio.LAYOUT_7_3_4) {
       result.suitability.single = {
         score: 7,
-        reason: '7 ô ảnh phong phú, phù hợp nếu bạn thích nhiều góc chụp trong một tấm.',
+        reason: isEn
+          ? 'Rich 7-slot layout—great if you want lots of angles in one sheet.'
+          : '7 ô ảnh phong phú, phù hợp nếu bạn thích nhiều góc chụp trong một tấm.',
       };
       result.suitability.group2to3 = {
         score: 8,
-        reason: 'Thoải mái chụp nhiều lượt để lưu trọn kỷ niệm.',
+        reason: isEn
+          ? 'Plenty of rounds to capture lots of candid moments together.'
+          : 'Thoải mái chụp nhiều lượt để lưu trọn kỷ niệm.',
       };
       result.suitability.group4plus = {
         score: 10,
-        reason: 'Thiết kế chuyên biệt cho nhóm đông 7 người (4-3 hoặc 3-4) giúp bố cục hài hòa, không bị thừa hoặc thiếu ô.',
+        reason: isEn
+          ? 'Designed specifically for 7-person crews (4-3 or 3-4 rows) with zero wasted slots.'
+          : 'Thiết kế chuyên biệt cho nhóm đông 7 người (4-3 hoặc 3-4) giúp bố cục hài hòa, không bị thừa hoặc thiếu ô.',
       };
-      result.recommendationNote = 'Lựa chọn tối ưu cho nhóm 7 người hoặc nhóm đông.';
+      result.recommendationNote = isEn
+        ? 'Optimal pick for 7-person groups or large squads.'
+        : 'Lựa chọn tối ưu cho nhóm 7 người hoặc nhóm đông.';
     }
 
     return result;
@@ -114,18 +163,67 @@ export class PhotoboothKnowledgeService {
   /**
    * Sinh kịch bản Pose thông minh dựa trên tỷ lệ frame, số người và style
    */
-  generatePoseScript(ratio: string, memberCount: number, style: ChatPoseStyle = ChatPoseStyle.VUI_VE): {
+  generatePoseScript(
+    ratio: string,
+    memberCount: number,
+    style: ChatPoseStyle = ChatPoseStyle.VUI_VE,
+    lang: RequestLang = 'vi',
+  ): {
     title: string;
     overview: string;
     rounds: { roundNumber: number; description: string; shots: { shotNumber: number; poseName: string; instructions: string; tip: string }[] }[];
     generalTips: string[];
   } {
+    const isEn = lang === 'en';
     const isSingle = memberCount === 1;
-    const isGroup4 = memberCount >= 4;
 
     if (isSingle) {
+      if (isEn) {
+        return {
+          title: `Solo Pose Script — ${this.getStyleLabel(style, lang)}`,
+          overview:
+            'Focus on expressive facial angles, confident eye contact with the camera lens, and relaxed natural hand movements.',
+          rounds: [
+            {
+              roundNumber: 1,
+              description: 'Warm-up with your strongest angles (First 4 shots)',
+              shots: [
+                {
+                  shotNumber: 1,
+                  poseName: 'Elegant 45° Side Profile',
+                  instructions: 'Turn your face 45 degrees toward your best light side, look toward the lens, and give a soft smile.',
+                  tip: 'Slightly lower your chin for a sharper jawline.',
+                },
+                {
+                  shotNumber: 2,
+                  poseName: 'Soft Cheek / Hair Touch',
+                  instructions: 'Lightly touch your cheekbone or tuck hair behind your ear with a bright, natural smile.',
+                  tip: 'Keep fingers relaxed instead of pressing against your cheek.',
+                },
+                {
+                  shotNumber: 3,
+                  poseName: 'Playful Wink & K-Idol V-Sign',
+                  instructions: 'Give one-eye wink and hold a small V-sign close to your chin Korean-photobooth style.',
+                  tip: 'Keep the energy light and playful.',
+                },
+                {
+                  shotNumber: 4,
+                  poseName: 'Cheek Heart Finale',
+                  instructions: 'Cup one hand into a half-heart against your cheek and tilt your head gently.',
+                  tip: 'Blink naturally right before the countdown hits 1.',
+                },
+              ],
+            },
+          ],
+          generalTips: [
+            'Stand about 1.2m–1.5m from the camera for flattering framing.',
+            'Take a quick breath between the 5-second countdowns so your smile stays fresh.',
+          ],
+        };
+      }
+
       return {
-        title: `Kịch bản Chụp Đơn - Phong cách ${this.getStyleLabel(style)}`,
+        title: `Kịch bản Chụp Đơn - Phong cách ${this.getStyleLabel(style, lang)}`,
         overview: 'Tập trung vào biểu cảm khuôn mặt, ánh mắt nhìn thẳng vào ống kính và các chuyển động tay tự nhiên.',
         rounds: [
           {
@@ -149,8 +247,89 @@ export class PhotoboothKnowledgeService {
     // Nhóm 4 người hoặc nhiều hơn
     const is8Shots = ratio.includes('4x2') || ratio.includes('2x4') || ratio.includes('8');
 
+    if (isEn) {
+      return {
+        title: `Group of ${memberCount} Pose Script — Frame ${ratio} (${this.getStyleLabel(style, lang)})`,
+        overview: `For ${memberCount} people with Frame ${ratio}, height layering is key: 2 seated in front and the rest leaning slightly inward behind so everyone fits clearly in frame.`,
+        rounds: [
+          {
+            roundNumber: 1,
+            description: 'Round 1: Synchronized & Connected (First 4 shots)',
+            shots: [
+              {
+                shotNumber: 1,
+                poseName: 'Pyramid Formation (Classic Opening)',
+                instructions: 'Front pair leans shoulder-to-shoulder with bright smiles; back row rests chins or hands lightly on front shoulders.',
+                tip: 'Look directly at the camera lens rather than the preview monitor.',
+              },
+              {
+                shotNumber: 2,
+                poseName: style === ChatPoseStyle.NGHIEM_TUC ? 'Editorial Fashion Magazine' : 'Mixed Quirky Expressions',
+                instructions:
+                  style === ChatPoseStyle.NGHIEM_TUC
+                    ? 'Cool straight faces, folded arms or chin rests like a high-fashion magazine cover.'
+                    : 'Each friend picks a signature face: puffed cheeks, double finger-hearts, cheeky wink, and funny glasses pose.',
+                tip: 'Lock your pose 1 second before the flash triggers.',
+              },
+              {
+                shotNumber: 3,
+                poseName: 'Big Group Heart',
+                instructions: 'The two outer friends arch their arms into a giant outer heart while the center friends make mini finger-hearts.',
+                tip: 'Watch elbow angles so no one blocks their neighbor’s face.',
+              },
+              {
+                shotNumber: 4,
+                poseName: 'Candid Laugh Together',
+                instructions: 'Turn slightly toward each other and burst out laughing as if someone just told an inside joke.',
+                tip: 'Candid laughter shots are consistently the most memorable frame!',
+              },
+            ],
+          },
+          ...(is8Shots
+            ? [
+                {
+                  roundNumber: 2,
+                  description: 'Round 2: Swap Positions & Props (Shots 5–8)',
+                  shots: [
+                    {
+                      shotNumber: 5,
+                      poseName: 'Swap Spots',
+                      instructions: 'Back row steps to the front seats while the front row stands behind for instant variety.',
+                      tip: 'Switch spots quickly during the pause between rounds.',
+                    },
+                    {
+                      shotNumber: 6,
+                      poseName: 'Y2K Sunglasses & Headbands',
+                      instructions: 'Everyone puts on matching sunglasses, bunny headbands, or playful booth props.',
+                      tip: 'Strike bold Y2K or hip-hop "swag" poses together.',
+                    },
+                    {
+                      shotNumber: 7,
+                      poseName: 'Spotlight the Star',
+                      instructions: 'Everyone points or gazes dramatically toward one friend in the middle (birthday/VIP star).',
+                      tip: 'Creates an iconic celebratory centerpiece shot.',
+                    },
+                    {
+                      shotNumber: 8,
+                      poseName: 'Wave Goodbye & Full-Screen Hearts',
+                      instructions: 'All friends wave or high-five toward the lens with the biggest finale smiles.',
+                      tip: 'A joyful closing keepsake for the whole session.',
+                    },
+                  ],
+                },
+              ]
+            : []),
+        ],
+        generalTips: [
+          'Framing tip: Back-row friends should angle their shoulders ~20° inward to stay cleanly inside the slot.',
+          'Countdown leader: Assign 1 friend to call "3 - 2 - 1 Pose!" so everyone snaps on beat.',
+          'Lighting tip: Avoid hugging the extreme side edges so studio softbox lighting hits every face evenly.',
+        ],
+      };
+    }
+
     return {
-      title: `Kịch bản Chụp Nhóm ${memberCount} người - Frame ${ratio} (${this.getStyleLabel(style)})`,
+      title: `Kịch bản Chụp Nhóm ${memberCount} người - Frame ${ratio} (${this.getStyleLabel(style, lang)})`,
       overview: `Đối với nhóm ${memberCount} người và Frame ${ratio}, chìa khóa là phân tầng độ cao (Layering): 2 bạn ngồi ghế trước và 2 bạn đứng sau hơi nghiêng vai vào giữa để khung hình ấm cúng và không ai bị che khuất.`,
       rounds: [
         {
@@ -227,10 +406,85 @@ export class PhotoboothKnowledgeService {
   /**
    * Sinh gợi ý Caption theo chủ đề và mood
    */
-  generateCaptions(concept: string, mood: CaptionMood = CaptionMood.GEN_Z, memberCount = 4): {
+  generateCaptions(
+    concept: string,
+    mood: CaptionMood = CaptionMood.GEN_Z,
+    memberCount = 4,
+    lang: RequestLang = 'vi',
+  ): {
     captions: { title: string; text: string; hashtags: string[] }[];
   } {
+    const isEn = lang === 'en';
     const list: { title: string; text: string; hashtags: string[] }[] = [];
+
+    if (isEn) {
+      switch (mood) {
+        case CaptionMood.GEN_Z:
+          list.push(
+            {
+              title: 'Gen Z Main-Character Energy',
+              text: `Four frames, endless chaos, and peak memories with this crew 📸✨ #VibeCheck`,
+              hashtags: ['#photobooth', '#genz', '#besties', '#vibecheck', '#photostrip'],
+            },
+            {
+              title: 'Cute & Effortless Trend',
+              text: `Stepped into the booth for "just one strip" and walked out with core memories. 10/10 no notes! 💅💫`,
+              hashtags: ['#photostrip', '#cute', '#ootd', '#photoboothlife'],
+            },
+          );
+          break;
+        case CaptionMood.THA_THINH:
+          list.push(
+            {
+              title: 'Sweet Flirt',
+              text: `This strip has four frames, and every single one still leaves my heart saved for you. ❤️🎞️`,
+              hashtags: ['#couplegoals', '#photobooth', '#love', '#sweet'],
+            },
+            {
+              title: 'Weekend Booth Date',
+              text: `No fancy café needed—just a photobooth session with my favorite person. 🌸📸`,
+              hashtags: ['#couplegoals', '#dateidea', '#koreanphotobooth'],
+            },
+          );
+          break;
+        case CaptionMood.BAN_THAN:
+          list.push(
+            {
+              title: 'Besties Forever',
+              text: `Real best friends take 50 chaotic test shots just to frame the one cute photostrip in their wallet. 👯‍♀️💖`,
+              hashtags: ['#friendsforever', '#squadgoals', '#photostrip', '#memories'],
+            },
+            {
+              title: 'Unfiltered Squad Energy',
+              text: `Came for cute booth pics, left with comedy gold and zero regrets! 😂🎉`,
+              hashtags: ['#squad', '#bestfriends', '#funny', '#memories'],
+            },
+          );
+          break;
+        case CaptionMood.SONG_NGU:
+          list.push(
+            {
+              title: 'Bilingual Aesthetic',
+              text: `Collecting memories, one strip at a time. / Lưu giữ thanh xuân qua từng khung hình nhỏ. 🎞️✨`,
+              hashtags: ['#photoboothmemories', '#aesthetic', '#polaroidvibe', '#youth'],
+            },
+            {
+              title: 'Seoul Vibe',
+              text: `Life is like a photobooth: smiling through the countdown! / Cuộc sống như photobooth, cứ đếm ngược là phải tươi! 🌟📸`,
+              hashtags: ['#koreanphotobooth', '#lifourcuts', '#memories'],
+            },
+          );
+          break;
+        default:
+          list.push({
+            title: 'Golden Memories',
+            text: `The best moments are the ones frozen side by side—keeping these smiles for years to come. 🌸📸`,
+            hashtags: ['#photobooth', '#memories', '#goodtimes', '#happy'],
+          });
+      }
+
+      return { captions: list };
+    }
 
     switch (mood) {
       case CaptionMood.GEN_Z:
@@ -300,7 +554,19 @@ export class PhotoboothKnowledgeService {
     return { captions: list };
   }
 
-  private getStyleLabel(style: ChatPoseStyle): string {
+  private getStyleLabel(style: ChatPoseStyle, lang: RequestLang = 'vi'): string {
+    if (lang === 'en') {
+      const enMap: Record<ChatPoseStyle, string> = {
+        [ChatPoseStyle.VUI_VE]: 'Fun / Playful',
+        [ChatPoseStyle.NGHIEM_TUC]: 'Editorial / Cool & Serious',
+        [ChatPoseStyle.NANG_DONG]: 'Dynamic / High Energy',
+        [ChatPoseStyle.TINH_CAM]: 'Warm / Affectionate',
+        [ChatPoseStyle.GEN_Z]: 'Gen Z / K-Idol Trendy',
+        [ChatPoseStyle.COOL_NGAC]: 'Cool / Street Swag',
+      };
+      return enMap[style] || 'Fun / Playful';
+    }
+
     const map: Record<ChatPoseStyle, string> = {
       [ChatPoseStyle.VUI_VE]: 'Vui vẻ / Hài hước',
       [ChatPoseStyle.NGHIEM_TUC]: 'Nghiêm túc / Thần thái ngầu',

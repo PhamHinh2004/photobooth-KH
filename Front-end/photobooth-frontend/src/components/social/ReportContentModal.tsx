@@ -1,14 +1,7 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Input, message, Modal, Select } from 'antd';
 import { socialApi, type ContentReportReason, type ReportTargetType } from '../../api/social.api';
-
-const reasons: Array<{ value: ContentReportReason; label: string }> = [
-  { value: 'spam', label: 'Spam hoặc quảng cáo' },
-  { value: 'profanity', label: 'Tục tĩu hoặc xúc phạm' },
-  { value: 'abuse', label: 'Nội dung không phù hợp' },
-  { value: 'harassment', label: 'Quấy rối hoặc bắt nạt' },
-  { value: 'other', label: 'Lý do khác' },
-];
 
 export function ReportContentModal({
   open,
@@ -21,9 +14,18 @@ export function ReportContentModal({
   targetId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [reason, setReason] = useState<ContentReportReason>('spam');
   const [details, setDetails] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const reasons: Array<{ value: ContentReportReason; label: string }> = [
+    { value: 'spam', label: t('socialFull.reportReasonSpam') },
+    { value: 'profanity', label: t('socialFull.reportReasonProfanity') },
+    { value: 'abuse', label: t('socialFull.reportReasonAbuse') },
+    { value: 'harassment', label: t('socialFull.reportReasonHarassment') },
+    { value: 'other', label: t('socialFull.reportReasonOther') },
+  ];
 
   const submit = async () => {
     try {
@@ -39,7 +41,7 @@ export function ReportContentModal({
       onClose();
     } catch (error: any) {
       const errorMessage = error?.response?.data?.message;
-      message.error(Array.isArray(errorMessage) ? errorMessage.join(', ') : errorMessage || 'Không thể gửi báo cáo');
+      message.error(Array.isArray(errorMessage) ? errorMessage.join(', ') : errorMessage || t('socialFull.reportFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -47,24 +49,26 @@ export function ReportContentModal({
 
   return (
     <Modal
-      title={`Báo cáo ${targetType === 'post' ? 'bài viết' : 'bình luận'}`}
+      title={t('socialFull.reportModalTitle', {
+        target: targetType === 'post' ? t('socialFull.reportTargetPost') : t('socialFull.reportTargetComment'),
+      })}
       open={open}
       onCancel={onClose}
       onOk={submit}
-      okText="Gửi báo cáo"
-      cancelText="Hủy"
+      okText={t('socialFull.reportSubmitBtn')}
+      cancelText={t('socialFull.cancel')}
       confirmLoading={submitting}
       destroyOnHidden
     >
       <p className="mb-3 text-sm text-gray-500">
-        Báo cáo sẽ được gửi đến admin để xem xét. Nội dung không bị gỡ tự động chỉ vì có báo cáo.
+        {t('socialFull.reportNotice')}
       </p>
       <Select
         className="mb-3 w-full"
         value={reason}
         options={reasons}
         onChange={setReason}
-        aria-label="Lý do báo cáo"
+        aria-label={t('socialFull.reportReasonAria')}
       />
       <Input.TextArea
         value={details}
@@ -72,7 +76,7 @@ export function ReportContentModal({
         maxLength={500}
         showCount
         rows={3}
-        placeholder="Mô tả thêm nếu cần (không bắt buộc)"
+        placeholder={t('socialFull.reportDetailsPlaceholder')}
       />
     </Modal>
   );

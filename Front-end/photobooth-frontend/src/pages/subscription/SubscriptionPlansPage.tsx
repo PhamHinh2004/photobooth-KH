@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Modal, Spin, Tag, message } from 'antd'
@@ -21,16 +22,17 @@ import {
 } from '@/api/subscription.api'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
+import { formatCurrency, isEnglishLang, localizeSubscriptionPlan } from '@/i18n/backend-i18n'
 import { SubscriptionPaymentModal } from '@/components/subscription/SubscriptionPaymentModal'
 
 const TIER_RANK: Record<string, number> = { free: 0, plus: 1, pro: 2 }
 
-const STATUS_BADGE: Record<string, { label: string; color: string }> = {
-  active: { label: 'Đang hoạt động', color: 'green' },
-  pending_payment: { label: 'Chờ thanh toán', color: 'gold' },
-  superseded: { label: 'Đã nâng cấp', color: 'purple' },
-  expired: { label: 'Hết hạn', color: 'default' },
-  cancelled: { label: 'Đã hủy', color: 'red' },
+const STATUS_BADGE: Record<string, { labelKey: string; color: string }> = {
+  active: { labelKey: 'pricingFull.status.active', color: 'green' },
+  pending_payment: { labelKey: 'pricingFull.status.pending_payment', color: 'gold' },
+  superseded: { labelKey: 'pricingFull.status.superseded', color: 'purple' },
+  expired: { labelKey: 'pricingFull.status.expired', color: 'default' },
+  cancelled: { labelKey: 'pricingFull.status.cancelled', color: 'red' },
 }
 
 const generateIdemKey = () =>
@@ -39,6 +41,9 @@ const generateIdemKey = () =>
     : `sub_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
 
 export default function SubscriptionPlansPage() {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
+  const dateLocale = isEn ? 'en-US' : 'vi-VN'
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuthStore()
   const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
@@ -73,7 +78,7 @@ export default function SubscriptionPlansPage() {
       setPlans(plansData)
       setOverview(myData)
     } catch {
-      message.error('Không thể tải danh sách gói thành viên')
+      message.error(t('pricingFull.toast.loadError'))
     } finally {
       setLoading(false)
     }
@@ -85,7 +90,7 @@ export default function SubscriptionPlansPage() {
 
   const handleSelectPlan = async (plan: SubscriptionPlan) => {
     if (!isAuthenticated) {
-      message.info('Vui lòng đăng nhập để đăng ký gói thành viên')
+      message.info(t('pricingFull.toast.loginRequired'))
       navigate('/login')
       return
     }
@@ -98,7 +103,7 @@ export default function SubscriptionPlansPage() {
       setQuote(q)
     } catch (err: any) {
       setSelectedPlan(null)
-      message.warning(err?.response?.data?.message || 'Không thể chọn gói này ở thời điểm hiện tại')
+      message.warning(err?.response?.data?.message || t('pricingFull.toast.selectError'))
     } finally {
       setQuoteLoading(false)
     }
@@ -132,11 +137,11 @@ export default function SubscriptionPlansPage() {
       if (status === 409) {
         message.warning(
           err?.response?.data?.message ||
-            'Yêu cầu thanh toán đang được xử lý bởi khóa phân tán Redis, vui lòng đợi giây lát.',
+            t('pricingFull.toast.lockConflict'),
         )
       } else {
         delete idempotencyMapRef.current[selectedPlan.id]
-        message.error(err?.response?.data?.message || 'Khởi tạo giao dịch thanh toán thất bại')
+        message.error(err?.response?.data?.message || t('pricingFull.toast.checkoutError'))
       }
     } finally {
       setCheckingOut(false)
@@ -145,21 +150,21 @@ export default function SubscriptionPlansPage() {
 
   const handleCancelRenewal = () => {
     Modal.confirm({
-      title: 'Hủy gia hạn gói thành viên?',
+      title: t('pricingFull.cancelConfirm.title'),
       icon: <ExclamationCircleOutlined />,
       content:
-        'Bạn vẫn giữ nguyên toàn bộ đặc quyền Plus/Pro cho đến hết ngày cuối cùng của chu kỳ đã thanh toán.',
-      okText: 'Xác nhận hủy gia hạn',
+        t('pricingFull.cancelConfirm.content'),
+      okText: t('pricingFull.cancelConfirm.okText'),
       okButtonProps: { danger: true },
-      cancelText: 'Giữ lại gói',
+      cancelText: t('pricingFull.cancelConfirm.cancelText'),
       onOk: async () => {
         try {
           setLifecycleLoading(true)
-          await subscriptionApi.cancelAtPeriodEnd('Người dùng hủy gia hạn cuối kỳ trên web')
-          message.success('Đã ghi nhận hủy gia hạn. Quyền lợi của bạn vẫn giữ đến hết chu kỳ!')
+          await subscriptionApi.cancelAtPeriodEnd(t('pricingFull.cancelConfirm.reason'))
+          message.success(t('pricingFull.toast.cancelSuccess'))
           await loadData(true)
         } catch (err: any) {
-          message.error(err?.response?.data?.message || 'Không thể hủy gói')
+          message.error(err?.response?.data?.message || t('pricingFull.toast.cancelError'))
         } finally {
           setLifecycleLoading(false)
         }
@@ -171,10 +176,10 @@ export default function SubscriptionPlansPage() {
     try {
       setLifecycleLoading(true)
       await subscriptionApi.resumeSubscription()
-      message.success('Đã khôi phục gói thành viên thành công!')
+      message.success(t('pricingFull.toast.reactivateSuccess'))
       await loadData(true)
     } catch (err: any) {
-      message.error(err?.response?.data?.message || 'Không thể khôi phục gói')
+      message.error(err?.response?.data?.message || t('pricingFull.toast.reactivateError'))
     } finally {
       setLifecycleLoading(false)
     }
@@ -193,12 +198,13 @@ export default function SubscriptionPlansPage() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 pt-24">
         <Spin size="large" />
-        <p className="text-sm text-slate-500 font-medium">Đang tải thông tin gói thành viên...</p>
+        <p className="text-sm text-slate-500 font-medium">{t('pricingFull.loading')}</p>
       </div>
     )
   }
 
-  const renderPlanCard = (plan: SubscriptionPlan) => {
+  const renderPlanCard = (rawPlan: SubscriptionPlan) => {
+    const plan = localizeSubscriptionPlan(rawPlan, isEn)
     const isPro = plan.tier === 'pro'
     const isCurrentTier = currentTier === plan.tier
     const isDowngradeBlocked = (TIER_RANK[plan.tier] ?? 0) < (TIER_RANK[currentTier] ?? 0)
@@ -216,7 +222,7 @@ export default function SubscriptionPlansPage() {
       >
         {isPro && (
           <div className="absolute -top-3.5 right-6 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-950 shadow-md">
-            <CrownOutlined /> VIP ĐẶC QUYỀN
+            <CrownOutlined /> {t('pricingFull.card.vipBadge')}
           </div>
         )}
 
@@ -227,11 +233,11 @@ export default function SubscriptionPlansPage() {
                 isPro ? 'bg-amber-400/20 text-amber-300' : 'bg-fuchsia-100 text-fuchsia-700'
               }`}
             >
-              {plan.tier.toUpperCase()} • {plan.duration_days} NGÀY
+              {t('pricingFull.card.tierDays', { tier: plan.tier.toUpperCase(), days: plan.duration_days })}
             </span>
             {isCurrentTier && (
               <Tag color="green" className="!m-0 !rounded-full !font-bold">
-                Đang sử dụng
+                {t('pricingFull.card.inUse')}
               </Tag>
             )}
           </div>
@@ -246,16 +252,20 @@ export default function SubscriptionPlansPage() {
           <div className="mb-6">
             <div className="flex items-baseline gap-1.5">
               <span className="text-3xl font-black font-mono tracking-tight">
-                {Number(plan.price).toLocaleString('vi-VN')}đ
+                {formatCurrency(plan.price, isEn)}
               </span>
               <span className={`text-xs ${isPro ? 'text-slate-400' : 'text-slate-500'}`}>
-                / {plan.duration_days} ngày
+                {t('pricingFull.card.perDays', { days: plan.duration_days })}
               </span>
             </div>
             <div
               className={`text-[11px] mt-1 ${isPro ? 'text-amber-300/90' : 'text-fuchsia-600 font-semibold'}`}
             >
-              Chỉ ~{Math.round(Number(plan.price) / plan.duration_days).toLocaleString('vi-VN')}đ / ngày
+              {t('pricingFull.card.dailyRate', {
+                price: new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN').format(
+                  Math.round(Number(plan.price) / plan.duration_days)
+                ),
+              })}
             </div>
           </div>
 
@@ -290,12 +300,12 @@ export default function SubscriptionPlansPage() {
           }`}
         >
           {isDowngradeBlocked
-            ? 'Đang ở hạng Pro cao hơn'
+            ? t('pricingFull.card.higherProBtn')
             : isUpgrade
-              ? 'Nâng cấp ngay (Khấu trừ gói cũ)'
+              ? t('pricingFull.card.upgradeBtn')
               : isCurrentTier
-                ? 'Gia hạn cộng dồn ngày'
-                : `Đăng ký ${plan.tier.toUpperCase()}`}
+                ? t('pricingFull.card.extendBtn')
+                : t('pricingFull.card.subscribeBtn', { tier: plan.tier.toUpperCase() })}
         </Button>
       </div>
     )
@@ -312,14 +322,14 @@ export default function SubscriptionPlansPage() {
           <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
             <div className="max-w-2xl space-y-3">
               <div className="inline-flex items-center gap-2 rounded-full bg-fuchsia-50 border border-fuchsia-200 px-3.5 py-1 text-xs font-bold text-fuchsia-700">
-                <CrownOutlined /> KH BOOTH MEMBERSHIP • PLUS & PRO
+                <CrownOutlined /> {t('pricing.badge')}
               </div>
               <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
-                Mở Khóa Toàn Bộ Kho Frame Độc Quyền & Đặc Quyền VIP
+                {t('pricing.heroTitle')}
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Nâng cấp linh hoạt từ Pass 7 ngày đến gói Pro Năm. Hỗ trợ tự động{' '}
-                <b>cộng dồn thời hạn</b> khi gia hạn và <b>khấu trừ tiền dư (Proration)</b> khi nâng cấp từ Plus lên Pro giữa kỳ.
+                {t('pricing.heroDescPrefix')}{' '}
+                <b>{t('pricing.heroDescAccumulate')}</b> {t('pricing.heroDescMiddle')} <b>{t('pricing.heroDescProration')}</b> {t('pricing.heroDescSuffix')}
               </p>
             </div>
 
@@ -327,7 +337,7 @@ export default function SubscriptionPlansPage() {
             <div className="rounded-2xl bg-slate-900 text-white p-5 min-w-[290px] shadow-lg space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs text-slate-400 uppercase tracking-wider font-bold">
-                  Hạng hiện tại của bạn
+                  {t('pricing.currentTierLabel')}
                 </span>
                 <Tag
                   color={currentTier === 'pro' ? 'gold' : currentTier === 'plus' ? 'magenta' : 'default'}
@@ -338,23 +348,25 @@ export default function SubscriptionPlansPage() {
               </div>
               {activeSub ? (
                 <>
-                  <div className="text-base font-bold text-white">{activeSub.plan?.name}</div>
+                  <div className="text-base font-bold text-white">
+                    {activeSub.plan ? localizeSubscriptionPlan(activeSub.plan, isEn).name : ''}
+                  </div>
                   <div className="flex items-center gap-2 text-xs text-slate-300">
                     <CalendarOutlined />
                     <span>
-                      Hết hạn:{' '}
+                      {t('pricingFull.banner.expiresLabel')}{' '}
                       <b>
                         {activeSub.current_period_end
-                          ? new Date(activeSub.current_period_end).toLocaleDateString('vi-VN')
+                          ? new Date(activeSub.current_period_end).toLocaleDateString(dateLocale)
                           : '—'}
                       </b>{' '}
-                      (còn {overview?.remaining_days ?? 0} ngày)
+                      {t('pricingFull.banner.remainingDays', { days: overview?.remaining_days ?? 0 })}
                     </span>
                   </div>
                   {activeSub.cancel_at_period_end ? (
                     <div className="space-y-2 pt-1">
                       <div className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-400/30 rounded-lg px-2.5 py-1.5">
-                        Đã bật hủy gia hạn cuối kỳ. Quyền lợi vẫn được giữ tới hết hạn.
+                        {t('pricing.cancelNotice')}
                       </div>
                       <Button
                         size="small"
@@ -364,7 +376,7 @@ export default function SubscriptionPlansPage() {
                         onClick={handleResume}
                         className="!bg-emerald-500 !text-white !border-none !font-bold"
                       >
-                        Khôi phục gia hạn gói
+                        {t('pricingFull.banner.reactivateBtn')}
                       </Button>
                     </div>
                   ) : (
@@ -376,13 +388,13 @@ export default function SubscriptionPlansPage() {
                       loading={lifecycleLoading}
                       onClick={handleCancelRenewal}
                     >
-                      Hủy gia hạn cuối kỳ
+                      {t('pricingFull.banner.cancelRenewalBtn')}
                     </Button>
                   )}
                 </>
               ) : (
                 <div className="text-xs text-slate-300 leading-relaxed">
-                  Bạn đang dùng gói <b>Free</b>. Nâng cấp để chụp không giới hạn các Frame Plus/Pro và nhận giảm giá sự kiện.
+                  {t('pricingFull.banner.freePrefix')}<b>Free</b>{t('pricingFull.banner.freeSuffix')}
                 </div>
               )}
             </div>
@@ -395,7 +407,7 @@ export default function SubscriptionPlansPage() {
             <section className="space-y-4">
               <div className="flex items-center gap-2">
                 <StarFilled className="text-fuchsia-600 text-lg" />
-                <h2 className="text-xl font-extrabold text-slate-900 m-0">Gói KH Plus</h2>
+                <h2 className="text-xl font-extrabold text-slate-900 m-0">{t('pricingFull.sections.plusTitle')}</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {groupedPlans.plus.map(renderPlanCard)}
@@ -408,7 +420,7 @@ export default function SubscriptionPlansPage() {
               <div className="flex items-center gap-2">
                 <CrownOutlined className="text-amber-500 text-lg" />
                 <h2 className="text-xl font-extrabold text-slate-900 m-0">
-                  Gói KH Pro (Kèm ưu đãi Đặt lịch Sự kiện)
+                  {t('pricingFull.sections.proTitle')}
                 </h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -422,45 +434,44 @@ export default function SubscriptionPlansPage() {
         {isAuthenticated && overview && overview.history.length > 0 && (
           <div className="rounded-3xl bg-white border border-slate-200 p-6 shadow-sm space-y-4">
             <h3 className="text-lg font-extrabold text-slate-900 m-0">
-              Lịch sử đăng ký & gia hạn của tôi
+              {t('pricing.historyTitle')}
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500 uppercase">
-                    <th className="py-2.5 pr-4">Gói</th>
-                    <th className="py-2.5 pr-4">Hạng</th>
-                    <th className="py-2.5 pr-4">Trạng thái</th>
-                    <th className="py-2.5 pr-4">Thời hạn hiệu lực</th>
-                    <th className="py-2.5">Ngày tạo</th>
+                    <th className="py-2.5 pr-4">{t('pricing.colPlan')}</th>
+                    <th className="py-2.5 pr-4">{t('pricing.colTier')}</th>
+                    <th className="py-2.5 pr-4">{t('pricing.colStatus')}</th>
+                    <th className="py-2.5 pr-4">{t('pricing.colPeriod')}</th>
+                    <th className="py-2.5">{t('pricing.colCreated')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {overview.history.map((item) => {
-                    const st = STATUS_BADGE[item.status] || {
-                      label: item.status,
-                      color: 'default',
-                    }
+                    const st = STATUS_BADGE[item.status]
+                    const statusLabel = st ? t(st.labelKey) : item.status
+                    const statusColor = st ? st.color : 'default'
                     return (
                       <tr key={item.id}>
                         <td className="py-3 pr-4 font-bold text-slate-800">
-                          {item.plan?.name || item.plan_id}
+                          {item.plan ? localizeSubscriptionPlan(item.plan, isEn).name : item.plan_id}
                         </td>
                         <td className="py-3 pr-4 uppercase font-bold text-fuchsia-700">
                           {item.tier}
                         </td>
                         <td className="py-3 pr-4">
-                          <Tag color={st.color}>{st.label}</Tag>
+                          <Tag color={statusColor}>{statusLabel}</Tag>
                         </td>
                         <td className="py-3 pr-4 text-slate-600">
                           {item.current_period_start && item.current_period_end
-                            ? `${new Date(item.current_period_start).toLocaleDateString('vi-VN')} → ${new Date(
+                            ? `${new Date(item.current_period_start).toLocaleDateString(dateLocale)} → ${new Date(
                                 item.current_period_end,
-                              ).toLocaleDateString('vi-VN')}`
+                              ).toLocaleDateString(dateLocale)}`
                             : '—'}
                         </td>
                         <td className="py-3 text-slate-500">
-                          {new Date(item.created_at).toLocaleString('vi-VN')}
+                          {new Date(item.created_at).toLocaleString(dateLocale)}
                         </td>
                       </tr>
                     )
@@ -483,7 +494,9 @@ export default function SubscriptionPlansPage() {
         width={480}
         title={
           <span className="font-bold text-base">
-            Xác nhận đăng ký {selectedPlan?.name}
+            {t('pricingFull.quoteModal.title', {
+              planName: selectedPlan ? localizeSubscriptionPlan(selectedPlan, isEn).name : '',
+            })}
           </span>
         }
       >
@@ -491,50 +504,50 @@ export default function SubscriptionPlansPage() {
           <div className="py-10 flex flex-col items-center gap-3">
             <Spin />
             <span className="text-xs text-slate-500">
-              Đang tính toán khấu trừ Proration & thời hạn...
+              {t('pricingFull.quoteModal.calculating')}
             </span>
           </div>
         ) : quote ? (
           <div className="space-y-4 pt-2">
             <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-500">Chế độ áp dụng</span>
+                <span className="text-slate-500">{t('pricingFull.quoteModal.modeLabel')}</span>
                 <Tag color={quote.mode === 'UPGRADE' ? 'gold' : quote.mode === 'EXTEND' ? 'purple' : 'blue'}>
                   {quote.mode === 'UPGRADE'
-                    ? 'Nâng cấp giữa kỳ (Proration)'
+                    ? t('pricingFull.quoteModal.modeUpgrade')
                     : quote.mode === 'EXTEND'
-                      ? 'Gia hạn cộng dồn ngày'
-                      : 'Đăng ký mới'}
+                      ? t('pricingFull.quoteModal.modeExtend')
+                      : t('pricingFull.quoteModal.modeNew')}
                 </Tag>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Đơn giá gói</span>
+                <span className="text-slate-500">{t('pricingFull.quoteModal.basePriceLabel')}</span>
                 <span className="font-mono font-bold text-slate-800">
-                  {quote.base_price.toLocaleString('vi-VN')}đ
+                  {formatCurrency(quote.base_price, isEn)}
                 </span>
               </div>
               {quote.prorated_credit > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold">
-                  <span>Khấu trừ gói cũ ({quote.unused_days} ngày chưa dùng)</span>
-                  <span className="font-mono">-{quote.prorated_credit.toLocaleString('vi-VN')}đ</span>
+                  <span>{t('pricingFull.quoteModal.prorationLabel', { days: quote.unused_days })}</span>
+                  <span className="font-mono">-{formatCurrency(quote.prorated_credit, isEn)}</span>
                 </div>
               )}
               {quote.mode === 'EXTEND' && quote.unused_days > 0 && (
                 <div className="flex justify-between text-purple-700 font-semibold">
-                  <span>Cộng dồn số ngày còn lại</span>
-                  <span>+{quote.unused_days} ngày</span>
+                  <span>{t('pricingFull.quoteModal.accumulateLabel')}</span>
+                  <span>{t('pricingFull.quoteModal.accumulateVal', { days: quote.unused_days })}</span>
                 </div>
               )}
               <div className="flex justify-between">
-                <span className="text-slate-500">Hạn sử dụng mới dự kiến</span>
+                <span className="text-slate-500">{t('pricingFull.quoteModal.newExpiryLabel')}</span>
                 <span className="font-bold text-slate-900">
-                  {new Date(quote.estimated_period_end).toLocaleDateString('vi-VN')}
+                  {new Date(quote.estimated_period_end).toLocaleDateString(dateLocale)}
                 </span>
               </div>
               <div className="border-t border-slate-200 pt-2.5 flex justify-between items-center">
-                <span className="text-sm font-bold text-slate-900">Tổng thanh toán</span>
+                <span className="text-sm font-bold text-slate-900">{t('pricingFull.quoteModal.totalLabel')}</span>
                 <span className="text-xl font-black font-mono text-fuchsia-600">
-                  {quote.payable_amount.toLocaleString('vi-VN')}đ
+                  {formatCurrency(quote.payable_amount, isEn)}
                 </span>
               </div>
             </div>
@@ -542,7 +555,7 @@ export default function SubscriptionPlansPage() {
             <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] text-emerald-800 flex items-center gap-2">
               <SafetyCertificateOutlined className="text-emerald-600 text-sm" />
               <span>
-                Bảo vệ bởi <b>Redis Distributed Lock & Idempotency-Key</b> chống trừ tiền 2 lần khi bấm đúp.
+                {t('pricingFull.quoteModal.lockNotePrefix')}<b>Redis Distributed Lock & Idempotency-Key</b>{t('pricingFull.quoteModal.lockNoteSuffix')}
               </span>
             </div>
 
@@ -555,8 +568,8 @@ export default function SubscriptionPlansPage() {
               className="!h-11 !rounded-xl !bg-gradient-to-r !from-fuchsia-600 !to-purple-600 !border-none !font-bold"
             >
               {quote.payment_provider === 'zalopay'
-                ? 'Tiến hành thanh toán ZaloPay'
-                : 'Tiến hành thanh toán VietQR (SePay)'}
+                ? t('pricingFull.quoteModal.proceedZaloBtn')
+                : t('pricingFull.quoteModal.proceedSepayBtn')}
             </Button>
           </div>
         ) : null}

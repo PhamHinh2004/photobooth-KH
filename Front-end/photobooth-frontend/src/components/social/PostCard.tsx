@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { MessageCircle } from 'lucide-react';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
@@ -63,10 +64,10 @@ interface CommentData {
 }
 
 /** Cấu hình badge theo hạng */
-const TOP_BADGES: Record<number, { emoji: string; label: string; gradient: string; glow: string; border: string; textColor: string }> = {
+const TOP_BADGES: Record<number, { emoji: string; labelKey: string; gradient: string; glow: string; border: string; textColor: string }> = {
   1: {
     emoji: '👑',
-    label: '#1 XU HƯỚNG',
+    labelKey: 'socialFull.trendingRank1',
     gradient: 'linear-gradient(135deg, #f59e0b 0%, #fbbf24 40%, #f59e0b 100%)',
     glow: '0 0 20px rgba(251,191,36,0.6), 0 0 40px rgba(251,191,36,0.3)',
     border: 'border-amber-400',
@@ -74,7 +75,7 @@ const TOP_BADGES: Record<number, { emoji: string; label: string; gradient: strin
   },
   2: {
     emoji: '🥈',
-    label: '#2 XU HƯỚNG',
+    labelKey: 'socialFull.trendingRank2',
     gradient: 'linear-gradient(135deg, #94a3b8 0%, #cbd5e1 40%, #94a3b8 100%)',
     glow: '0 0 18px rgba(148,163,184,0.55), 0 0 36px rgba(148,163,184,0.25)',
     border: 'border-slate-400',
@@ -82,7 +83,7 @@ const TOP_BADGES: Record<number, { emoji: string; label: string; gradient: strin
   },
   3: {
     emoji: '🥉',
-    label: '#3 XU HƯỚNG',
+    labelKey: 'socialFull.trendingRank3',
     gradient: 'linear-gradient(135deg, #cd7c3a 0%, #e8a96a 40%, #cd7c3a 100%)',
     glow: '0 0 18px rgba(205,124,58,0.55), 0 0 36px rgba(205,124,58,0.25)',
     border: 'border-orange-400',
@@ -91,6 +92,7 @@ const TOP_BADGES: Record<number, { emoji: string; label: string; gradient: strin
 };
 
 function TrendingBadgeTop3({ rank }: { rank: 1 | 2 | 3 }) {
+  const { t } = useTranslation();
   const cfg = TOP_BADGES[rank];
   return (
     <div
@@ -99,7 +101,7 @@ function TrendingBadgeTop3({ rank }: { rank: 1 | 2 | 3 }) {
     >
       <span className="text-base leading-none">{cfg.emoji}</span>
       <span className="text-[11px] font-black tracking-wider" style={{ color: cfg.textColor }}>
-        {cfg.label}
+        {t(cfg.labelKey)}
       </span>
     </div>
   );
@@ -161,6 +163,7 @@ function CardWrapper({ rank, children }: { rank?: number | null; children: React
 }
 
 export function PostCard({ post, hideApplyButton }: PostCardProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { savedPostIds } = useSocialStore();
   
@@ -228,16 +231,16 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
     
     if (diffDays === 0) {
       const diffMinutes = Math.floor(diffTime / (1000 * 60));
-      if (diffMinutes < 1) return 'mới';
-      if (diffMinutes < 60) return `${diffMinutes} phút trước`;
+      if (diffMinutes < 1) return t('socialFull.timeJustNow');
+      if (diffMinutes < 60) return t('socialFull.timeMinutesAgo', { count: diffMinutes });
       const diffHours = Math.floor(diffMinutes / 60);
-      return `${diffHours} giờ trước`;
+      return t('socialFull.timeHoursAgo', { count: diffHours });
     }
     
-    return `${diffDays} ngày trước`;
+    return t('socialFull.timeDaysAgo', { count: diffDays });
   };
 
-  const fullName = post.account?.customer?.fullName || post.account?.customer?.full_name || post.account?.full_name || post.account?.username || 'Người dùng ẩn danh';
+  const fullName = post.account?.customer?.fullName || post.account?.customer?.full_name || post.account?.full_name || post.account?.username || t('socialFull.anonymousUser');
   const avatarUrl = post.account?.customer?.image || post.account?.avatarUrl || post.account?.avatar_url;
   const frameName = post.session?.photo?.frame?.name;
   const isGroupCapture = post.session?.session_type === 'group';
@@ -293,11 +296,11 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${isGroupCapture ? 'bg-pink-100 text-pink-700' : 'bg-sky-100 text-sky-700'}`}>
-              {isGroupCapture ? 'Chụp Nhóm' : 'Chụp Đơn'}
+              {isGroupCapture ? t('socialFull.groupCapture') : t('socialFull.soloCapture')}
             </span>
             {isGroupCapture && (
-              <span className="max-w-32 truncate text-[11px] font-medium text-zinc-500" title={groupName || 'Phòng nhóm'}>
-                {groupName || 'Phòng nhóm'}
+              <span className="max-w-32 truncate text-[11px] font-medium text-zinc-500" title={groupName || t('socialFull.groupRoomFallback')}>
+                {groupName || t('socialFull.groupRoomFallback')}
               </span>
             )}
           </div>
@@ -308,7 +311,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
       <Link to={`/reviews/${post.id}`} className="block relative aspect-[4/5] overflow-hidden group bg-zinc-100 mx-4 rounded-xl">
         <img 
           src={post.cover_image_url || 'https://via.placeholder.com/400x500'} 
-          alt={post.caption || 'Hình ảnh từ KH BOOTH'} 
+          alt={post.caption || t('socialFull.photoAltFallback')} 
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" 
         />
         {/* Ranking ribbon trên ảnh (bổ sung dải bottom nếu Top 1-3) */}
@@ -324,7 +327,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
               color: rank === 2 ? '#1e293b' : '#fff',
             }}
           >
-            {rank === 1 ? '✨ BÀI ĐĂNG HOT NHẤT TUẦN ✨' : rank === 2 ? '🥈 TOP 2 XU HƯỚNG' : '🥉 TOP 3 XU HƯỚNG'}
+            {rank === 1 ? t('socialFull.ribbonRank1') : rank === 2 ? t('socialFull.ribbonRank2') : t('socialFull.ribbonRank3')}
           </div>
         )}
       </Link>
@@ -349,7 +352,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); setShowComments(!showComments); }}
               className={`flex items-center gap-1 text-[12px] font-bold px-3 py-1.5 rounded transition-colors ${showComments ? 'bg-blue-100 text-blue-700' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`}
             >
-              <MessageCircle size={14} /> {post.comments_count ?? 0} Bình luận
+              <MessageCircle size={14} /> {t('socialFull.commentsCountLabel', { count: post.comments_count ?? 0 })}
             </button>
             <SaveButton postId={post.id} initialSaved={isSaved} initialCount={post.saves_count ?? 0} />
           </div>
@@ -359,10 +362,10 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
         {showComments && (
           <div className="mt-4 pt-4 border-t border-zinc-100">
             {loadingComments ? (
-              <div className="text-[13px] text-zinc-400 text-center py-3">Đang tải bình luận...</div>
+              <div className="text-[13px] text-zinc-400 text-center py-3">{t('socialFull.loadingComments')}</div>
             ) : comments.length === 0 ? (
               <div className="text-[13px] text-zinc-500 text-center py-2 italic bg-zinc-50 rounded-lg">
-                Chưa có bình luận nào. Hãy là người đầu tiên bình luận!
+                {t('socialFull.noCommentsYet')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -374,7 +377,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
                     to={`/reviews/${post.id}`} 
                     className="block text-center text-blue-500 text-[13px] hover:underline py-2 bg-blue-50/50 rounded-lg transition-colors hover:bg-blue-50"
                   >
-                    Xem tất cả {post.comments_count} bình luận
+                    {t('socialFull.viewAllComments', { count: post.comments_count })}
                   </Link>
                 )}
               </div>
@@ -392,7 +395,7 @@ export function PostCard({ post, hideApplyButton }: PostCardProps) {
             disabled={applying}
             className="w-full mt-4 py-3 rounded-xl bg-[#0f627a] hover:bg-[#0c4e62] disabled:opacity-70 disabled:cursor-wait text-white text-[14px] font-bold shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
           >
-            {applying ? 'Đang Xử Lý...' : 'Áp Dụng Frame Này Ngay'}
+            {applying ? t('socialFull.applyingFrame') : t('socialFull.applyFrameNow')}
             {!applying && (
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />

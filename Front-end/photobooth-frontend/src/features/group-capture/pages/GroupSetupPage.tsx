@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { Button, Input, Typography } from 'antd';
@@ -18,6 +19,7 @@ const participantCounts = [2, 3, 4, 5, 6, 7, 8];
 const lobbyTimes = [2, 2.5, 3];
 
 export default function GroupSetupPage() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { draft, setDraft } = useGroupCaptureStore();
   const layoutSuggestions = getGroupFrameLayouts(draft.maxParticipants);
@@ -42,11 +44,11 @@ export default function GroupSetupPage() {
           style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
         >
           <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
-            Bước 1: Thiết lập phòng chụp nhóm
+            {t('groupCapture.setup.title')}
           </span>
         </h1>
         <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
-          Tạo không gian chụp chung, chọn số người và thời gian chờ trước khi chọn khung hình.
+          {t('groupCapture.setup.description')}
         </p>
       </header>
 
@@ -65,20 +67,24 @@ export default function GroupSetupPage() {
             <div>
               <label htmlFor="group-room-name" className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">1</span>
-                Tên phòng chụp
+                {t('groupCapture.setup.roomNameLabel')}
               </label>
               <Input
                 id="group-room-name"
                 size="large"
                 value={draft.name}
                 onChange={(event) => setDraft({ name: event.target.value })}
-                placeholder="Ví dụ: Hội Bạn Thân"
+                placeholder={t('groupCapture.setup.roomNamePlaceholder')}
                 maxLength={40}
                 showCount
                 className="!rounded-lg"
               />
-              <div className="mt-2 flex flex-wrap gap-2" aria-label="Gợi ý tên phòng">
-                {['Hội bạn thân', 'Team cuối tuần', 'Ngày kỷ niệm'].map((name) => (
+              <div className="mt-2 flex flex-wrap gap-2" aria-label={t('groupCapture.setup.namePresetsAria')}>
+                {[
+                  t('groupCapture.setup.namePresets.besties'),
+                  t('groupCapture.setup.namePresets.weekend'),
+                  t('groupCapture.setup.namePresets.anniversary'),
+                ].map((name) => (
                   <button
                     key={name}
                     type="button"
@@ -95,9 +101,9 @@ export default function GroupSetupPage() {
               <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
                 <label className="flex items-center gap-2 text-sm font-semibold text-slate-800">
                   <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">2</span>
-                  Số lượng thành viên
+                  {t('groupCapture.setup.memberCountLabel')}
                 </label>
-                <Text type="secondary" className="text-xs">Hỗ trợ từ 2 đến 8 người</Text>
+                <Text type="secondary" className="text-xs">{t('groupCapture.setup.memberCountHint')}</Text>
               </div>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
                 {participantCounts.map((count) => {
@@ -111,21 +117,21 @@ export default function GroupSetupPage() {
                       className={`flex min-h-[66px] flex-col items-center justify-center rounded-lg border transition ${isSelected ? 'border-fuchsia-400 bg-fuchsia-50 text-fuchsia-700 shadow-[0_4px_14px_rgba(217,70,239,0.12)]' : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'}`}
                     >
                       <span className="text-lg font-bold leading-5">{count}</span>
-                      <span className="mt-1 text-[10px]">Người</span>
+                      <span className="mt-1 text-[10px]">{t('groupCapture.setup.personUnit')}</span>
                     </button>
                   );
                 })}
               </div>
               <div className="mt-3 flex gap-3 rounded-xl border border-sky-100 bg-sky-50/80 p-3 text-sm text-sky-900">
                 <BulbOutlined className="mt-0.5 shrink-0 text-base text-sky-600" />
-                <span>Với nhóm {draft.maxParticipants} người, bạn sẽ thấy các khung phù hợp ở bước tiếp theo.</span>
+                <span>{t('groupCapture.setup.layoutTip', { count: draft.maxParticipants })}</span>
               </div>
             </div>
 
             <div>
               <label className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">3</span>
-                Thời gian chờ phòng
+                {t('groupCapture.setup.lobbyTimeLabel')}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {lobbyTimes.map((minutes) => {
@@ -138,22 +144,22 @@ export default function GroupSetupPage() {
                       onClick={() => setDraft({ lobbyMinutes: minutes })}
                       className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-medium transition ${isSelected ? 'border-fuchsia-400 bg-fuchsia-50 text-fuchsia-700' : 'border-slate-200 bg-white text-slate-600 hover:border-sky-300'}`}
                     >
-                      <ClockCircleOutlined /> {minutes} phút
+                      <ClockCircleOutlined /> {t('groupCapture.setup.minutesValue', { minutes })}
                     </button>
                   );
                 })}
               </div>
               <Text type="secondary" className="mt-2 block text-xs">
-                Đồng hồ bắt đầu khi thành viên thứ hai vào phòng.
+                {t('groupCapture.setup.lobbyTimeHint')}
               </Text>
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate('/')} className="self-start">
-                Quay lại trang chủ
+                {t('groupCapture.setup.backHomeBtn')}
               </Button>
               <Button type="primary" size="large" onClick={handleNext} className="!h-11 !rounded-lg !bg-sky-700 !px-5 hover:!bg-sky-800">
-                Tiếp tục: chọn khung <ArrowRightOutlined />
+                {t('groupCapture.setup.continueBtn')} <ArrowRightOutlined />
               </Button>
             </div>
           </div>
@@ -163,8 +169,13 @@ export default function GroupSetupPage() {
           <section className="overflow-hidden rounded-2xl border border-white bg-white/85 shadow-[0_16px_42px_rgba(33,44,65,0.1)]">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Mô phỏng phòng chờ</h2>
-                <p className="mt-1 text-xs text-slate-500">{draft.name || 'Phòng mới'} · {draft.maxParticipants} vị trí</p>
+                <h2 className="text-sm font-bold text-slate-900">{t('groupCapture.setup.previewTitle')}</h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {t('groupCapture.setup.previewMeta', {
+                    name: draft.name || t('groupCapture.setup.defaultNewRoom'),
+                    count: draft.maxParticipants,
+                  })}
+                </p>
               </div>
               <span className="rounded-md bg-fuchsia-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-fuchsia-700">Preview</span>
             </div>
@@ -174,29 +185,40 @@ export default function GroupSetupPage() {
                   <span className={`mb-2 grid h-9 w-9 place-items-center rounded-full ${index === 0 ? 'bg-sky-100' : 'bg-white'}`}>
                     {index === 0 ? <CameraOutlined /> : <UserOutlined />}
                   </span>
-                  <span className="max-w-full truncate px-2 text-xs font-semibold">{index === 0 ? 'Bạn (Chủ phòng)' : `Bạn bè #${index + 1}`}</span>
-                  <span className="mt-1 text-[10px]">{index === 0 ? 'Sẵn sàng' : 'Đang chờ...'}</span>
+                  <span className="max-w-full truncate px-2 text-xs font-semibold">
+                    {index === 0 ? t('groupCapture.setup.hostMember') : t('groupCapture.setup.guestMember', { index: index + 1 })}
+                  </span>
+                  <span className="mt-1 text-[10px]">
+                    {index === 0 ? t('groupCapture.setup.statusReady') : t('groupCapture.setup.statusWaiting')}
+                  </span>
                 </div>
               ))}
             </div>
             <div className="mx-4 mb-4 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs sm:mx-5 sm:mb-5">
-              <span className="text-slate-500">Thời gian chờ</span>
-              <span className="font-semibold text-fuchsia-700">{draft.lobbyMinutes} phút</span>
+              <span className="text-slate-500">{t('groupCapture.setup.waitTimeLabel')}</span>
+              <span className="font-semibold text-fuchsia-700">{t('groupCapture.setup.minutesValue', { minutes: draft.lobbyMinutes })}</span>
             </div>
           </section>
 
           <section className="rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-bold text-slate-900">Khung ảnh được đề xuất</h2>
-                <p className="mt-1 text-xs text-slate-500">Chọn khung thật ở bước 2</p>
+                <h2 className="text-sm font-bold text-slate-900">{t('groupCapture.setup.recommendedFramesTitle')}</h2>
+                <p className="mt-1 text-xs text-slate-500">{t('groupCapture.setup.recommendedFramesDesc')}</p>
               </div>
               <TeamOutlined className="text-lg text-fuchsia-600" />
             </div>
             <div className={`grid gap-2 ${layoutSuggestions.length === 1 ? 'grid-cols-1' : layoutSuggestions.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
               {layoutSuggestions.map((layout) => (
                 <div key={layout.id} className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
-                  <div className="mx-auto flex h-14 w-full max-w-[94px] flex-col justify-center gap-0.5 rounded border border-slate-200 bg-slate-100 p-1" role="img" aria-label={`${layout.title}, ${layout.rows.reduce((total, count) => total + count, 0)} ô`}>
+                  <div
+                    className="mx-auto flex h-14 w-full max-w-[94px] flex-col justify-center gap-0.5 rounded border border-slate-200 bg-slate-100 p-1"
+                    role="img"
+                    aria-label={t('groupCapture.setup.layoutThumbAria', {
+                      title: layout.title,
+                      slots: layout.rows.reduce((total, count) => total + count, 0),
+                    })}
+                  >
                     {layout.rows.map((slotsInRow, rowIndex) => (
                       <div
                         key={`${layout.id}-${rowIndex}`}

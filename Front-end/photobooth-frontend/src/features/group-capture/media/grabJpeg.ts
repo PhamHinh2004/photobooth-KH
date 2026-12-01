@@ -1,3 +1,5 @@
+import i18n from '@/i18n';
+
 const MAX_BYTES = 800 * 1024; // 800KB
 
 export async function grabJpeg(video: HTMLVideoElement, maxWidth = 1280): Promise<Blob> {
@@ -13,5 +15,5 @@ export async function grabJpeg(video: HTMLVideoElement, maxWidth = 1280): Promis
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', quality));
     if (blob && blob.size <= MAX_BYTES) return blob;
   }
-  throw new Error('Không nén được ảnh dưới 800KB');
+  throw new Error(i18n.t('groupCapture.media.compressFailed'));
 }

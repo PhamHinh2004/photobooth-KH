@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import i18n from '@/i18n';
 import { Room } from '../types';
 
 interface GroupCaptureState {
@@ -20,7 +21,7 @@ interface GroupCaptureState {
 
 export const useGroupCaptureStore = create<GroupCaptureState>((set) => ({
   draft: {
-    name: 'Hội Bạn Thân',
+    name: i18n.t('groupCapture.store.defaultRoomName'),
     maxParticipants: 4,
     lobbyMinutes: 2,
   },

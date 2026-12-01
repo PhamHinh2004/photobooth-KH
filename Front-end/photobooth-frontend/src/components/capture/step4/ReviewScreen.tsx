@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import type { Frame } from '@/types/capture.types'
 import baseFramesData from '@/data/base_frames.json'
@@ -87,6 +88,7 @@ export default function ReviewScreen({
   onRetake,
   onNext,
 }: ReviewScreenProps) {
+  const { t } = useTranslation()
   const photoGridLayout = getPhotoGridLayout(frame, photos.length)
   // Retake single photo modal state
   const [retakeIndex, setRetakeIndex] = useState<number | null>(null)
@@ -192,11 +194,11 @@ export default function ReviewScreen({
 
         <h1 className="review-title font-extrabold tracking-tight">
           <span className="bg-gradient-to-r from-[#d946ef] via-[#9333ea] to-[#2563eb] bg-clip-text text-transparent">
-            Bước 4: Kiểm tra ảnh
+            {t('studioFull.step4.title')}
           </span>
         </h1>
         <p className="review-description text-gray-600 text-xs md:text-sm max-w-2xl leading-relaxed">
-          Chọn ảnh bất kỳ để chụp lại. Khi đã hài lòng, tiếp tục sang bước hậu kỳ.
+          {t('studioFull.step4.description')}
         </p>
       </div>
 
@@ -216,7 +218,7 @@ export default function ReviewScreen({
               type="button"
               key={i}
               onClick={() => setRetakeIndex(i)}
-              aria-label={`Chụp lại ảnh ${i + 1}`}
+              aria-label={t('studioFull.step4.retakeAria', { index: i + 1 })}
               style={{
                 gridColumn: `${photoGridLayout.positions[i].column} / span 1`,
                 gridRow: `${photoGridLayout.positions[i].row} / span 1`,
@@ -225,14 +227,14 @@ export default function ReviewScreen({
             >
               <img
                 src={photo}
-                alt={`Khoảnh khắc ${i + 1}`}
+                alt={t('studioFull.step4.photoAlt', { index: i + 1 })}
                 className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
               />
 
               <div className="absolute top-3 right-3 z-10">
                 <span className="review-photo-status-badge bg-emerald-500/95 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
                   <span aria-hidden="true">✓</span>
-                  <span className="review-photo-status-label">Đã chụp</span>
+                  <span className="review-photo-status-label">{t('studioFull.step4.capturedBadge')}</span>
                 </span>
               </div>
 
@@ -244,7 +246,7 @@ export default function ReviewScreen({
 
               <div className="review-photo-overlay absolute inset-0 bg-black/45 backdrop-blur-[1px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-20">
                 <span className="px-5 py-2.5 rounded-xl bg-[#0e7490] text-white font-extrabold text-xs shadow-lg">
-                  Chụp lại
+                  {t('studioFull.step4.retakeButton')}
                 </span>
               </div>
             </button>
@@ -260,7 +262,7 @@ export default function ReviewScreen({
             className="review-retake-button rounded-full bg-[#f4f4f5] hover:bg-[#e4e4e7] text-gray-700 text-xs md:text-sm font-semibold flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <RotateCcw size={16} aria-hidden="true" />
-            <span>Chụp lại toàn bộ các ô</span>
+            <span>{t('studioFull.step4.retakeAllButton')}</span>
           </button>
 
           <button
@@ -268,7 +270,7 @@ export default function ReviewScreen({
             onClick={onNext}
             className="review-next-button rounded-full bg-gradient-to-r from-[#0e7490] via-[#6366f1] to-[#c026d3] hover:opacity-95 text-white font-bold text-xs md:text-sm shadow-[0_4px_20px_rgba(192,38,211,0.35)] hover:shadow-[0_6px_25px_rgba(192,38,211,0.5)] transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            <span>ẢNH ĐÃ ĐẸP! SANG HẬU KỲ</span>
+            <span>{t('studioFull.step4.nextButton')}</span>
             <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
@@ -283,9 +285,9 @@ export default function ReviewScreen({
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-extrabold text-base text-gray-900">
-                  Chụp Lại Ảnh #{retakeIndex + 1}
+                  {t('studioFull.step4.retakeModalTitle', { index: retakeIndex + 1 })}
                 </h3>
-                <p className="text-xs text-gray-500">Đếm ngược 5 giây khi bắt đầu chụp</p>
+                <p className="text-xs text-gray-500">{t('studioFull.step4.retakeModalDesc')}</p>
               </div>
               <button
                 onClick={handleCloseModal}
@@ -317,7 +319,7 @@ export default function ReviewScreen({
                     </span>
                   </div>
                   <span className="text-white text-xs font-bold mt-2 uppercase tracking-wider">
-                    Đang đếm ngược...
+                    {t('studioFull.step4.countingDown')}
                   </span>
                 </div>
               )}
@@ -329,14 +331,14 @@ export default function ReviewScreen({
                 onClick={handleCloseModal}
                 className="px-5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition-all cursor-pointer"
               >
-                Hủy
+                {t('studioFull.step4.cancel')}
               </button>
               <button
                 onClick={handleStartSingleRetake}
                 disabled={modalCountdown !== null}
                 className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0e7490] to-[#c026d3] text-white text-xs font-extrabold shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
               >
-                {modalCountdown !== null ? 'Đang chụp...' : 'Bắt Đầu Đếm Ngược 5s 📸'}
+                {modalCountdown !== null ? t('studioFull.step4.capturing') : t('studioFull.step4.startRetake5s')}
               </button>
             </div>
           </div>

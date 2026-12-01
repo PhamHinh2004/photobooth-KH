@@ -3,6 +3,7 @@ import { Repository } from 'typeorm';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { Room, RoomStatus } from './entities/room.entity';
 import { RoomParticipant } from './entities/room-participant.entity';
+import { SharedDocumentStatus } from './entities/room-shared-document.entity';
 
 jest.mock('@nestjs/schedule', () => ({
   Cron: () => () => undefined,
@@ -601,5 +602,290 @@ describe('RoomsService all_participants media sync', () => {
     const resultPayload = await service.getResult(room.id, 'guest-1');
     expect(resultPayload.recording).toEqual({ id: 'rec-2', file_url: 'https://cdn/video.webm' });
     expect(resultPayload.gif).toEqual({ id: 'gif-2', image_url: 'https://cdn/anim.gif' });
+  });
+});
+
+
+describe('RoomsService group voice lifecycle & LiveKit permissions', () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    process.env.LIVEKIT_API_KEY = 'devkey';
+    process.env.LIVEKIT_API_SECRET = 'secret-key-for-testing-livekit-tokens-123456';
+    process.env.LIVEKIT_URL = 'wss://livekit.example.test';
+    delete process.env.SHARED_EDIT_DURATION_SECONDS;
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  const createVoiceService = (overrides: {
+    roomRepository?: Record<string, any>;
+    participantRepository?: Record<string, any>;
+    sharedDocumentRepository?: Record<string, any>;
+    frameRepository?: Record<string, any>;
+    photoRepository?: Record<string, any>;
+    sessionResultRepository?: Record<string, any>;
+    storageService?: Record<string, any>;
+    frameSelectionStore?: Record<string, any>;
+    captureStore?: Record<string, any>;
+    eventEmitter?: Record<string, any>;
+    customersService?: Record<string, any>;
+  }) => {
+    const defaultManager = {
+      transaction: jest.fn(async (cb: any) =>
+        cb({
+          getRepository: jest.fn(() => ({
+            createQueryBuilder: jest.fn(() => ({
+              setLock: jest.fn().mockReturnThis(),
+              where: jest.fn().mockReturnThis(),
+              getOne: jest.fn().mockResolvedValue(null),
+            })),
+          })),
+        }),
+      ),
+    };
+    const roomRepo = {
+      manager: defaultManager,
+      ...(overrides.roomRepository ?? {}),
+    };
+    return new RoomsService(
+      roomRepo as unknown as Repository<Room>,
+      (overrides.participantRepository ?? {}) as unknown as Repository<RoomParticipant>,
+      (overrides.sharedDocumentRepository ?? {}) as never,
+      {} as never,
+      {} as never,
+      (overrides.frameRepository ?? {}) as never,
+      (overrides.photoRepository ?? {}) as never,
+      (overrides.sessionResultRepository ?? {}) as never,
+      (overrides.storageService ?? {}) as never,
+      (overrides.frameSelectionStore ?? {}) as never,
+      (overrides.captureStore ?? {}) as never,
+      (overrides.eventEmitter ?? { emit: jest.fn() }) as unknown as EventEmitter2,
+      (overrides.customersService ?? {}) as never,
+      {} as never,
+    );
+  };
+
+  const decodeJwtPayload = (jwt: string) => {
+    const [, payload] = jwt.split('.');
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+  };
+
+  it('grants camera and microphone sources when room is active', async () => {
+    const room = {
+      id: 'room-voice-1',
+      room_code: 'VOICE1',
+      status: RoomStatus.WAITING,
+      max_participants: 2,
+      lobby_expires_at: null,
+    };
+    const service = createVoiceService({
+      roomRepository: { findOne: jest.fn().mockResolvedValue(room) },
+      participantRepository: {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'p-1',
+          account_id: 'acc-1',
+          account: { username: 'Alice' },
+        }),
+      },
+      captureStore: { getEditPolicy: jest.fn().mockResolvedValue('host_only') },
+    });
+
+    const result = await service.getLivekitToken(room.id, 'acc-1');
+    const payload = decodeJwtPayload(result.token);
+
+    expect(result.voiceAllowed).toBe(true);
+    expect(result.voiceEndReason).toBeNull();
+    expect(payload.video.canPublishSources).toEqual(['camera', 'microphone']);
+  });
+
+  it('rejects getLivekitToken when room is completed', async () => {
+    const room = {
+      id: 'room-voice-done',
+      room_code: 'DONE01',
+      status: RoomStatus.COMPLETED,
+    };
+    const service = createVoiceService({
+      roomRepository: { findOne: jest.fn().mockResolvedValue(room) },
+    });
+
+    await expect(service.getLivekitToken(room.id, 'acc-1')).rejects.toThrow(GoneException);
+  });
+
+  it('revokes microphone grant in getLivekitToken when collaborative edit has expired', async () => {
+    const room = {
+      id: 'room-collab-exp',
+      room_code: 'COLLAB1',
+      status: RoomStatus.POST_PRODUCTION,
+    };
+    const service = createVoiceService({
+      roomRepository: { findOne: jest.fn().mockResolvedValue(room) },
+      participantRepository: {
+        findOne: jest.fn().mockResolvedValue({
+          id: 'p-1',
+          account_id: 'acc-1',
+          account: { username: 'Bob' },
+        }),
+      },
+      captureStore: { getEditPolicy: jest.fn().mockResolvedValue('collaborative') },
+      sharedDocumentRepository: {
+        findOne: jest.fn().mockResolvedValue({
+          roomId: room.id,
+          status: SharedDocumentStatus.EDITING,
+          editEndsAt: new Date(Date.now() - 5000),
+        }),
+      },
+    });
+
+    const result = await service.getLivekitToken(room.id, 'acc-1');
+    const payload = decodeJwtPayload(result.token);
+
+    expect(result.voiceAllowed).toBe(false);
+    expect(result.voiceEndReason).toBe('shared_edit_expired');
+    expect(payload.video.canPublishSources).toEqual(['camera']);
+  });
+
+  it('emits shared_edit_expired and voice_ended when shared edit deadline expires', async () => {
+    const emit = jest.fn();
+    const expiredAt = new Date(Date.now() - 1000);
+    const service = createVoiceService({
+      sharedDocumentRepository: {
+        findOne: jest.fn().mockResolvedValue({
+          roomId: 'room-collab-2',
+          status: SharedDocumentStatus.EDITING,
+          editEndsAt: expiredAt,
+        }),
+      },
+      eventEmitter: { emit },
+    });
+
+    await service.handleSharedEditExpired('room-collab-2');
+    await service.handleSharedEditExpired('room-collab-2');
+
+    expect(emit).toHaveBeenCalledWith(
+      'room.shared_edit_expired',
+      expect.objectContaining({
+        roomId: 'room-collab-2',
+        editEndsAt: expiredAt.toISOString(),
+      }),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      'room.voice_ended',
+      expect.objectContaining({
+        roomId: 'room-collab-2',
+        reason: 'shared_edit_expired',
+      }),
+    );
+  });
+
+  it('returns serverNow and isExpired from getSharedDocument and triggers voice end when expired', async () => {
+    const emit = jest.fn();
+    const expiredAt = new Date(Date.now() - 2000);
+    const service = createVoiceService({
+      participantRepository: {
+        findOne: jest.fn().mockResolvedValue({ id: 'p-1', account_id: 'acc-1' }),
+      },
+      sharedDocumentRepository: {
+        findOne: jest.fn().mockResolvedValue({
+          roomId: 'room-collab-3',
+          status: SharedDocumentStatus.EDITING,
+          editEndsAt: expiredAt,
+          objects: [],
+          seq: 2,
+        }),
+      },
+      eventEmitter: { emit },
+    });
+
+    const doc = await service.getSharedDocument('room-collab-3', 'acc-1');
+
+    expect(doc.isExpired).toBe(true);
+    expect(typeof doc.serverNow).toBe('string');
+    expect(emit).toHaveBeenCalledWith(
+      'room.voice_ended',
+      expect.objectContaining({
+        roomId: 'room-collab-3',
+        reason: 'shared_edit_expired',
+      }),
+    );
+  });
+
+  it('does not end room voice in all_participants until all participants finish saving', async () => {
+    const emit = jest.fn();
+    const savedResults: any[] = [];
+    const room = {
+      id: 'room-all-voice',
+      room_code: 'ALLV1',
+      host_account_id: 'host-1',
+      max_participants: 2,
+      status: RoomStatus.CAPTURING,
+      expires_at: new Date(Date.now() + 600_000),
+    };
+
+    const service = createVoiceService({
+      roomRepository: {
+        findOne: jest.fn().mockResolvedValue(room),
+        update: jest.fn().mockResolvedValue({ affected: 1 }),
+      },
+      participantRepository: {
+        findOne: jest.fn().mockImplementation(({ where }: any) =>
+          Promise.resolve({ id: `p-${where.account_id}`, account_id: where.account_id, slot_index: where.account_id === 'host-1' ? 0 : 1, account: { username: where.account_id } }),
+        ),
+        find: jest.fn().mockResolvedValue([
+          { account_id: 'host-1', slot_index: 0, account: { username: 'host-1' } },
+          { account_id: 'guest-1', slot_index: 1, account: { username: 'guest-1' } },
+        ]),
+      },
+      frameRepository: { increment: jest.fn().mockResolvedValue({ affected: 1 }) },
+      photoRepository: {
+        save: jest.fn().mockImplementation((payload: any) =>
+          Promise.resolve({ id: `photo-${savedResults.length + 1}`, ...payload }),
+        ),
+      },
+      sessionResultRepository: {
+        findOne: jest.fn().mockResolvedValue(null),
+        find: jest.fn().mockImplementation(() => Promise.resolve(savedResults)),
+        save: jest.fn().mockImplementation((payload: any) => {
+          const item = { id: `sr-${savedResults.length + 1}`, ...payload };
+          savedResults.push(item);
+          return Promise.resolve(item);
+        }),
+        count: jest.fn().mockImplementation(() => Promise.resolve(savedResults.length)),
+      },
+      storageService: { uploadFile: jest.fn().mockResolvedValue('https://cdn/img.png') },
+      frameSelectionStore: { get: jest.fn().mockReturnValue('frame-1'), clear: jest.fn() },
+      captureStore: {
+        getEditPolicy: jest.fn().mockResolvedValue('all_participants'),
+        getRoomMedia: jest.fn().mockResolvedValue(null),
+        key: jest.fn().mockReturnValue('k'),
+        deleteMany: jest.fn().mockResolvedValue(undefined),
+      },
+      customersService: { ensurePhotoSession: jest.fn().mockResolvedValue(undefined) },
+      eventEmitter: { emit },
+    });
+
+    (service as any).captureSequences.set(room.id, {
+      currentRound: 0,
+      totalRounds: 1,
+      totalSlots: 2,
+      complete: true,
+      capturesByRound: new Map(),
+      pendingByRound: new Map(),
+      timer: null,
+    });
+
+    await service.createParticipantResult(room.id, 'guest-1', Buffer.from('o'), Buffer.from('p'));
+    expect(emit).not.toHaveBeenCalledWith('room.voice_ended', expect.anything());
+
+    await service.createParticipantResult(room.id, 'host-1', Buffer.from('o'), Buffer.from('p'));
+    expect(emit).toHaveBeenCalledWith(
+      'room.voice_ended',
+      expect.objectContaining({
+        roomId: room.id,
+        reason: 'room_completed',
+      }),
+    );
   });
 });

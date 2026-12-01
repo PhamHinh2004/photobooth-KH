@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { message, Spin } from 'antd'
 import { useNavigate } from 'react-router-dom'
@@ -34,6 +35,7 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
+import { formatCurrency, isEnglishLang, localizeAddon } from '@/i18n/backend-i18n'
 import { bookingApi, type BankTransferInfo, type BookingResponse } from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
 import type { MySubscriptionOverview } from '@/api/subscription.api'
@@ -47,95 +49,88 @@ const EVENT_TYPES = [
   {
     id: 'wedding',
     name: 'Tiệc Cưới Hôn Lễ',
+    nameKey: 'bookingFull.eventTypes.wedding.name',
+    descKey: 'bookingFull.eventTypes.wedding.desc',
     icon: Heart,
     accent: 'bg-rose-50 text-rose-600 border-rose-200',
-    desc: 'Viền hoa pastel sang trọng, filter sáng da cô dâu chú rể...',
   },
   {
     id: 'birthday',
     name: 'Sinh Nhật & Thôi Nôi',
+    nameKey: 'bookingFull.eventTypes.birthday.name',
+    descKey: 'bookingFull.eventTypes.birthday.desc',
     icon: Cake,
     accent: 'bg-amber-50 text-amber-600 border-amber-200',
-    desc: 'Sticker Y2K tinh nghịch, phụ kiện sinh nhật & vương miện...',
   },
   {
     id: 'corporate',
     name: 'Doanh Nghiệp / Gala YEP',
+    nameKey: 'bookingFull.eventTypes.corporate.name',
+    descKey: 'bookingFull.eventTypes.corporate.desc',
     icon: Building2,
     accent: 'bg-indigo-50 text-indigo-600 border-indigo-200',
-    desc: 'In logo công ty, khung hình chuẩn CI & xuất file nhanh...',
   },
   {
     id: 'prom',
     name: 'Prom & Tri Ân Học Đường',
+    nameKey: 'bookingFull.eventTypes.prom.name',
+    descKey: 'bookingFull.eventTypes.prom.desc',
     icon: GraduationCap,
     accent: 'bg-violet-50 text-violet-600 border-violet-200',
-    desc: 'Gen Z vibe, hiệu ứng Boomerang, Live GIF bắt mắt...',
   },
   {
     id: 'popup',
     name: 'Brand Pop-up & Khai Trương',
+    nameKey: 'bookingFull.eventTypes.popup.name',
+    descKey: 'bookingFull.eventTypes.popup.desc',
     icon: PartyPopper,
     accent: 'bg-pink-50 text-pink-600 border-pink-200',
-    desc: 'Thu hút khách check-in, chia sẻ QR & tương tác mạng xã hội',
   },
 ]
 
 // 02. Đơn giá thuê theo giờ cố định
 const HOURLY_RATE = 1200000 // 1.200.000 đ / giờ
 
-// 03. Quyền lợi tiêu chuẩn (Bao gồm sẵn 100% cho mọi đơn đặt lịch)
+// 03. Quyền lợi tiêu chuẩn ({t('booking.step3Badge')} cho mọi đơn đặt lịch)
 const BASE_FEATURES = [
   {
     icon: Printer,
-    title: 'In ảnh lấy liền không giới hạn',
-    desc: 'Máy in nhiệt DNP Nhật Bản (12–15s/ảnh), chống nước, bền màu 20 năm.',
+    titleKey: 'bookingFull.baseFeatures.f1Title',
+    descKey: 'bookingFull.baseFeatures.f1Desc',
   },
   {
     icon: Headphones,
-    title: '1–2 Kỹ thuật viên hỗ trợ',
-    desc: 'Túc trực toàn thời gian, hỗ trợ khách tạo dáng và điều phối mượt mà.',
+    titleKey: 'bookingFull.baseFeatures.f2Title',
+    descKey: 'bookingFull.baseFeatures.f2Desc',
   },
   {
     icon: Grid,
-    title: 'Kho layout Frame phong phú',
-    desc: 'Chọn thoải mái giữa mẫu Strip 1x4 (4 ảnh) hoặc 2x2 trong thư viện.',
+    titleKey: 'bookingFull.baseFeatures.f3Title',
+    descKey: 'bookingFull.baseFeatures.f3Desc',
   },
   {
     icon: QrCode,
-    title: 'Quét QR nhận ảnh & Live GIF',
-    desc: 'Khách chụp xong quét mã trên màn hình nhận ảnh số ngay lập tức.',
+    titleKey: 'bookingFull.baseFeatures.f4Title',
+    descKey: 'bookingFull.baseFeatures.f4Desc',
   },
   {
     icon: CloudDownload,
-    title: 'Bàn giao Album ảnh gốc 24h',
-    desc: 'Toàn bộ file ảnh gốc chất lượng cao tải lên Google Drive gửi cho chủ tiệc.',
+    titleKey: 'bookingFull.baseFeatures.f5Title',
+    descKey: 'bookingFull.baseFeatures.f5Desc',
   },
   {
     icon: Clock,
-    title: 'KTV đến sớm 90 phút setup',
-    desc: 'Hoàn tất lắp đặt và cân chỉnh ánh sáng trước giờ đón khách (Miễn phí).',
+    titleKey: 'bookingFull.baseFeatures.f6Title',
+    descKey: 'bookingFull.baseFeatures.f6Desc',
   },
 ]
 
 // FAQ Items
 const FAQ_ITEMS = [
-  {
-    q: 'Buồng photobooth cần diện tích bao nhiêu và lắp đặt trước bao lâu?',
-    a: 'Khu vực chụp ảnh chỉ cần không gian tối thiểu khoảng 2m x 2.5m (nếu có backdrop) và 1 ổ cắm điện 220V ổn định. Đội ngũ kỹ thuật viên KH BOOTH sẽ luôn có mặt trước giờ đón khách từ 60 đến 90 phút để lắp đặt hoàn tất, test máy in và căn chỉnh ánh sáng chuẩn xác mà không tính thêm bất kỳ phụ phí nào.',
-  },
-  {
-    q: 'Số lượng ảnh in trong buổi tiệc có thực sự không giới hạn không?',
-    a: 'Hoàn toàn không giới hạn! Nếu nhóm bạn chụp có 4 người, máy in sẽ in ngay 4 tấm để mỗi người đều có ảnh cầm về kỷ niệm. Chúng tôi sử dụng máy in nhiệt chuyên dụng Nhật Bản DNP (tốc độ in chỉ 12-15s/tấm), chất lượng ảnh sắc nét kháng nước, không phai màu trong suốt 20 năm.',
-  },
-  {
-    q: 'Quy trình thanh toán và chính sách đổi / hoàn hủy sự kiện thế nào?',
-    a: 'Quý khách thanh toán qua VietQR (SePay) / Chuyển khoản ngân hàng 24/7 để hệ thống tự động xác nhận và khóa lịch trong 1–2 giây. Trong trường hợp cần đổi ngày hoặc hủy tiệc: KH BOOTH hỗ trợ hoàn 100% tiền nếu báo trước ít nhất 7 ngày, hoàn 50% nếu báo trước 3-7 ngày. Nếu có sự cố kỹ thuật từ phía chúng tôi, cam kết hoàn tiền 100% ngay tức thì.',
-  },
-  {
-    q: 'Bao lâu sau sự kiện thì nhận được toàn bộ file mềm ảnh gốc?',
-    a: 'Khách mời có thể quét mã QR trên màn hình buồng chụp để tải ảnh và clip GIF về máy điện thoại ngay lập tức. Đối với toàn bộ album file gốc độ phân giải cao và video hậu trường, chúng tôi sẽ tổng hợp tải lên Google Drive / Cloud bảo mật và gửi link bàn giao cho chủ tiệc trong vòng 24 giờ sau khi sự kiện kết thúc.',
-  },
+  { qKey: 'bookingFull.faq.q1', aKey: 'bookingFull.faq.a1' },
+  { qKey: 'bookingFull.faq.q2', aKey: 'bookingFull.faq.a2' },
+  { qKey: 'bookingFull.faq.q3', aKey: 'bookingFull.faq.a3' },
+  { qKey: 'bookingFull.faq.q4', aKey: 'bookingFull.faq.a4' },
 ]
 
 const EMPTY_ADDRESS: VietnamAddressData = {
@@ -149,6 +144,8 @@ const EMPTY_ADDRESS: VietnamAddressData = {
 }
 
 export const BookingPage: React.FC = () => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuthStore()
 
@@ -301,28 +298,28 @@ export const BookingPage: React.FC = () => {
     } = {}
 
     if (!addressData.province.trim()) {
-      errs.province = 'Vui lòng chọn Tỉnh / Thành phố'
+      errs.province = t('bookingFull.validation.provinceRequired')
     }
     if (!addressData.district.trim()) {
-      errs.district = 'Vui lòng chọn Quận / Huyện'
+      errs.district = t('bookingFull.validation.districtRequired')
     }
     if (!addressData.detailAddress.trim()) {
-      errs.detailAddress = 'Vui lòng nhập địa chỉ cụ thể (số nhà, tên đường, địa điểm)'
+      errs.detailAddress = t('bookingFull.validation.detailAddressRequired')
     }
     if (!contactName.trim()) {
-      errs.contactName = 'Vui lòng nhập họ và tên người đại diện'
+      errs.contactName = t('bookingFull.validation.contactNameRequired')
     } else if (contactName.trim().length < 2) {
-      errs.contactName = 'Họ tên cần tối thiểu 2 ký tự'
+      errs.contactName = t('bookingFull.validation.contactNameMin')
     }
     if (!normalizedPhone) {
-      errs.phone = 'Vui lòng nhập số điện thoại liên hệ'
+      errs.phone = t('bookingFull.validation.phoneRequired')
     } else if (!/^[0-9+]{9,15}$/.test(normalizedPhone)) {
-      errs.phone = 'Số điện thoại không hợp lệ (gồm 9–15 chữ số)'
+      errs.phone = t('bookingFull.validation.phoneInvalid')
     }
     if (!email.trim()) {
-      errs.email = 'Vui lòng nhập địa chỉ email'
+      errs.email = t('bookingFull.validation.emailRequired')
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errs.email = 'Email không đúng định dạng'
+      errs.email = t('bookingFull.validation.emailInvalid')
     }
 
     return errs
@@ -379,11 +376,11 @@ export const BookingPage: React.FC = () => {
       if (accountName || accountEmail || accountPhone) {
         message.success(
           accountPhone
-            ? 'Đã điền thông tin từ hồ sơ tài khoản của bạn.'
-            : 'Đã điền tên & email từ tài khoản. Vui lòng nhập thêm số điện thoại.',
+            ? t('bookingFull.toast.fillSuccess')
+            : t('bookingFull.toast.fillPartial'),
         )
       } else {
-        message.info('Tài khoản chưa có thông tin hồ sơ, vui lòng nhập trực tiếp.')
+        message.info(t('bookingFull.toast.fillEmpty'))
       }
     } finally {
       setFillingFromAccount(false)
@@ -438,19 +435,19 @@ export const BookingPage: React.FC = () => {
     setSubmitAttempted(true)
 
     if (!isAuthenticated) {
-      message.warning('Vui lòng đăng nhập để tiến hành đặt lịch chụp.')
+      message.warning(t('bookingFull.toast.loginRequired'))
       navigate('/login?redirect=/booking')
       return
     }
 
     if (hasSlotConflict) {
-      message.error(slotConflictMsg || 'Khung giờ bạn chọn đã có khách đặt. Vui lòng chọn khung giờ khác.')
+      message.error(slotConflictMsg || t('bookingFull.toast.slotConflict'))
       scrollToSection('step-02')
       return
     }
 
     if (hasAnyFormError) {
-      message.error('Vui lòng kiểm tra và điền đầy đủ thông tin địa điểm và người liên hệ.')
+      message.error(t('bookingFull.toast.formIncomplete'))
       window.setTimeout(() => {
         errorSummaryRef.current?.focus()
         if (!isAddressComplete) {
@@ -521,15 +518,15 @@ export const BookingPage: React.FC = () => {
         setModalOpen(true)
         refreshSlots()
         if (res.is_confirmed || res.booking.status === 'confirmed') {
-          message.success('Đã xác nhận đặt lịch Photobooth & thanh toán thành công!')
+          message.success(t('bookingFull.toast.bookingConfirmed'))
         } else {
-          message.success('Đã tạo đơn thành công! Vui lòng quét mã VietQR để hoàn tất thanh toán.')
+          message.success(t('bookingFull.toast.bookingCreated'))
         }
       }
     } catch (err: unknown) {
       const errorMsg =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        'Có lỗi xảy ra khi tạo đơn đặt lịch. Vui lòng thử lại!'
+        t('bookingFull.toast.bookingError')
       message.error(errorMsg)
     } finally {
       setSubmitting(false)
@@ -542,7 +539,7 @@ export const BookingPage: React.FC = () => {
       <div className="bg-gradient-to-r from-purple-50 via-pink-50 to-rose-50 border-b border-pink-200/60 py-2.5 px-4 text-center">
         <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-xs md:text-sm font-bold text-purple-900 tracking-wide">
           <Sparkles className="w-4 h-4 text-pink-600 shrink-0" />
-          <span>ƯU ĐÃI ĐẶT SỚM: GIẢM NGAY 10% KHI ĐẶT TRƯỚC ÍT NHẤT 14 NGÀY • MIỄN PHÍ SETUP 90 PHÚT</span>
+          <span>{t('bookingFull.promoBanner')}</span>
         </div>
       </div>
 
@@ -550,37 +547,37 @@ export const BookingPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 md:px-6 pt-8 pb-6 text-center">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-50 border border-purple-200 text-purple-700 text-xs font-bold uppercase tracking-widest mb-4">
           <Sparkles className="w-3.5 h-3.5" />
-          DỊCH VỤ PHOTOBOOTH SỰ KIỆN CAO CẤP • CHUẨN Y2K & HÀN QUỐC
+          {t('booking.badge')}
         </div>
 
         <h1 className="text-3xl md:text-5xl font-black font-headline text-slate-900 leading-tight">
-          Đặt Lịch Photobooth Cho{' '}
+          {t('booking.heroPrefix')}{' '}
           <span className="bg-gradient-to-r from-purple-600 via-pink-600 to-rose-500 bg-clip-text text-transparent">
-            Sự Kiện Đáng Nhớ Của Bạn
+            {t('booking.heroHighlight')}
           </span>
         </h1>
 
         <p className="max-w-2xl mx-auto mt-3 text-sm md:text-base text-slate-600 leading-relaxed">
-          Buồng chụp ảnh thời thượng, máy in nhiệt DNP lấy liền sau 15 giây và công nghệ AI Filter độc quyền cho đám cưới, sinh nhật, prom và dạ tiệc doanh nghiệp.
+          {t('booking.heroDesc')}
         </p>
 
         {/* 4 Stats Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5 max-w-4xl mx-auto mt-7">
           <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
             <div className="text-2xl font-black text-purple-600 font-headline">1,200+</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">Sự kiện phục vụ</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{t('booking.stat1Label')}</div>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
-            <div className="text-2xl font-black text-pink-600 font-headline">15 Giây</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">In ảnh lấy ngay</div>
+            <div className="text-2xl font-black text-pink-600 font-headline">{t('booking.stat2Value')}</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{t('booking.stat2Label')}</div>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
             <div className="text-2xl font-black text-amber-600 font-headline">99.4%</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">Đánh giá 5 sao</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{t('booking.stat3Label')}</div>
           </div>
           <div className="bg-white p-4 rounded-2xl border border-slate-200/70 shadow-xs text-center">
             <div className="text-2xl font-black text-emerald-600 font-headline">100%</div>
-            <div className="text-xs text-slate-500 font-medium mt-0.5">Kỹ thuật viên túc trực</div>
+            <div className="text-xs text-slate-500 font-medium mt-0.5">{t('booking.stat4Label')}</div>
           </div>
         </div>
 
@@ -593,7 +590,7 @@ export const BookingPage: React.FC = () => {
               className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80 cursor-pointer hover:bg-emerald-100/70 transition-colors"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>1. Sự kiện</span>
+              <span>{t('booking.navStep1')}</span>
             </button>
             <button
               type="button"
@@ -609,7 +606,7 @@ export const BookingPage: React.FC = () => {
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               )}
-              <span>2. Thời gian</span>
+              <span>{t('bookingFull.navStep2')}</span>
             </button>
             <button
               type="button"
@@ -625,7 +622,7 @@ export const BookingPage: React.FC = () => {
               ) : (
                 <MapPin className="w-3.5 h-3.5 text-purple-600 shrink-0" />
               )}
-              <span>3. Địa điểm</span>
+              <span>{t('booking.navStep3')}</span>
             </button>
             <button
               type="button"
@@ -641,7 +638,7 @@ export const BookingPage: React.FC = () => {
               ) : (
                 <User className="w-3.5 h-3.5 text-purple-600 shrink-0" />
               )}
-              <span>4. Liên hệ</span>
+              <span>{t('booking.navStep4')}</span>
             </button>
           </div>
         </div>
@@ -662,15 +659,15 @@ export const BookingPage: React.FC = () => {
                     01
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Chọn Loại Sự Kiện
+                    {t('booking.step1Title')}
                   </h2>
                 </div>
                 <span className="text-xs text-purple-700 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
-                  Bắt buộc
+                  {t('common.required')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mb-5">
-                Tối ưu phong cách khung hình và bộ đạo cụ phù hợp nhất với chủ đề của bạn.
+                {t('booking.step1Desc')}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -703,8 +700,8 @@ export const BookingPage: React.FC = () => {
                           {isSelected && <Check className="w-3 h-3" />}
                         </div>
                       </div>
-                      <h4 className="text-sm font-bold text-slate-900">{item.name}</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-snug line-clamp-2">{item.desc}</p>
+                      <h4 className="text-sm font-bold text-slate-900">{t(item.nameKey)}</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-snug line-clamp-2">{t(item.descKey)}</p>
                     </button>
                   )
                 })}
@@ -719,15 +716,15 @@ export const BookingPage: React.FC = () => {
                     02
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Thời Gian Tổ Chức
+                    {t('booking.step2Title')}
                   </h2>
                 </div>
                 <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-                  Linh hoạt theo giờ
+                  {t('booking.step2Badge')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mb-5">
-                Chọn ngày diễn ra và khung giờ chụp mong muốn bên dưới.
+                {t('booking.step2Desc')}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
@@ -738,7 +735,7 @@ export const BookingPage: React.FC = () => {
                     className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5"
                   >
                     <Calendar className="w-4 h-4 text-purple-600" />
-                    Ngày diễn ra sự kiện <span className="text-rose-500">*</span>
+                    {t('bookingFull.step2.eventDateLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="booking-event-date"
@@ -751,11 +748,11 @@ export const BookingPage: React.FC = () => {
                   {isEarlyBird ? (
                     <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Áp dụng giảm 10% ưu đãi đặt sớm (&ge; 14 ngày)</span>
+                      <span>{t('bookingFull.step2.earlyBirdApplied')}</span>
                     </div>
                   ) : (
                     <div className="mt-2 text-[11px] text-slate-500">
-                      * Đặt trước từ 14 ngày để được giảm ngay 10% gói thuê giờ
+                      {t('bookingFull.step2.earlyBirdHint')}
                     </div>
                   )}
                 </div>
@@ -767,7 +764,7 @@ export const BookingPage: React.FC = () => {
                     className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5"
                   >
                     <Users className="w-4 h-4 text-purple-600" />
-                    Quy mô khách mời ước tính
+                    {t('bookingFull.step2.guestScaleLabel')}
                   </label>
                   <select
                     id="booking-guest-scale"
@@ -775,13 +772,13 @@ export const BookingPage: React.FC = () => {
                     onChange={(e) => setGuestScale(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   >
-                    <option value="50 - 150 khách (Tiệc thân mật, Sinh nhật nhỏ)">50 - 150 khách (Tiệc thân mật, Sinh nhật nhỏ)</option>
-                    <option value="150 - 300 khách (Tiệc cưới phổ biến, Year End Party)">150 - 300 khách (Tiệc cưới phổ biến, Year End Party)</option>
-                    <option value="300 - 500 khách (Gala lớn, Hội nghị)">300 - 500 khách (Gala lớn, Hội nghị)</option>
-                    <option value="Trên 500 khách (Festival, Đại tiệc)">Trên 500 khách (Festival, Đại tiệc)</option>
+                    <option value="50 - 150 khách (Tiệc thân mật, Sinh nhật nhỏ)">{t('bookingFull.step2.scaleOpt1')}</option>
+                    <option value="150 - 300 khách (Tiệc cưới phổ biến, Year End Party)">{t('bookingFull.step2.scaleOpt2')}</option>
+                    <option value="300 - 500 khách (Gala lớn, Hội nghị)">{t('bookingFull.step2.scaleOpt3')}</option>
+                    <option value="Trên 500 khách (Festival, Đại tiệc)">{t('bookingFull.step2.scaleOpt4')}</option>
                   </select>
                   <div className="mt-2 text-[11px] text-slate-500">
-                    Giúp đội ngũ chuẩn bị đủ giấy in dự phòng và phân bổ kỹ thuật viên
+                    {t('bookingFull.step2.guestScaleHint')}
                   </div>
                 </div>
               </div>
@@ -812,15 +809,15 @@ export const BookingPage: React.FC = () => {
                     03
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Quyền Lợi Tiêu Chuẩn Đi Kèm
+                    {t('booking.step3Title')}
                   </h2>
                 </div>
                 <span className="text-xs text-emerald-700 font-bold bg-emerald-100/80 px-3 py-1 rounded-full border border-emerald-300">
-                  Bao gồm sẵn 100%
+                  {t('bookingFull.step3.includedBadge')}
                 </span>
               </div>
               <p className="text-xs text-slate-600 mb-5">
-                Mọi đơn đặt lịch dù 2 tiếng hay cả ngày đều được hưởng chất lượng dịch vụ cao cấp và trọn gói thiết bị chuyên nghiệp:
+                {t('bookingFull.step3.desc')}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -835,8 +832,8 @@ export const BookingPage: React.FC = () => {
                         <IconComp className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{item.title}</h4>
-                        <p className="text-[11px] text-slate-500 mt-1 leading-normal">{item.desc}</p>
+                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{t(item.titleKey)}</h4>
+                        <p className="text-[11px] text-slate-500 mt-1 leading-normal">{t(item.descKey)}</p>
                       </div>
                     </div>
                   )
@@ -852,14 +849,14 @@ export const BookingPage: React.FC = () => {
                     04
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Dịch Vụ Bổ Sung &amp; Cá Nhân Hóa
+                    {t('bookingFull.step4.title')}
                   </h2>
                 </div>
                 <span className="text-xs text-slate-500 font-bold bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
-                  Tuỳ chọn
+                  {t('bookingFull.step4.optionalBadge')}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mb-5">Tăng trải nghiệm ấn tượng và độc quyền cho sự kiện của bạn.</p>
+              <p className="text-xs text-slate-500 mb-5">{t('bookingFull.step4.desc')}</p>
 
               <div className="space-y-3">
                 {loadingAddons ? (
@@ -868,10 +865,11 @@ export const BookingPage: React.FC = () => {
                   </div>
                 ) : addons.length === 0 ? (
                   <div className="text-center py-6 text-xs text-slate-400">
-                    Hiện chưa có dịch vụ bổ sung nào khả dụng.
+                    {t('bookingFull.step4.empty')}
                   </div>
                 ) : (
-                  addons.map((addon) => {
+                  addons.map((rawAddon) => {
+                    const addon = localizeAddon(rawAddon, isEn)
                     const isChecked = selectedAddons.includes(addon.id)
                     const isFreeAddon = addon.is_free || Number(addon.price) === 0
                     return (
@@ -914,11 +912,11 @@ export const BookingPage: React.FC = () => {
                         <div className="text-right shrink-0">
                           {isFreeAddon ? (
                             <span className="text-xs font-bold text-pink-600 bg-pink-50 px-2.5 py-1 rounded-lg">
-                              Miễn Phí
+                              {t('bookingFull.step4.free')}
                             </span>
                           ) : (
                             <span className="text-xs font-bold text-purple-700 font-mono">
-                              +{Number(addon.price).toLocaleString('vi-VN')}đ
+                              +{formatCurrency(addon.price, isEn)}
                             </span>
                           )}
                         </div>
@@ -937,15 +935,15 @@ export const BookingPage: React.FC = () => {
                     05
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Địa Điểm Tổ Chức
+                    {t('bookingFull.step5.title')}
                   </h2>
                 </div>
                 <span className="text-xs text-purple-700 font-bold bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
-                  Bắt buộc
+                  {t('bookingFull.step5.requiredBadge')}
                 </span>
               </div>
               <p className="text-xs text-slate-500 mb-5">
-                Chọn Tỉnh/Thành phố, Quận/Huyện và nhập địa chỉ cụ thể nơi diễn ra sự kiện để tính phí vận chuyển chính xác.
+                {t('bookingFull.step5.desc')}
               </p>
 
               <VietnamAddressPicker
@@ -973,7 +971,7 @@ export const BookingPage: React.FC = () => {
                     06
                   </span>
                   <h2 className="text-lg md:text-xl font-black font-headline text-slate-900">
-                    Thông Tin Người Đặt Lịch
+                    {t('bookingFull.step6.title')}
                   </h2>
                 </div>
 
@@ -986,16 +984,16 @@ export const BookingPage: React.FC = () => {
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-full border border-purple-200 cursor-pointer transition-colors disabled:opacity-60"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
-                      <span>{fillingFromAccount ? 'Đang lấy...' : 'Điền từ tài khoản'}</span>
+                      <span>{fillingFromAccount ? t('bookingFull.step6.fillingBtn') : t('bookingFull.step6.fillFromAccountBtn')}</span>
                     </button>
                   )}
                   <span className="text-xs text-slate-500 font-bold bg-slate-50 px-3 py-1 rounded-full border border-slate-200">
-                    Bắt buộc
+                    {t('bookingFull.step6.requiredBadge')}
                   </span>
                 </div>
               </div>
               <p className="text-xs text-slate-500 mb-5">
-                Vui lòng nhập trực tiếp thông tin liên hệ của bạn để đội ngũ gửi xác nhận lịch và hỗ trợ duyệt demo frame.
+                {t('bookingFull.step6.desc')}
               </p>
 
               <div className="space-y-4">
@@ -1006,7 +1004,7 @@ export const BookingPage: React.FC = () => {
                       className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
                     >
                       <User className="w-3.5 h-3.5 text-purple-600" />
-                      Họ và tên người đại diện <span className="text-rose-500">*</span>
+                      {t('bookingFull.step6.fullNameLabel')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="booking-contact-name"
@@ -1015,7 +1013,7 @@ export const BookingPage: React.FC = () => {
                       onChange={(e) => setContactName(e.target.value)}
                       onBlur={() => markFieldTouched('contactName')}
                       aria-invalid={Boolean(visibleFieldErrors.contactName)}
-                      placeholder="Nhập họ và tên của bạn"
+                      placeholder={t('bookingFull.step6.fullNamePlaceholder')}
                       className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
                         visibleFieldErrors.contactName
                           ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
@@ -1034,7 +1032,7 @@ export const BookingPage: React.FC = () => {
                       className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
                     >
                       <Phone className="w-3.5 h-3.5 text-purple-600" />
-                      Số điện thoại (Zalo nhận demo) <span className="text-rose-500">*</span>
+                      {t('bookingFull.step6.phoneLabel')} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       id="booking-phone"
@@ -1043,7 +1041,7 @@ export const BookingPage: React.FC = () => {
                       onChange={(e) => setPhone(e.target.value)}
                       onBlur={() => markFieldTouched('phone')}
                       aria-invalid={Boolean(visibleFieldErrors.phone)}
-                      placeholder="Nhập số điện thoại liên hệ"
+                      placeholder={t('bookingFull.step6.phonePlaceholder')}
                       className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
                         visibleFieldErrors.phone
                           ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
@@ -1064,7 +1062,7 @@ export const BookingPage: React.FC = () => {
                     className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5"
                   >
                     <Mail className="w-3.5 h-3.5 text-purple-600" />
-                    Địa chỉ Email (Nhận xác nhận &amp; hợp đồng) <span className="text-rose-500">*</span>
+                    {t('bookingFull.step6.emailLabel')} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     id="booking-email"
@@ -1073,7 +1071,7 @@ export const BookingPage: React.FC = () => {
                     onChange={(e) => setEmail(e.target.value)}
                     onBlur={() => markFieldTouched('email')}
                     aria-invalid={Boolean(visibleFieldErrors.email)}
-                    placeholder="Nhập địa chỉ email của bạn"
+                    placeholder={t('bookingFull.step6.emailPlaceholder')}
                     className={`w-full rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/30 ${
                       visibleFieldErrors.email
                         ? 'bg-rose-50/50 border border-rose-400 focus:border-rose-500'
@@ -1092,14 +1090,14 @@ export const BookingPage: React.FC = () => {
                     htmlFor="booking-note"
                     className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 block"
                   >
-                    Ghi chú yêu cầu đặc biệt (Tuỳ chọn)
+                    {t('bookingFull.step6.notesLabel')}
                   </label>
                   <textarea
                     id="booking-note"
                     rows={3}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
-                    placeholder="Ghi chú thêm về tone màu tiệc, yêu cầu khung hình hoặc hướng dẫn lối vào lắp đặt thiết bị..."
+                    placeholder={t('bookingFull.step6.notesPlaceholder')}
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   />
                 </div>
@@ -1116,49 +1114,49 @@ export const BookingPage: React.FC = () => {
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div>
                   <span className="text-[11px] font-mono uppercase tracking-widest text-slate-400 font-bold block">
-                    TÓM TẮT ĐƠN ĐẶT LỊCH
+                    {t('bookingFull.sidebar.summaryLabel')}
                   </span>
                   <h3 className="text-lg font-black font-headline text-slate-900 mt-0.5">
-                    Báo Giá Trực Tiếp
+                    {t('bookingFull.sidebar.liveQuoteTitle')}
                   </h3>
                 </div>
                 <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-full border border-purple-200">
-                  Theo giờ
+                  {t('bookingFull.sidebar.hourlyTag')}
                 </span>
               </div>
 
               {/* Info */}
               <div className="py-4 border-b border-slate-100 space-y-2.5 text-xs">
                 <div className="flex justify-between gap-3 text-slate-600">
-                  <span className="text-slate-400 shrink-0">Loại sự kiện:</span>
+                  <span className="text-slate-400 shrink-0">{t('bookingFull.sidebar.eventType')}</span>
                   <span className="font-bold text-slate-900 text-right">
-                    {EVENT_TYPES.find((e) => e.id === selectedEventType)?.name}
+                    {(() => { const ev = EVENT_TYPES.find((e) => e.id === selectedEventType); return ev ? t(ev.nameKey) : t('bookingFull.eventTypes.fallback') })()}
                   </span>
                 </div>
 
                 <div className="flex justify-between gap-3 text-slate-600">
-                  <span className="text-slate-400 shrink-0">Thời lượng:</span>
+                  <span className="text-slate-400 shrink-0">{t('bookingFull.sidebar.duration')}</span>
                   <span className="font-black text-purple-700 font-mono text-right">
-                    {durationHours} Tiếng ({startTime} – {endTime})
+                    {t('bookingFull.sidebar.durationVal', { hours: durationHours, start: startTime, end: endTime })}
                   </span>
                 </div>
 
                 <div className="flex justify-between gap-3 text-slate-600">
-                  <span className="text-slate-400 shrink-0">Ngày diễn ra:</span>
+                  <span className="text-slate-400 shrink-0">{t('bookingFull.sidebar.eventDate')}</span>
                   <span className="font-semibold text-slate-900 font-mono text-right">{eventDate}</span>
                 </div>
 
                 <div className="flex justify-between gap-3 text-slate-600">
-                  <span className="text-slate-400 shrink-0">Địa điểm:</span>
+                  <span className="text-slate-400 shrink-0">{t('bookingFull.sidebar.location')}</span>
                   <span
                     className={`font-medium text-right max-w-[190px] truncate ${
                       addressData.province ? 'text-slate-900' : 'text-amber-600 italic'
                     }`}
-                    title={addressData.fullAddress || 'Chưa chọn địa điểm'}
+                    title={addressData.fullAddress || t('bookingFull.sidebar.notSelectedLocation')}
                   >
                     {addressData.province
                       ? `${addressData.district ? `${addressData.district}, ` : ''}${addressData.province}`
-                      : 'Chưa chọn địa điểm'}
+                      : t('bookingFull.sidebar.notSelectedLocation')}
                   </span>
                 </div>
               </div>
@@ -1166,34 +1164,35 @@ export const BookingPage: React.FC = () => {
               {/* Chi tiết giá */}
               <div className="py-4 border-b border-slate-100 space-y-2.5 text-xs">
                 <div className="flex justify-between text-slate-700">
-                  <span>Phí thuê ({durationHours} tiếng × 1.2M):</span>
+                  <span>{t('bookingFull.sidebar.hourlyFee', { hours: durationHours })}</span>
                   <span className="font-mono font-bold text-slate-900">
-                    {quotation.hourlyPrice.toLocaleString('vi-VN')}đ
+                    {formatCurrency(quotation.hourlyPrice, isEn)}
                   </span>
                 </div>
 
                 {selectedAddons.map((addId) => {
-                  const item = addons.find((a) => a.id === addId)
-                  if (!item) return null
+                  const rawItem = addons.find((a) => a.id === addId)
+                  if (!rawItem) return null
+                  const item = localizeAddon(rawItem, isEn)
                   const isFreeAddon = item.is_free || Number(item.price) === 0
                   return (
                     <div key={addId} className="flex justify-between text-slate-600 gap-2">
                       <span className="truncate">• {item.name}:</span>
                       <span className="font-mono text-purple-700 font-semibold shrink-0">
-                        {isFreeAddon ? '0đ (Tặng)' : `+${Number(item.price).toLocaleString('vi-VN')}đ`}
+                        {isFreeAddon ? t('bookingFull.sidebar.freeGift') : `+${formatCurrency(item.price, isEn)}`}
                       </span>
                     </div>
                   )
                 })}
 
                 <div className="flex justify-between text-slate-600">
-                  <span>• Vận chuyển &amp; KTV:</span>
+                  <span>{t('bookingFull.sidebar.travelFeeLabel')}</span>
                   <span className="font-mono text-purple-700 font-semibold">
                     {!addressData.province
-                      ? 'Chưa chọn'
+                      ? t('bookingFull.sidebar.notSelected')
                       : quotation.travelFee === 0
-                        ? '0đ (Miễn phí)'
-                        : `+${quotation.travelFee.toLocaleString('vi-VN')}đ`}
+                        ? t('bookingFull.sidebar.freeFee')
+                        : `+${formatCurrency(quotation.travelFee, isEn)}`}
                   </span>
                 </div>
 
@@ -1201,9 +1200,9 @@ export const BookingPage: React.FC = () => {
                   <div className="flex justify-between text-pink-700 font-bold bg-pink-50 p-2.5 rounded-xl">
                     <span className="flex items-center gap-1.5">
                       <Gift className="w-3.5 h-3.5" />
-                      Ưu đãi đặt sớm (10%):
+                      {t('bookingFull.sidebar.earlyBirdDiscount')}
                     </span>
-                    <span className="font-mono">-{quotation.discount.toLocaleString('vi-VN')}đ</span>
+                    <span className="font-mono">-{formatCurrency(quotation.discount, isEn)}</span>
                   </div>
                 )}
 
@@ -1211,9 +1210,9 @@ export const BookingPage: React.FC = () => {
                   <div className="flex justify-between text-amber-800 font-bold bg-amber-50 border border-amber-200 p-2.5 rounded-xl">
                     <span className="flex items-center gap-1.5">
                       <Crown className="w-3.5 h-3.5" />
-                      Đặc quyền VIP {quotation.vipTier.toUpperCase()} (-{quotation.vipDiscountPct}%):
+                      {t('bookingFull.sidebar.vipDiscount', { tier: quotation.vipTier.toUpperCase(), pct: quotation.vipDiscountPct })}
                     </span>
-                    <span className="font-mono">-{quotation.vipDiscount.toLocaleString('vi-VN')}đ</span>
+                    <span className="font-mono">-{formatCurrency(quotation.vipDiscount, isEn)}</span>
                   </div>
                 )}
               </div>
@@ -1228,7 +1227,7 @@ export const BookingPage: React.FC = () => {
                 >
                   <div className="font-bold flex items-center gap-1.5">
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span>Vui lòng hoàn thiện các mục bắt buộc:</span>
+                    <span>{t('bookingFull.sidebar.missingTitle')}</span>
                   </div>
                   {!isAddressComplete && (
                     <button
@@ -1236,7 +1235,7 @@ export const BookingPage: React.FC = () => {
                       onClick={() => scrollToSection('step-05', 'booking-detail-address')}
                       className="block text-left text-[11px] text-rose-700 underline bg-transparent border-0 p-0 cursor-pointer"
                     >
-                      • Bổ sung Địa điểm tổ chức (Bước 05)
+                      {t('bookingFull.sidebar.missingStep5')}
                     </button>
                   )}
                   {!isContactComplete && (
@@ -1245,7 +1244,7 @@ export const BookingPage: React.FC = () => {
                       onClick={() => scrollToSection('step-06', 'booking-contact-name')}
                       className="block text-left text-[11px] text-rose-700 underline bg-transparent border-0 p-0 cursor-pointer"
                     >
-                      • Nhập Thông tin người đặt lịch (Bước 06)
+                      {t('bookingFull.sidebar.missingStep6')}
                     </button>
                   )}
                 </div>
@@ -1255,14 +1254,14 @@ export const BookingPage: React.FC = () => {
               <div className="pt-5 pb-5">
                 <div className="flex items-baseline justify-between mb-1">
                   <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    TỔNG THANH TOÁN
+                    {t('bookingFull.sidebar.totalLabel')}
                   </div>
                   <div className="text-2xl md:text-3xl font-black font-headline text-purple-700 font-mono">
-                    {quotation.total.toLocaleString('vi-VN')}đ
+                    {formatCurrency(quotation.total, isEn)}
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-400 text-right">
-                  Đã gồm VAT &amp; Kỹ thuật viên hỗ trợ trọn gói
+                  {t('bookingFull.sidebar.vatIncluded')}
                 </p>
               </div>
 
@@ -1276,16 +1275,16 @@ export const BookingPage: React.FC = () => {
                 {submitting ? (
                   <>
                     <Spin size="small" />
-                    <span>Đang khởi tạo đơn giữ chỗ...</span>
+                    <span>{t('bookingFull.sidebar.creatingBtn')}</span>
                   </>
                 ) : hasSlotConflict ? (
                   <>
                     <AlertCircle className="w-4 h-4" />
-                    <span>Khung Giờ Đang Bận — Chọn Lại</span>
+                    <span>{t('bookingFull.sidebar.conflictBtn')}</span>
                   </>
                 ) : (
                   <>
-                    <span>Xác Nhận Đặt Lịch (Giữ Chỗ 15 Phút)</span>
+                    <span>{t('bookingFull.sidebar.submitBtn')}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -1293,7 +1292,7 @@ export const BookingPage: React.FC = () => {
 
               {/* Cam kết & hotline */}
               <div className="mt-5 pt-4 border-t border-slate-100 text-center">
-                <div className="text-xs text-slate-500">Cần tư vấn hợp đồng &amp; báo giá nhanh?</div>
+                <div className="text-xs text-slate-500">{t('bookingFull.sidebar.hotlinePrompt')}</div>
                 <a
                   href="tel:19008829"
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-purple-700 mt-1 hover:underline"
@@ -1307,15 +1306,15 @@ export const BookingPage: React.FC = () => {
               <div className="mt-4 space-y-2 text-[11px] text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-100">
                 <div className="flex items-center gap-2">
                   <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Miễn phí vận chuyển nội thành TP.HCM</span>
+                  <span>{t('bookingFull.sidebar.trust1')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Xác nhận tức thì qua VietQR (SePay • ACB)</span>
+                  <span>{t('bookingFull.sidebar.trust2')}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CloudDownload className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Bàn giao toàn bộ album file gốc Cloud trong 24h</span>
+                  <span>{t('bookingFull.sidebar.trust3')}</span>
                 </div>
               </div>
 
@@ -1329,13 +1328,13 @@ export const BookingPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-16">
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-[11px] font-bold tracking-widest uppercase text-purple-600 bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
-            REAL EVENTS PORTFOLIO
+            {t('bookingFull.gallery.badge')}
           </span>
           <h2 className="text-2xl md:text-4xl font-black font-headline text-gray-900 mt-3">
-            Khoảnh Khắc Đẹp Tại Các Sự Kiện Thực Tế
+            {t('bookingFull.gallery.title')}
           </h2>
           <p className="text-xs md:text-sm text-gray-500 mt-2">
-            Chiêm ngưỡng không khí ngập tràn tiếng cười và các mẫu frame in độc quyền mà KH BOOTH đã cùng đồng hành.
+            {t('bookingFull.gallery.desc')}
           </p>
         </div>
 
@@ -1344,26 +1343,26 @@ export const BookingPage: React.FC = () => {
             <div className="relative h-64 overflow-hidden bg-gray-100">
               <img
                 src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80"
-                alt="Đám cưới Hoàng & Thảo"
+                alt={t('bookingFull.gallery.card1Alt')}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-bold text-gray-800 shadow-sm">
-                Đám Cưới Hoàng & Thảo
+                {t('bookingFull.gallery.card1Badge')}
               </div>
               <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-white">
-                480+ lượt in
+                {t('bookingFull.gallery.card1Prints')}
               </div>
             </div>
             <div className="p-5">
               <div className="text-[11px] font-bold text-purple-600 uppercase">GEM Center, Q.1</div>
-              <h4 className="text-base font-bold text-gray-900 mt-1">Lễ Cưới Cổ Tích Với Frame Hoa Pastel</h4>
+              <h4 className="text-base font-bold text-gray-900 mt-1">{t('bookingFull.gallery.card1Title')}</h4>
               <p className="text-xs text-gray-500 mt-2 line-clamp-2">
-                Khách mời hào hứng check-in liên tục suốt 4 tiếng đón khách và tiệc mừng, lưu lại những lời chúc ý nghĩa.
+                {t('bookingFull.gallery.card1Desc')}
               </p>
               <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100 text-xs">
-                <span className="font-bold text-gray-700">4 tiếng chụp</span>
+                <span className="font-bold text-gray-700">{t('bookingFull.gallery.card1Meta')}</span>
                 <span className="text-amber-500 font-bold flex items-center gap-0.5">
-                  Đánh giá 5.0 ★
+                  {t('bookingFull.gallery.rating')}
                 </span>
               </div>
             </div>
@@ -1373,26 +1372,26 @@ export const BookingPage: React.FC = () => {
             <div className="relative h-64 overflow-hidden bg-gray-100">
               <img
                 src="https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=800&q=80"
-                alt="Sinh nhật Bảo Trân"
+                alt={t('bookingFull.gallery.card2Alt')}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-bold text-gray-800 shadow-sm">
-                Sinh Nhật 20 Tuổi Bảo Trân
+                {t('bookingFull.gallery.card2Badge')}
               </div>
               <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-white">
-                320+ lượt in
+                {t('bookingFull.gallery.card2Prints')}
               </div>
             </div>
             <div className="p-5">
               <div className="text-[11px] font-bold text-pink-600 uppercase">The Coffee Club, Tây Hồ</div>
-              <h4 className="text-base font-bold text-gray-900 mt-1">Bữa Tiệc Sinh Nhật CyberPop 2000s</h4>
+              <h4 className="text-base font-bold text-gray-900 mt-1">{t('bookingFull.gallery.card2Title')}</h4>
               <p className="text-xs text-gray-500 mt-2 line-clamp-2">
-                Sử dụng backdrop kim tuyến hologram bạc và AI filter Y2K độc quyền, dàn bạn bè chụp ảnh không ngừng nghỉ.
+                {t('bookingFull.gallery.card2Desc')}
               </p>
               <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100 text-xs">
-                <span className="font-bold text-gray-700">3 tiếng + Backdrop</span>
+                <span className="font-bold text-gray-700">{t('bookingFull.gallery.card2Meta')}</span>
                 <span className="text-amber-500 font-bold flex items-center gap-0.5">
-                  Đánh giá 5.0 ★
+                  {t('bookingFull.gallery.rating')}
                 </span>
               </div>
             </div>
@@ -1402,26 +1401,26 @@ export const BookingPage: React.FC = () => {
             <div className="relative h-64 overflow-hidden bg-gray-100">
               <img
                 src="https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=800&q=80"
-                alt="Tech Corp Gala"
+                alt={t('bookingFull.gallery.card3Alt')}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-3 py-1 rounded-full text-[11px] font-bold text-gray-800 shadow-sm">
                 Gala Year End Party Tech Corp
               </div>
               <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full text-[10px] font-bold text-white">
-                850+ lượt in
+                {t('bookingFull.gallery.card3Prints')}
               </div>
             </div>
             <div className="p-5">
               <div className="text-[11px] font-bold text-emerald-600 uppercase">JW Marriott Hanoi</div>
-              <h4 className="text-base font-bold text-gray-900 mt-1">Gala Dạ Tiệc Doanh Nghiệp 500 Khách</h4>
+              <h4 className="text-base font-bold text-gray-900 mt-1">{t('bookingFull.gallery.card3Title')}</h4>
               <p className="text-xs text-gray-500 mt-2 line-clamp-2">
-                Đồng bộ chiếu trực tiếp Live Slideshow lên màn hình LED hội trường lớn và in logo nhận diện thương hiệu công ty.
+                {t('bookingFull.gallery.card3Desc')}
               </p>
               <div className="flex justify-between items-center mt-4 pt-3 border-t border-gray-100 text-xs">
-                <span className="font-bold text-gray-700">5 tiếng + Kiosk 4K</span>
+                <span className="font-bold text-gray-700">{t('bookingFull.gallery.card3Meta')}</span>
                 <span className="text-amber-500 font-bold flex items-center gap-0.5">
-                  Đánh giá 5.0 ★
+                  {t('bookingFull.gallery.rating')}
                 </span>
               </div>
             </div>
@@ -1433,13 +1432,13 @@ export const BookingPage: React.FC = () => {
       <div className="max-w-4xl mx-auto px-4 md:px-6 py-12">
         <div className="text-center mb-10">
           <span className="text-[11px] font-bold tracking-widest uppercase text-purple-600 bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
-            CÂU HỎI THƯỜNG GẶP
+            {t('bookingFull.faq.badge')}
           </span>
           <h2 className="text-2xl md:text-3xl font-black font-headline text-gray-900 mt-3">
-            Thắc Mắc Khi Thuê Photobooth Sự Kiện
+            {t('bookingFull.faq.title')}
           </h2>
           <p className="text-xs md:text-sm text-gray-500 mt-1">
-            Mọi điều bạn cần biết về thời gian lắp đặt, thanh toán và vận hành buồng ảnh.
+            {t('bookingFull.faq.desc')}
           </p>
         </div>
 
@@ -1458,7 +1457,7 @@ export const BookingPage: React.FC = () => {
                 >
                   <span className="text-sm font-bold text-slate-900 flex items-center gap-2.5">
                     <HelpCircle className="w-4 h-4 text-purple-600 shrink-0" />
-                    {item.q}
+                    {t(item.qKey)}
                   </span>
                   <ChevronDown
                     className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${
@@ -1468,7 +1467,7 @@ export const BookingPage: React.FC = () => {
                 </button>
                 {isOpen && (
                   <div className="px-5 pb-5 text-xs text-gray-600 leading-relaxed border-t border-gray-50 pt-3">
-                    {item.a}
+                    {t(item.aKey)}
                   </div>
                 )}
               </div>

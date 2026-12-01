@@ -10,6 +10,8 @@ import {
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import { QRCodeSVG } from 'qrcode.react'
+import { useTranslation } from 'react-i18next'
+import { formatCurrency, isEnglishLang, localizeSubscriptionPlan } from '@/i18n/backend-i18n'
 import {
   subscriptionApi,
   type CheckoutSubscriptionResponse,
@@ -23,10 +25,10 @@ interface SubscriptionPaymentModalProps {
   onExpired?: () => void
 }
 
-const MODE_LABELS: Record<string, { label: string; color: string }> = {
-  NEW: { label: 'Đăng ký mới', color: 'blue' },
-  EXTEND: { label: 'Gia hạn cộng dồn ngày', color: 'purple' },
-  UPGRADE: { label: 'Nâng cấp Proration', color: 'gold' },
+const MODE_LABELS: Record<string, { labelKey: string; color: string }> = {
+  NEW: { labelKey: 'pricingFull.paymentModal.modes.NEW', color: 'blue' },
+  EXTEND: { labelKey: 'pricingFull.paymentModal.modes.EXTEND', color: 'purple' },
+  UPGRADE: { labelKey: 'pricingFull.paymentModal.modes.UPGRADE', color: 'gold' },
 }
 
 export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> = ({
@@ -36,6 +38,9 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
   onActivated,
   onExpired,
 }) => {
+  const { t, i18n } = useTranslation()
+  const isEn = isEnglishLang(i18n.language)
+  const dateLocale = isEn ? 'en-US' : 'vi-VN'
   const [timeLeft, setTimeLeft] = useState(0)
   const [checking, setChecking] = useState(false)
   const [simulating, setSimulating] = useState(false)
@@ -75,7 +80,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
               : {
                   subId,
                   reason:
-                    'Đã hết thời gian 15 phút giữ phiên thanh toán. Nếu bạn vừa chuyển khoản xong, hãy bấm "Kiểm tra lại" hoặc đóng để tạo mã QR mới.',
+                    t('pricingFull.paymentModal.expiredTimeoutReason'),
                 },
           )
           onExpiredRef.current?.()
@@ -95,7 +100,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 : {
                     subId,
                     reason:
-                      'Đã hết thời gian 15 phút giữ phiên thanh toán. Nếu bạn vừa chuyển khoản xong, hãy bấm "Kiểm tra lại" hoặc đóng để tạo mã QR mới.',
+                      t('pricingFull.paymentModal.expiredTimeoutReason'),
                   },
             )
             onExpiredRef.current?.()
@@ -119,7 +124,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
         if (res.is_confirmed) {
           clearInterval(poll)
           setConfirmedSubId(subId)
-          message.success('Kích hoạt gói thành viên thành công!')
+          message.success(t('pricingFull.paymentModal.toast.activated'))
           onActivatedRef.current()
         } else if (
           res.subscription?.status === 'cancelled' ||
@@ -130,7 +135,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
             subId,
             reason:
               res.subscription?.cancel_reason ||
-              'Phiên thanh toán đã bị hủy hoặc hết hạn. Vui lòng tạo mã QR mới.',
+              t('pricingFull.paymentModal.expiredCancelledReason'),
           })
           onExpiredRef.current?.()
         }
@@ -155,7 +160,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
       const res = await subscriptionApi.getOrderStatus(subId)
       if (res.is_confirmed) {
         setConfirmedSubId(subId)
-        message.success('Thanh toán đã được xác nhận! Gói thành viên đã hoạt động.')
+        message.success(t('pricingFull.paymentModal.toast.checkActivated'))
         onActivatedRef.current()
       } else if (
         res.subscription?.status === 'cancelled' ||
@@ -163,19 +168,19 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
       ) {
         const reason =
           res.subscription?.cancel_reason ||
-          'Phiên thanh toán đã bị hủy hoặc hết hạn. Vui lòng đóng và tạo mã mới.'
+          t('pricingFull.paymentModal.expiredCheckReason')
         setExpiredState({ subId, reason })
         onExpiredRef.current?.()
         message.warning(reason)
       } else {
         message.info(
           isSePay
-            ? 'Hệ thống chưa ghi nhận giao dịch chuyển khoản. Nếu bạn vừa chuyển, vui lòng đợi 2–5 giây rồi thử lại.'
-            : 'Hệ thống đang chờ Webhook ZaloPay xác nhận giao dịch.',
+            ? t('pricingFull.paymentModal.toast.checkPendingSepay')
+            : t('pricingFull.paymentModal.toast.checkPendingZalo'),
         )
       }
     } catch {
-      message.error('Không thể kiểm tra trạng thái đơn hàng.')
+      message.error(t('pricingFull.paymentModal.toast.checkError'))
     } finally {
       setChecking(false)
     }
@@ -185,9 +190,9 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
     if (!value) return
     try {
       await navigator.clipboard.writeText(value)
-      message.success(`Đã sao chép ${label}`)
+      message.success(t('pricingFull.paymentModal.toast.copySuccess', { label }))
     } catch {
-      message.warning('Không thể sao chép tự động, vui lòng bôi đen và copy thủ công.')
+      message.warning(t('pricingFull.paymentModal.toast.copyFail'))
     }
   }
 
@@ -204,13 +209,13 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
       const res = await subscriptionApi.simulateSuccess(subId)
       if (res.success || res.return_code === 1) {
         setConfirmedSubId(subId)
-        message.success('Webhook ZaloPay (HMAC key2) đã xác thực & kích hoạt gói thành công!')
+        message.success(t('pricingFull.paymentModal.toast.simSuccess'))
         onActivatedRef.current()
       } else {
-        message.error(res.return_message || 'Giả lập thất bại')
+        message.error(res.return_message || t('pricingFull.paymentModal.toast.simFail'))
       }
     } catch (err: any) {
-      message.error(err?.response?.data?.message || 'Lỗi kích hoạt giả lập Webhook')
+      message.error(err?.response?.data?.message || t('pricingFull.paymentModal.toast.simError'))
     } finally {
       setSimulating(false)
     }
@@ -246,11 +251,11 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
           <div>
             <div className="font-bold text-slate-900 text-base">
               {isSePay
-                ? 'Thanh toán Gói Thành Viên qua VietQR (SePay • ACB)'
-                : 'Thanh toán Gói Thành Viên qua ZaloPay'}
+                ? t('pricingFull.paymentModal.titleSepay')
+                : t('pricingFull.paymentModal.titleZalo')}
             </div>
             <div className="text-xs text-slate-400 font-normal">
-              Mã GD: <span className="font-mono">{displayOrderCode}</span>
+              {t('pricingFull.paymentModal.orderCodeLabel')} <span className="font-mono">{displayOrderCode}</span>
             </div>
           </div>
         </div>
@@ -261,7 +266,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
           <div className="rounded-xl bg-sky-50 border border-sky-200 px-3.5 py-2 text-xs text-sky-800 flex items-center gap-2">
             <SafetyCertificateOutlined className="text-sky-600 text-sm" />
             <span>
-              <b>Phiên an toàn (Idempotency):</b> Khôi phục lại đúng mã QR đang chờ từ Redis để chống tạo trùng đơn.
+              <b>{t('pricingFull.paymentModal.idempotentBold')}</b> {t('pricingFull.paymentModal.idempotentDesc')}
             </span>
           </div>
         )}
@@ -269,29 +274,31 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
         {/* Chi tiết khấu trừ & số tiền */}
         <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-slate-800">{subscription.plan?.name}</span>
-            <Tag color={modeMeta.color}>{modeMeta.label}</Tag>
+            <span className="font-bold text-slate-800">
+              {subscription.plan ? localizeSubscriptionPlan(subscription.plan, isEn).name : ''}
+            </span>
+            <Tag color={modeMeta.color}>{t(modeMeta.labelKey)}</Tag>
           </div>
           <div className="flex justify-between text-xs text-slate-500">
-            <span>Giá niêm yết gói</span>
-            <span className="font-mono">{pricing.base_price.toLocaleString('vi-VN')}đ</span>
+            <span>{t('pricingFull.paymentModal.basePriceLabel')}</span>
+            <span className="font-mono">{formatCurrency(pricing.base_price, isEn)}</span>
           </div>
           {pricing.prorated_credit > 0 && (
             <div className="flex justify-between text-xs text-emerald-700 font-semibold">
-              <span>Khấu trừ Proration ({pricing.unused_days} ngày còn lại gói cũ)</span>
-              <span className="font-mono">-{pricing.prorated_credit.toLocaleString('vi-VN')}đ</span>
+              <span>{t('pricingFull.paymentModal.prorationLabel', { days: pricing.unused_days })}</span>
+              <span className="font-mono">-{formatCurrency(pricing.prorated_credit, isEn)}</span>
             </div>
           )}
           <div className="border-t border-slate-200 pt-2 flex items-center justify-between">
-            <span className="text-sm font-bold text-slate-900">Số tiền thanh toán</span>
+            <span className="text-sm font-bold text-slate-900">{t('pricingFull.paymentModal.payableLabel')}</span>
             <span className="text-xl font-black font-mono text-fuchsia-600">
-              {pricing.payable_amount.toLocaleString('vi-VN')}đ
+              {formatCurrency(pricing.payable_amount, isEn)}
             </span>
           </div>
           <div className="text-[11px] text-slate-500">
-            Hiệu lực sau kích hoạt đến:{' '}
+            {t('pricingFull.paymentModal.validUntilLabel')}{' '}
             <strong className="text-slate-700">
-              {new Date(pricing.estimated_period_end).toLocaleDateString('vi-VN')}
+              {new Date(pricing.estimated_period_end).toLocaleDateString(dateLocale)}
             </strong>
           </div>
         </div>
@@ -302,14 +309,14 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
             <div className="py-6 text-center space-y-2">
               <CheckCircleOutlined className="text-5xl text-emerald-500" />
               <div className="text-base font-bold text-emerald-700">
-                Gói thành viên đã được kích hoạt!
+                {t('pricingFull.paymentModal.activatedTitle')}
               </div>
             </div>
           ) : expiredReason ? (
             <div className="py-5 text-center space-y-2.5 max-w-sm">
               <ExclamationCircleOutlined className="text-4xl text-amber-500" />
               <div className="text-base font-bold text-slate-900">
-                Phiên thanh toán đã hết hạn hoặc bị hủy
+                {t('pricingFull.paymentModal.expiredTitle')}
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">{expiredReason}</p>
             </div>
@@ -320,7 +327,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                   isSePay ? (
                     <img
                       src={bank_info?.qr_image_url || qr_code_url}
-                      alt="Mã VietQR SePay ACB"
+                      alt={t('pricingFull.paymentModal.qrAlt')}
                       className="w-[210px] h-[210px] object-contain rounded-lg block"
                     />
                   ) : (
@@ -334,13 +341,13 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 <QrcodeOutlined className="text-blue-600" />
                 <span>
                   {isSePay
-                    ? 'Quét mã VietQR bằng bất kỳ ứng dụng Ngân hàng nào (xác nhận tự động 1–2s)'
-                    : 'Quét mã bằng ứng dụng ZaloPay hoặc Ngân hàng (Sandbox)'}
+                    ? t('pricingFull.paymentModal.scanHintSepay')
+                    : t('pricingFull.paymentModal.scanHintZalo')}
                 </span>
               </div>
               <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
                 <ClockCircleOutlined />
-                <span>Hết hạn sau: {formatTime(timeLeft)}</span>
+                <span>{t('pricingFull.paymentModal.expiresIn', { time: formatTime(timeLeft) })}</span>
               </div>
             </>
           )}
@@ -350,77 +357,77 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
         {!confirmed && !expiredReason && isSePay && (
           <div className="rounded-2xl bg-sky-50/80 border border-sky-200 p-3.5 text-xs space-y-1.5">
             <div className="font-bold text-sky-900 flex items-center justify-between">
-              <span>Thông tin chuyển khoản thủ công</span>
+              <span>{t('pricingFull.paymentModal.manualTransferTitle')}</span>
               <span className="text-[10px] font-mono bg-white text-sky-700 px-2 py-0.5 rounded-full border border-sky-200">
                 {bank_info?.bank_code || 'ACB'} • Napas 24/7
               </span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Ngân hàng:</span>
+              <span>{t('pricingFull.paymentModal.bankLabel')}</span>
               <span className="font-semibold text-slate-800">
-                {bank_info?.bank_name || 'ACB - Ngân hàng TMCP Á Châu'}
+                {bank_info?.bank_name || t('pricingFull.paymentModal.defaultBankName')}
               </span>
             </div>
             {bank_info?.account_name && (
               <div className="flex justify-between text-slate-600">
-                <span>Chủ tài khoản:</span>
+                <span>{t('pricingFull.paymentModal.accountNameLabel')}</span>
                 <span className="font-semibold text-slate-800">{bank_info.account_name}</span>
               </div>
             )}
             {bank_info?.account_number && (
               <div className="flex justify-between items-center text-slate-600">
-                <span>Số tài khoản:</span>
+                <span>{t('pricingFull.paymentModal.accountNumberLabel')}</span>
                 <div className="flex items-center gap-1.5">
                   <span className="font-mono font-bold text-slate-900 select-all">
                     {bank_info.account_number}
                   </span>
                   <button
                     type="button"
-                    onClick={() => handleCopyText('số tài khoản', bank_info.account_number)}
+                    onClick={() => handleCopyText(t('pricingFull.paymentModal.copyLabelAccount'), bank_info.account_number)}
                     className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded cursor-pointer"
                   >
-                    Copy
+                    {t('pricingFull.paymentModal.copyBtn')}
                   </button>
                 </div>
               </div>
             )}
             <div className="flex justify-between items-center text-slate-600">
-              <span>Số tiền cần chuyển:</span>
+              <span>{t('pricingFull.paymentModal.transferAmountLabel')}</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-mono font-bold text-[#0057B8]">
-                  {(bank_info?.amount ?? pricing.payable_amount).toLocaleString('vi-VN')} đ
+                  {formatCurrency(bank_info?.amount ?? pricing.payable_amount, isEn)}
                 </span>
                 <button
                   type="button"
                   onClick={() =>
                     handleCopyText(
-                      'số tiền',
+                      t('pricingFull.paymentModal.copyLabelAmount'),
                       String(Math.round(bank_info?.amount ?? pricing.payable_amount)),
                     )
                   }
                   className="px-2 py-0.5 text-[10px] font-semibold bg-white hover:bg-sky-100 text-sky-700 border border-sky-200 rounded cursor-pointer"
                 >
-                  Copy
+                  {t('pricingFull.paymentModal.copyBtn')}
                 </button>
               </div>
             </div>
             <div className="flex justify-between items-center text-slate-600 pt-1 border-t border-sky-200/70">
-              <span>Nội dung CK:</span>
+              <span>{t('pricingFull.paymentModal.transferContentLabel')}</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-mono font-extrabold text-rose-600 bg-white px-2 py-0.5 rounded border border-rose-200 select-all">
                   {displayOrderCode}
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopyText('nội dung chuyển khoản', displayOrderCode)}
+                  onClick={() => handleCopyText(t('pricingFull.paymentModal.copyLabelContent'), displayOrderCode)}
                   className="px-2 py-0.5 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded cursor-pointer"
                 >
-                  Copy
+                  {t('pricingFull.paymentModal.copyBtn')}
                 </button>
               </div>
             </div>
             <p className="text-[11px] text-sky-800/90 pt-0.5 leading-relaxed">
-              * Giữ nguyên <b>nội dung chuyển khoản</b> để hệ thống tự động kích hoạt gói sau 1–2 giây.
+              {t('pricingFull.paymentModal.keepContentPrefix')}<b>{t('pricingFull.paymentModal.keepContentBold')}</b>{t('pricingFull.paymentModal.keepContentSuffix')}
             </p>
           </div>
         )}
@@ -431,7 +438,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
             {expiredReason ? (
               <div className="grid grid-cols-2 gap-2.5">
                 <Button size="large" loading={checking} onClick={handleManualCheck}>
-                  Kiểm tra lại
+                  {t('pricingFull.paymentModal.recheckBtn')}
                 </Button>
                 <Button
                   type="primary"
@@ -439,7 +446,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                   onClick={onClose}
                   className="!bg-[#0057B8] hover:!bg-[#004494] !border-none !font-bold"
                 >
-                  Đóng & tạo mã mới
+                  {t('pricingFull.paymentModal.closeNewQrBtn')}
                 </Button>
               </div>
             ) : isSePay ? (
@@ -451,7 +458,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                 onClick={handleManualCheck}
                 className="!bg-[#0057B8] hover:!bg-[#004494] !border-none !font-bold"
               >
-                Tôi đã chuyển khoản — Kiểm tra trạng thái
+                {t('pricingFull.paymentModal.transferredCheckBtn')}
               </Button>
             ) : (
               <>
@@ -461,7 +468,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                       size="large"
                       onClick={() => window.open(payment_url, '_blank', 'noopener,noreferrer')}
                     >
-                      Mở cổng ZaloPay
+                      {t('pricingFull.paymentModal.openZaloBtn')}
                     </Button>
                   )}
                   <Button
@@ -470,7 +477,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                     onClick={handleManualCheck}
                     className={!payment_url ? 'col-span-2' : ''}
                   >
-                    Kiểm tra trạng thái
+                    {t('pricingFull.paymentModal.checkStatusBtn')}
                   </Button>
                 </div>
 
@@ -483,7 +490,7 @@ export const SubscriptionPaymentModal: React.FC<SubscriptionPaymentModalProps> =
                   onClick={handleSimulateWebhook}
                   className="!bg-gradient-to-r !from-emerald-600 !to-teal-600 !border-none !font-bold"
                 >
-                  Giả lập ZaloPay Webhook Thành Công (Sandbox Demo)
+                  {t('pricingFull.paymentModal.simulateBtn')}
                 </Button>
               </>
             )}

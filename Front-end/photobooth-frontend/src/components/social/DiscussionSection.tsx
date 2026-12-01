@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { socialApi } from '../../api/social.api';
 import { useSocialSocket } from '../../hooks/useSocialSocket';
 import { CommentInput } from './CommentInput';
@@ -7,6 +8,7 @@ import { buildCommentTree } from './commentTree';
 import { useAuthStore } from '../../stores/auth.store';
 
 export function DiscussionSection({ postId, onCommentDeleted }: { postId: string; onCommentDeleted?: () => void }) {
+  const { t } = useTranslation();
   const token = useAuthStore((state) => state.token);
   const { comments: liveComments, setComments: setLiveComments, joinPost, leavePost } = useSocialSocket(token || undefined);
 
@@ -37,7 +39,7 @@ export function DiscussionSection({ postId, onCommentDeleted }: { postId: string
 
   return (
     <section className="mt-8 border-t border-zinc-100 pt-8">
-      <h3 className="font-bold text-xl mb-6 text-zinc-800">Thảo luận & Hỏi đáp ({liveComments.length})</h3>
+      <h3 className="font-bold text-xl mb-6 text-zinc-800">{t('socialFull.discussionHeadingCount', { count: liveComments.length })}</h3>
       <CommentInput postId={postId} />
       
       <div className="space-y-6">

@@ -1,12 +1,14 @@
 import { Search } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
-  { value: 'all', label: 'Tất cả' },
-  { value: 'group', label: 'Chụp Nhóm' },
-  { value: 'single', label: 'Chụp Đơn' },
+  { value: 'all', labelKey: 'social.tabAll' },
+  { value: 'group', labelKey: 'social.tabGroup' },
+  { value: 'single', labelKey: 'social.tabSingle' },
 ] as const;
 
 export function FilterTabs({ active, onChange }: { active: 'all' | 'group' | 'single'; onChange: (v: 'all' | 'group' | 'single') => void }) {
+  const { t } = useTranslation();
   return (
     <div className="w-full">
       <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-4">
@@ -21,7 +23,7 @@ export function FilterTabs({ active, onChange }: { active: 'all' | 'group' | 'si
                   : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50'
               }`}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           ))}
         </div>
@@ -29,7 +31,7 @@ export function FilterTabs({ active, onChange }: { active: 'all' | 'group' | 'si
         <div className="relative w-full md:w-[320px]">
           <input 
             type="text" 
-            placeholder="Tìm theo tên bài viết, người chụp, filter..." 
+            placeholder={t('social.searchPlaceholder')} 
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-zinc-200 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0f627a]/20 focus:border-[#0f627a] transition-all"
           />
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" size={16} />

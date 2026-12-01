@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button, Spin, message } from 'antd';
 import { ExternalLink, FolderUp, RefreshCw, ShieldAlert } from 'lucide-react';
 import { ApiError, roomsApi, type DriveExportRecord } from '../api/rooms.api';
@@ -14,6 +15,7 @@ export default function DriveExportPanel({
   isHost,
   onDriveUrlReady,
 }: DriveExportPanelProps) {
+  const { t, i18n } = useTranslation();
   const [record, setRecord] = useState<DriveExportRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -53,9 +55,9 @@ export default function DriveExportPanel({
     try {
       const created = await roomsApi.requestDriveExport(roomId);
       setRecord(created);
-      message.success('Đã bắt đầu đẩy album nhóm lên Google Drive');
+      message.success(t('groupCapture.drive.createSuccess'));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Không thể khởi tạo lưu Google Drive');
+      message.error(err instanceof Error ? err.message : t('groupCapture.drive.createError'));
     } finally {
       setActionLoading(false);
     }
@@ -67,9 +69,9 @@ export default function DriveExportPanel({
     try {
       const updated = await roomsApi.retryDriveExport(record.id);
       setRecord(updated);
-      message.info('Đang thử tải lại album lên Google Drive...');
+      message.info(t('groupCapture.drive.retryInfo'));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : 'Thử lại thất bại');
+      message.error(err instanceof Error ? err.message : t('groupCapture.drive.retryError'));
     } finally {
       setActionLoading(false);
     }
@@ -79,7 +81,7 @@ export default function DriveExportPanel({
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-4 text-sm text-slate-600">
         <Spin size="small" />
-        <span>Đang kiểm tra trạng thái thư mục Google Drive...</span>
+        <span>{t('groupCapture.drive.checkingStatus')}</span>
       </div>
     );
   }
@@ -88,9 +90,10 @@ export default function DriveExportPanel({
   const isDone = record?.status === 'DONE' && Boolean(record.driveFolderUrl) && !record.deletedAt;
   const isFailed = record?.status === 'FAILED';
   const isExpired = record?.status === 'EXPIRED' || Boolean(record?.deletedAt);
+  const dateLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN';
 
   const expiryText = record?.expiresAt
-    ? new Date(record.expiresAt).toLocaleDateString('vi-VN', {
+    ? new Date(record.expiresAt).toLocaleDateString(dateLocale, {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -105,13 +108,13 @@ export default function DriveExportPanel({
             <FolderUp size={18} />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Thư mục Google Drive của nhóm</h3>
-            <p className="text-xs text-slate-500">Bản trên Google Drive tự động xóa sau 7 ngày</p>
+            <h3 className="text-sm font-bold text-slate-900">{t('groupCapture.drive.title')}</h3>
+            <p className="text-xs text-slate-500">{t('groupCapture.drive.retentionHint')}</p>
           </div>
         </div>
         {expiryText && isDone && (
           <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-            Hết hạn {expiryText}
+            {t('groupCapture.drive.expiresBadge', { date: expiryText })}
           </span>
         )}
       </div>
@@ -120,9 +123,12 @@ export default function DriveExportPanel({
         <div className="mt-3.5 flex items-center gap-3 rounded-xl bg-white/90 px-3.5 py-3 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
           <Spin size="small" />
           <span>
-            Đang lưu lên Google Drive… (
-            {record.totalFiles > 0 ? `${record.uploadedFiles}/${record.totalFiles}` : 'đang chuẩn bị'}
-            )
+            {t('groupCapture.drive.uploadingProgress', {
+              progress:
+                record.totalFiles > 0
+                  ? `${record.uploadedFiles}/${record.totalFiles}`
+                  : t('groupCapture.drive.preparing'),
+            })}
           </span>
         </div>
       )}
@@ -136,7 +142,7 @@ export default function DriveExportPanel({
             className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700 hover:text-white"
           >
             <ExternalLink size={16} />
-            MỞ ALBUM GOOGLE DRIVE
+            {t('groupCapture.drive.openDriveBtn')}
           </a>
           {record.error && (
             <p className="text-xs text-amber-700">{record.error}</p>
@@ -149,9 +155,9 @@ export default function DriveExportPanel({
           <div className="flex items-start gap-2 text-xs text-rose-700">
             <ShieldAlert size={16} className="mt-0.5 shrink-0" />
             <div>
-              <p className="font-semibold">Đẩy lên Google Drive chưa thành công</p>
+              <p className="font-semibold">{t('groupCapture.drive.failedTitle')}</p>
               <p className="mt-0.5 text-rose-600/90">
-                {record?.error || 'Có sự cố kết nối Drive. Bạn vẫn tải được ảnh trực tiếp từ web bên dưới.'}
+                {record?.error || t('groupCapture.drive.failedFallbackDesc')}
               </p>
             </div>
           </div>
@@ -163,7 +169,7 @@ export default function DriveExportPanel({
               onClick={handleRetry}
               className="font-semibold"
             >
-              Thử lại đẩy lên Drive
+              {t('groupCapture.drive.retryBtn')}
             </Button>
           )}
         </div>
@@ -171,7 +177,7 @@ export default function DriveExportPanel({
 
       {isExpired && (
         <div className="mt-3.5 rounded-xl bg-slate-100 px-3.5 py-2.5 text-xs text-slate-600">
-          Thư mục trên Google Drive đã hết hạn 7 ngày và đã tự động xóa.
+          {t('groupCapture.drive.expiredDesc')}
         </div>
       )}
 
@@ -179,8 +185,8 @@ export default function DriveExportPanel({
         <div className="mt-3.5 space-y-2.5">
           <p className="text-xs text-slate-600">
             {isHost
-              ? 'Bấm nút bên dưới để tạo thư mục Google Drive và chia sẻ cho cả nhóm.'
-              : 'Đang chờ hệ thống hoặc trưởng phòng đồng bộ thư mục Google Drive...'}
+              ? t('groupCapture.drive.emptyHostHint')
+              : t('groupCapture.drive.emptyMemberHint')}
           </p>
           {isHost && (
             <Button
@@ -190,7 +196,7 @@ export default function DriveExportPanel({
               onClick={handleCreateExport}
               className="h-10 bg-emerald-600 font-bold hover:bg-emerald-700 border-none"
             >
-              LƯU ALBUM LÊN GOOGLE DRIVE
+              {t('groupCapture.drive.saveBtn')}
             </Button>
           )}
         </div>
@@ -199,17 +205,16 @@ export default function DriveExportPanel({
       {isHost && !isExpired && record && (
         <div className="mt-3.5 border-t border-emerald-200/70 pt-3">
           <p className="text-xs text-slate-600">
-            🔒 Quyền truy cập:{' '}
+            {t('groupCapture.drive.accessPrefix')}{' '}
             <span className="font-semibold text-slate-800">
-              chỉ thành viên trong phòng (email Google) được xem
+              {t('groupCapture.drive.accessHighlight')}
             </span>
-            . Quản trị viên có thể mở link công khai khi cần.
+            {t('groupCapture.drive.accessSuffix')}
           </p>
 
           {record.shareMode === 'MEMBERS' && (record.unsharedEmails?.length ?? 0) > 0 && (
             <p className="mt-1.5 text-[11px] text-amber-700">
-              💡 Có {record.unsharedEmails.length} thành viên không dùng email Google nên chưa
-              nhận được quyền xem trực tiếp. Liên hệ quản trị viên nếu muốn mở link cho cả nhóm.
+              {t('groupCapture.drive.unsharedNotice', { count: record.unsharedEmails.length })}
             </p>
           )}
         </div>

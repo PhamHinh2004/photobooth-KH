@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Body,
+  Headers,
   Param,
   Query,
   UseGuards,
@@ -20,6 +21,7 @@ import { RepostDto } from './dto/repost.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { resolveRequestLang } from '../../common/request-lang.util';
 import { SessionType } from '../session-results/entities/session-result.entity';
 
 @ApiTags('Posts')
@@ -219,8 +221,13 @@ export class PostsController {
   getPostAnalytics(
     @Param('id') id: string,
     @CurrentUser() user: { id: string },
+    @Headers('accept-language') acceptLanguage?: string,
   ) {
-    return this.postsService.getPostAnalytics(id, user.id);
+    return this.postsService.getPostAnalytics(
+      id,
+      user.id,
+      resolveRequestLang(acceptLanguage),
+    );
   }
 
   @ApiOperation({ summary: 'Simulate trending status for test' })

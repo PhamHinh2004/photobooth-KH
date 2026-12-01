@@ -13,6 +13,7 @@ import { RepostDto } from './dto/repost.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { PostStatus } from './entities/post.entity';
 import { screenContent } from '../moderation/content-screening';
+import { RequestLang } from '../../common/request-lang.util';
 
 @Injectable()
 export class PostsService implements OnModuleInit {
@@ -953,7 +954,12 @@ export class PostsService implements OnModuleInit {
     };
   }
 
-  async getPostAnalytics(postId: string, accountId: string) {
+  async getPostAnalytics(
+    postId: string,
+    accountId: string,
+    lang: RequestLang = 'vi',
+  ) {
+    const isEn = lang === 'en';
     const post = await this.postRepository.findOne({
       where: { id: postId },
       relations: { account: { customer: true }, session: { photo: { frame: true }, room: true } },
@@ -961,7 +967,11 @@ export class PostsService implements OnModuleInit {
     if (!post) throw new NotFoundException('Post not found');
 
     if (post.account_id !== accountId) {
-      throw new ForbiddenException('Bạn không có quyền xem dữ liệu phân tích của bài viết này');
+      throw new ForbiddenException(
+        isEn
+          ? 'You do not have permission to view analytics for this post'
+          : 'Bạn không có quyền xem dữ liệu phân tích của bài viết này',
+      );
     }
 
     // Recalculate score to get fresh data
@@ -1044,9 +1054,13 @@ export class PostsService implements OnModuleInit {
     const topPosts = rawTopPosts.map((p, idx) => ({
       id: p.id,
       rank: p.trending_rank || (idx + 1),
-      title: p.caption ? (p.caption.length > 35 ? p.caption.slice(0, 35) + '...' : p.caption) : `Bài viết #${p.id.slice(0, 6).toUpperCase()}`,
-      sub: p.session?.photo?.frame?.name ? `Frame ${p.session.photo.frame.name}` : 'Frame Chuẩn',
-      author: p.account?.customer?.fullName || p.account?.username || 'Người dùng',
+      title: p.caption
+        ? (p.caption.length > 35 ? p.caption.slice(0, 35) + '...' : p.caption)
+        : (isEn ? `Post #${p.id.slice(0, 6).toUpperCase()}` : `Bài viết #${p.id.slice(0, 6).toUpperCase()}`),
+      sub: p.session?.photo?.frame?.name
+        ? `Frame ${p.session.photo.frame.name}`
+        : (isEn ? 'Standard Frame' : 'Frame Chuẩn'),
+      author: p.account?.customer?.fullName || p.account?.username || (isEn ? 'User' : 'Người dùng'),
       likes: p.likes_count,
       comments: p.comments_count,
       frames: p.use_frame_count,
@@ -1063,7 +1077,10 @@ export class PostsService implements OnModuleInit {
         status: post.status,
         frame_id: post.session?.photo?.frame?.id || null,
         frame_name: post.session?.photo?.frame?.name || null,
-        author_name: post.account?.customer?.fullName || post.account?.username || 'Người dùng KH Booth',
+        author_name:
+          post.account?.customer?.fullName ||
+          post.account?.username ||
+          (isEn ? 'KH Booth User' : 'Người dùng KH Booth'),
         author_username: post.account?.username || 'user',
         author_avatar: post.account?.customer?.image || post.account?.avatarUrl || null,
       },

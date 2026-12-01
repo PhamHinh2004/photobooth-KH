@@ -2,6 +2,8 @@ import { RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ConfigProvider, App as AntApp, theme } from 'antd'
 import viVN from 'antd/locale/vi_VN'
+import enUS from 'antd/locale/en_US'
+import { useTranslation } from 'react-i18next'
 import router from '@/routes'
 import './App.css'
 
@@ -15,10 +17,13 @@ const queryClient = new QueryClient({
 })
 
 function App() {
+  const { i18n } = useTranslation()
+  const antdLocale = i18n.language?.startsWith('en') ? enUS : viVN
+
   return (
     <QueryClientProvider client={queryClient}>
       <ConfigProvider
-        locale={viVN}
+        locale={antdLocale}
         theme={{
           token: {
             colorPrimary: '#e94560',

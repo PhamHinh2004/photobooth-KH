@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { ConfigProvider, Spin, Modal, Input, Rate } from 'antd'
@@ -26,6 +27,7 @@ import type { GifRecord, PackageOption, Frame, FilterPreset, PhotoRecord, Record
 import stepsData from '@/data/steps.json'
 
 export default function CapturePage() {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
   const { user, isAuthenticated } = useAuthStore()
@@ -100,7 +102,7 @@ export default function CapturePage() {
   const [isSharing, setIsSharing] = useState(false)
   const [shareError, setShareError] = useState<string | null>(null)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
-  const [captionText, setCaptionText] = useState('Vừa chụp bộ ảnh thật cool tại KH BOOTH AI! 😎✨')
+  const [captionText, setCaptionText] = useState(() => t('studioFull.capturePage.defaultCaption'))
   const [frameRating, setFrameRating] = useState<number>(5)
 
   // Cancel confirmation modal
@@ -215,7 +217,7 @@ export default function CapturePage() {
         setCustomerId(profile.id)
       })
       .catch(() => {
-        setCustomerError('Không lấy được thông tin khách hàng. Vui lòng đăng nhập lại.')
+        setCustomerError(t('studioFull.capturePage.customerError'))
       })
       .finally(() => setCustomerLoading(false))
   }, [isAuthenticated, user, navigate])
@@ -410,7 +412,7 @@ export default function CapturePage() {
           clearSoloSession(String(user.id))
         } catch (err: any) {
           console.error('Lỗi khi tải kết quả lên:', err)
-          setUploadError(err.message || 'Lưu kết quả thất bại')
+          setUploadError(err.message || t('studioFull.capturePage.uploadFailed'))
         } finally {
           setIsUploading(false)
         }
@@ -418,19 +420,19 @@ export default function CapturePage() {
 
       performUpload()
     }
-  }, [step, customerId, user, processedPhotoBlob, originalPhotoBlob, recordingBlob, gifBlob, selectedFrame, clearSoloSession])
+  }, [step, customerId, user, processedPhotoBlob, originalPhotoBlob, recordingBlob, gifBlob, selectedFrame, clearSoloSession, t])
 
   const steps = stepsData
   const currentStepIdx = steps.findIndex(s => s.key === step)
 
   // Step labels matching Figma design
   const stepLabels = [
-    { key: 'package-select', label: 'Chọn Frame', icon: '▣' },
-    { key: 'frame-select', label: 'Chọn Style Frame', icon: '✨' },
-    { key: 'capturing', label: 'Chụp Ảnh', icon: '📷' },
-    { key: 'review', label: 'Review Ảnh', icon: '🔄' },
-    { key: 'filter', label: 'Hậu Kỳ & Sticker', icon: '🎨' },
-    { key: 'result', label: 'Nhận Kết Quả', icon: '🎁' },
+    { key: 'package-select', label: t('studioFull.capturePage.steps.packageSelect'), icon: '▣' },
+    { key: 'frame-select', label: t('studioFull.capturePage.steps.frameSelect'), icon: '✨' },
+    { key: 'capturing', label: t('studioFull.capturePage.steps.capturing'), icon: '📷' },
+    { key: 'review', label: t('studioFull.capturePage.steps.review'), icon: '🔄' },
+    { key: 'filter', label: t('studioFull.capturePage.steps.filter'), icon: '🎨' },
+    { key: 'result', label: t('studioFull.capturePage.steps.result'), icon: '🎁' },
   ]
 
   const handleShareToFeed = async () => {
@@ -452,7 +454,7 @@ export default function CapturePage() {
       navigate(`/reviews`)
     } catch (err: any) {
       console.error('Lỗi khi chia sẻ lên feed:', err)
-      setShareError('Không thể chia sẻ bài viết, vui lòng thử lại sau.')
+      setShareError(t('studioFull.capturePage.shareError'))
     } finally {
       setIsSharing(false)
     }
@@ -461,7 +463,7 @@ export default function CapturePage() {
   if (!postProductionRestoreComplete) {
     return (
       <div className="flex min-h-screen items-center justify-center pt-24">
-        <Spin size="large" tip="Đang khôi phục tiến trình hậu kỳ..." />
+        <Spin size="large" tip={t('capture.restoring')} />
       </div>
     )
   }
@@ -544,7 +546,7 @@ export default function CapturePage() {
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 pb-12">
         {customerLoading && (
           <div className="flex justify-center py-16">
-            <Spin tip="Đang tải studio..." size="large" />
+            <Spin tip={t('studioFull.capturePage.loadingStudio')} size="large" />
           </div>
         )}
 
@@ -555,7 +557,7 @@ export default function CapturePage() {
               onClick={() => navigate('/login')}
               className="px-6 py-2.5 rounded-xl bg-red-500 text-white font-bold text-sm shadow-lg hover:bg-red-600 transition-all cursor-pointer"
             >
-              Đăng nhập lại
+              {t('studioFull.capturePage.relogin')}
             </button>
           </div>
         )}
@@ -565,7 +567,7 @@ export default function CapturePage() {
             {frameLoading ? (
               <div className="flex flex-col items-center justify-center py-24 gap-3 bg-white/70 backdrop-blur-sm rounded-3xl border border-gray-100 shadow-sm">
                 <Spin size="large" />
-                <p className="text-sm text-gray-600 font-medium">Đang chuẩn bị phòng chụp đơn với khung ảnh...</p>
+                <p className="text-sm text-gray-600 font-medium">{t('studioFull.capturePage.preparingBooth')}</p>
               </div>
             ) : (
               <>
@@ -621,47 +623,47 @@ export default function CapturePage() {
                 {isUploading ? (
                   <>
                     <div className="w-20 h-20 border-4 border-[#FF00FF] border-t-transparent rounded-full animate-spin mb-6" />
-                    <h2 className="text-3xl font-black mb-2 animate-pulse text-gray-900">ĐANG TẢI LÊN...</h2>
-                    <p className="text-gray-500">Vui lòng đợi trong giây lát, hệ thống đang lưu ảnh, video và GIF của bạn.</p>
+                    <h2 className="text-3xl font-black mb-2 animate-pulse text-gray-900">{t('studioFull.capturePage.uploadingTitle')}</h2>
+                    <p className="text-gray-500">{t('studioFull.capturePage.uploadingDesc')}</p>
                   </>
                 ) : uploadError ? (
                   <>
                     <div className="text-6xl mb-4">❌</div>
-                    <h2 className="text-3xl font-black mb-2 text-red-500">LỖI TẢI LÊN</h2>
+                    <h2 className="text-3xl font-black mb-2 text-red-500">{t('studioFull.capturePage.uploadErrorTitle')}</h2>
                     <p className="text-gray-500 mb-8">{uploadError}</p>
                     <button
                       onClick={() => setStep('filter')}
                       className="px-8 py-3 rounded-full bg-red-50 text-red-500 border border-red-200 font-bold hover:bg-red-100 transition-all cursor-pointer"
                     >
-                      Quay Lại &amp; Thử Lại
+                      {t('studioFull.capturePage.backAndRetry')}
                     </button>
                   </>
                 ) : uploadSuccess ? (
                   <>
                     <div className="text-6xl mb-4">🎉</div>
-                    <h2 className="text-3xl font-black mb-4 text-gray-900">KẾT QUẢ ĐÃ SẴN SÀNG!</h2>
+                    <h2 className="text-3xl font-black mb-4 text-gray-900">{t('studioFull.capturePage.resultReadyTitle')}</h2>
                     <p className="text-gray-500 mb-6">
                       {uploadedResults.recording?.file_url
-                        ? 'Ảnh, GIF và video hậu trường đã được lưu thành công.'
-                        : 'Ảnh và GIF đã được lưu. Trình duyệt không tạo được video hậu trường.'}
+                        ? t('studioFull.capturePage.resultSavedAll')
+                        : t('studioFull.capturePage.resultSavedNoVideo')}
                     </p>
                     <div className="grid w-full gap-3 text-left sm:grid-cols-3">
                       {uploadedResults.photo?.processed_file_url && (
                         <a href={uploadedResults.photo.processed_file_url} target="_blank" rel="noreferrer" className="rounded-2xl border border-slate-200 bg-slate-50 p-3 hover:border-fuchsia-400">
-                          <img src={uploadedResults.photo.processed_file_url} alt="Ảnh cuối cùng" className="mb-2 aspect-square w-full rounded-xl object-contain" />
-                          <span className="text-xs font-bold text-slate-700">Ảnh cuối cùng</span>
+                          <img src={uploadedResults.photo.processed_file_url} alt={t('studioFull.capturePage.finalPhotoAlt')} className="mb-2 aspect-square w-full rounded-xl object-contain" />
+                          <span className="text-xs font-bold text-slate-700">{t('studioFull.capturePage.finalPhotoLabel')}</span>
                         </a>
                       )}
                       {uploadedResults.gif && (
                         <a href={uploadedResults.gif.image_url} target="_blank" rel="noreferrer" className="rounded-2xl border border-slate-200 bg-slate-50 p-3 hover:border-fuchsia-400">
-                          <img src={uploadedResults.gif.image_url} alt="GIF hậu kỳ" className="mb-2 aspect-square w-full rounded-xl object-contain" />
-                          <span className="text-xs font-bold text-slate-700">GIF</span>
+                          <img src={uploadedResults.gif.image_url} alt={t('studioFull.capturePage.gifAlt')} className="mb-2 aspect-square w-full rounded-xl object-contain" />
+                          <span className="text-xs font-bold text-slate-700">{t('studioFull.capturePage.gifLabel')}</span>
                         </a>
                       )}
                       {uploadedResults.recording?.file_url && (
                         <a href={uploadedResults.recording.file_url} target="_blank" rel="noreferrer" className="rounded-2xl border border-slate-200 bg-slate-50 p-3 hover:border-fuchsia-400">
                           <video src={uploadedResults.recording.file_url} controls className="mb-2 aspect-square w-full rounded-xl object-contain" />
-                          <span className="text-xs font-bold text-slate-700">Video hậu trường</span>
+                          <span className="text-xs font-bold text-slate-700">{t('studioFull.capturePage.btsVideoLabel')}</span>
                         </a>
                       )}
                     </div>
@@ -681,14 +683,14 @@ export default function CapturePage() {
                         }}
                         className="px-8 py-3 rounded-full border-2 border-[#FF00FF] text-[#FF00FF] font-bold hover:bg-[#FF00FF] hover:text-white transition-all cursor-pointer"
                       >
-                        Chụp Lượt Mới
+                        {t('capture.newSession')}
                       </button>
                       <button
                         onClick={() => setIsShareModalOpen(true)}
                         disabled={isSharing || !createdSessionId}
                         className="px-8 py-3 rounded-full bg-gradient-to-r from-[#FF00FF] to-[#89CFF0] text-white font-bold shadow-lg hover:scale-105 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                       >
-                        🌟 Chia Sẻ Lên Feed
+                        {t('capture.shareToFeed')}
                       </button>
                     </div>
                   </>
@@ -703,24 +705,24 @@ export default function CapturePage() {
 
       <ConfigProvider theme={{ token: { fontFamily: 'Arial, Helvetica, sans-serif' } }}>
         <Modal
-          title="Chia Sẻ Lên Feed"
+          title={t('studioFull.capturePage.shareModalTitle')}
           open={isShareModalOpen}
           onCancel={() => setIsShareModalOpen(false)}
           onOk={handleShareToFeed}
           confirmLoading={isSharing}
-          okText="Gửi"
-          cancelText="Hủy"
+          okText={t('studioFull.capturePage.shareOk')}
+          cancelText={t('studioFull.capturePage.shareCancel')}
           okButtonProps={{ className: "bg-[#FF00FF] hover:bg-[#D500D5] border-none" }}
         >
           <div className="flex flex-col gap-4 mt-4">
             <div className="flex items-center gap-2">
-              <span className="font-bold text-gray-700">Đánh giá Frame:</span>
+              <span className="font-bold text-gray-700">{t('studioFull.capturePage.rateFrame')}</span>
               <Rate value={frameRating} onChange={setFrameRating} className="text-[#FF00FF]" />
             </div>
             <Input.TextArea
               value={captionText}
               onChange={(e) => setCaptionText(e.target.value)}
-              placeholder="Viết cảm nghĩ của bạn về bức ảnh này..."
+              placeholder={t('studioFull.capturePage.captionPlaceholder')}
               autoSize={{ minRows: 3, maxRows: 6 }}
             />
           </div>
@@ -743,9 +745,9 @@ export default function CapturePage() {
             <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mb-4">
               <span className="text-3xl">⚠️</span>
             </div>
-            <h3 className="text-xl font-black text-gray-900 mb-2">Hủy lần chụp này?</h3>
+            <h3 className="text-xl font-black text-gray-900 mb-2">{t('studioFull.capturePage.cancelModalTitle')}</h3>
             <p className="text-gray-500 text-sm mb-6 max-w-xs">
-              Nếu quay lại, toàn bộ ảnh đã chụp và dữ liệu của lần chụp hiện tại sẽ bị mất. Bạn có chắc chắn muốn hủy không?
+              {t('studioFull.capturePage.cancelModalDesc')}
             </p>
             <div className="flex gap-3 w-full">
               <button
@@ -755,13 +757,13 @@ export default function CapturePage() {
                 }}
                 className="flex-1 py-2.5 rounded-full border-2 border-gray-200 text-gray-700 font-bold text-sm hover:bg-gray-50 transition-all cursor-pointer bg-transparent"
               >
-                Tiếp Tục Chụp
+                {t('studioFull.capturePage.continueCapturing')}
               </button>
               <button
                 onClick={confirmCancelAndGoBack}
                 className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-red-500 to-rose-500 text-white font-bold text-sm shadow-lg hover:opacity-90 transition-all cursor-pointer border-0"
               >
-                Hủy &amp; Quay Lại
+                {t('studioFull.capturePage.cancelAndBack')}
               </button>
             </div>
           </div>

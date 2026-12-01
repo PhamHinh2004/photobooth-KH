@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../stores/auth.store';
 import { socialApi } from '../../api/social.api';
 import { message } from 'antd';
@@ -24,6 +25,7 @@ interface FormatRange {
 }
 
 export function CommentInput({ postId, parentCommentId, compact, onSuccess }: CommentInputProps) {
+  const { t } = useTranslation();
   const [content, setContent] = useState('');
   const [formats, setFormats] = useState<FormatRange[]>([]);
   const [gifUrl, setGifUrl] = useState<string | null>(null);
@@ -171,7 +173,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
       : formattedContent;
     if (!finalContent) return;
     if (!isAuthenticated) {
-      message.info('Vui lòng đăng nhập để bình luận.');
+      message.info(t('socialFull.loginToComment'));
       return;
     }
     try {
@@ -186,7 +188,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
       setGifUrl(null);
       onSuccess?.();
     } catch {
-      message.error('Gửi bình luận thất bại.');
+      message.error(t('socialFull.sendCommentError'));
     } finally {
       setSubmitting(false);
     }
@@ -253,7 +255,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
                 value={content}
                 onChange={(e) => handleContentChange(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Viết câu trả lời..."
+                placeholder={t('socialFull.replyPlaceholder')}
                 className="w-full bg-zinc-50 border border-zinc-200 rounded-xl pl-3 pr-16 py-2 text-sm focus:outline-none focus:border-pink-400 focus:ring-1 focus:ring-pink-300 resize-none h-10 transition-all"
                 disabled={submitting}
               />
@@ -291,7 +293,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
             disabled={submitting || (!content.trim() && !gifUrl)}
             className="h-10 px-4 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white text-sm font-semibold rounded-xl transition-all shadow hover:shadow-md disabled:opacity-40 disabled:shadow-none flex items-center gap-1"
           >
-            <Send size={13} /> Gửi
+            <Send size={13} /> {t('socialFull.sendBtn')}
           </button>
         </div>
 
@@ -317,7 +319,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
       <form onSubmit={handleSubmit} className="bg-white border border-zinc-200 rounded-2xl shadow-sm hover:shadow-md transition-shadow overflow-visible">
         {/* Quick emojis at top */}
         <div className="px-4 py-2 bg-zinc-50/50 border-b border-zinc-100 flex gap-2 overflow-x-auto no-scrollbar">
-          <span className="text-[10px] font-bold text-zinc-400 uppercase self-center mr-1">Nhanh:</span>
+          <span className="text-[10px] font-bold text-zinc-400 uppercase self-center mr-1">{t('socialFull.quickLabel')}</span>
           {QUICK_EMOJIS.map(emoji => (
             <button
               key={emoji}
@@ -347,7 +349,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
         <div className="relative px-4 pt-3 pb-2 min-h-[96px]">
           {!content.trim() && (
             <div className="pointer-events-none absolute inset-x-4 top-3 text-sm text-zinc-400 whitespace-pre-wrap leading-relaxed">
-              Chia sẻ cảm nghĩ của bạn... (Ctrl+Enter để gửi)
+              {t('socialFull.commentPlaceholder')}
             </div>
           )}
 
@@ -382,7 +384,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
                 className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${
                   showEmoji ? 'bg-yellow-100 text-yellow-600' : 'text-zinc-500 hover:bg-zinc-100 hover:text-yellow-500'
                 }`}
-                title="Chèn emoji"
+                title={t('socialFull.insertEmojiTitle')}
               >
                 <Smile size={15} />
                 <span className="hidden sm:inline">Emoji</span>
@@ -400,7 +402,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
                 className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${
                   showGif ? 'bg-purple-100 text-purple-600' : 'text-zinc-500 hover:bg-zinc-100 hover:text-purple-500'
                 }`}
-                title="Chèn GIF"
+                title={t('socialFull.insertGifTitle')}
               >
                 <ImagePlay size={15} />
                 <span className="hidden sm:inline">GIF</span>
@@ -419,7 +421,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => wrapSelection('**', '**')}
               className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 transition-colors font-bold text-lg"
-              title="In đậm"
+              title={t('socialFull.boldTitle')}
             >
               B
             </button>
@@ -430,7 +432,7 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => wrapSelection('_', '_')}
               className="w-8 h-8 flex items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 transition-colors italic text-lg"
-              title="In nghiêng"
+              title={t('socialFull.italicTitle')}
             >
               I
             </button>
@@ -447,9 +449,9 @@ export function CommentInput({ postId, parentCommentId, compact, onSuccess }: Co
               className="flex items-center gap-1.5 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white text-[13px] font-bold rounded-xl px-4 py-1.5 transition-all shadow hover:shadow-md disabled:opacity-40 disabled:shadow-none"
             >
               {submitting ? (
-                <span className="flex items-center gap-1"><svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>Đang gửi</span>
+                <span className="flex items-center gap-1"><svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg>{t('socialFull.sendingBtn')}</span>
               ) : (
-                <><Send size={13} /> Gửi</>
+                <><Send size={13} /> {t('socialFull.sendBtn')}</>
               )}
             </button>
           </div>
