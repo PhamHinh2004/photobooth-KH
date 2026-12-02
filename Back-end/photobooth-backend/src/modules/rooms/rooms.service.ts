@@ -8,9 +8,8 @@ import {
   Logger,
   OnModuleDestroy,
 } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan } from 'typeorm';
+import { Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { randomUUID } from 'crypto';
 
@@ -1709,53 +1708,5 @@ export class RoomsService implements OnModuleDestroy {
       recording: recording ? { id: recording.id, url: recording.file_url, duration: recording.duration_seconds } : null,
       gif: gif ? { id: gif.id, url: gif.image_url } : null,
     };
-  }
-
-  /**
-   * Cron job dọn dẹp các phòng và file R2 đã hoàn tất quá 7 ngày (chạy mỗi ngày lúc 3:00 AM)
-   */
-  @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  async cleanupExpiredRoomMedia() {
-    const logger = new Logger('CleanupExpiredRoomMediaCron');
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
-    const expiredRooms = await this.roomRepository.find({
-      where: [
-        { status: RoomStatus.COMPLETED, completed_at: LessThan(sevenDaysAgo) },
-        { status: RoomStatus.POST_PRODUCTION, completed_at: LessThan(sevenDaysAgo) },
-      ],
-    });
-
-    if (!expiredRooms.length) return;
-    logger.log(`Tìm thấy ${expiredRooms.length} phòng đã quá hạn 7 ngày, tiến hành dọn dẹp file R2...`);
-
-    for (const room of expiredRooms) {
-      try {
-        const results = await this.sessionResultRepository.find({
-          where: { room_id: room.id },
-          relations: { photo: true, recording: true, gif: true },
-        });
-
-        for (const res of results) {
-          if (res.photo?.processed_file_url) {
-            await this.storageService.deleteFile(res.photo.processed_file_url).catch(() => { });
-          }
-          if (res.photo?.original_file_url) {
-            await this.storageService.deleteFile(res.photo.original_file_url).catch(() => { });
-          }
-          if (res.recording?.file_url) {
-            await this.storageService.deleteFile(res.recording.file_url).catch(() => { });
-          }
-          if (res.gif?.image_url) {
-            await this.storageService.deleteFile(res.gif.image_url).catch(() => { });
-          }
-        }
-
-        await this.roomRepository.update(room.id, { status: RoomStatus.EXPIRED });
-        logger.log(`Đã dọn dẹp file phòng #${room.room_code} (Room ID: ${room.id})`);
-      } catch (err: any) {
-        logger.error(`Lỗi khi dọn dẹp phòng ${room.id}: ${err.message}`);
-      }
-    }
   }
 }

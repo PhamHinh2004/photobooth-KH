@@ -5,10 +5,6 @@ import { Room, RoomStatus } from './entities/room.entity';
 import { RoomParticipant } from './entities/room-participant.entity';
 import { SharedDocumentStatus } from './entities/room-shared-document.entity';
 
-jest.mock('@nestjs/schedule', () => ({
-  Cron: () => () => undefined,
-  CronExpression: { EVERY_DAY_AT_3AM: '0 3 * * *' },
-}));
 jest.mock('@nestjs/event-emitter', () => ({
   EventEmitter2: class EventEmitter2 {},
 }));
