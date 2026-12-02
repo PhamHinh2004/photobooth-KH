@@ -1,5 +1,10 @@
 import axiosInstance from './axios'
-import type { Frame, GifRecord, PhotoRecord, RecordingRecord } from '@/types/capture.types'
+import type { Frame, FrameTypeStyle, GifRecord, PhotoRecord, RecordingRecord } from '@/types/capture.types'
+
+export async function getActiveTypeStyles(): Promise<FrameTypeStyle[]> {
+  const res = await axiosInstance.get<FrameTypeStyle[]>('/type-styles')
+  return res.data
+}
 
 export async function getFrames(name?: string): Promise<Frame[]> {
   const url = name ? `/frames?name=${encodeURIComponent(name)}` : '/frames'
