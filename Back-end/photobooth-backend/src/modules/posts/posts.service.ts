@@ -8,6 +8,8 @@ import { PostRepost } from './entities/post-repost.entity';
 import { SavedPost } from './entities/saved-post.entity';
 import { SavedCollection } from './entities/saved-collection.entity';
 import { SessionResult, SessionType } from '../session-results/entities/session-result.entity';
+import { Comment } from '../comments/entities/comment.entity';
+import { ContentReport, ReportTargetType } from '../moderation/entities/content-report.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { RepostDto } from './dto/repost.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
@@ -772,6 +774,35 @@ export class PostsService implements OnModuleInit {
     return postWithRelations;
   }
 
+  private async deletePostWithRelations(manager: EntityManager, post: Post): Promise<void> {
+    if (post.rating && post.session?.photo?.frame_id) {
+      await this.revertRatingFromFrame(manager, post.session.photo.frame_id, post.rating);
+    }
+
+    const commentRows = await manager.find(Comment, {
+      where: { post_id: post.id },
+      select: { id: true },
+    });
+    const commentIds = commentRows.map((comment) => comment.id);
+
+    await manager.delete(Comment, { post_id: post.id });
+    await manager.delete(PostLike, { post_id: post.id });
+    await manager.delete(PostRepost, { post_id: post.id });
+    await manager.delete(SavedPost, { post_id: post.id });
+    await manager.delete(ContentReport, {
+      target_type: ReportTargetType.POST,
+      target_id: post.id,
+    });
+    if (commentIds.length > 0) {
+      await manager.delete(ContentReport, {
+        target_type: ReportTargetType.COMMENT,
+        target_id: In(commentIds),
+      });
+    }
+
+    await manager.remove(post);
+  }
+
   async remove(id: string, accountId: string) {
     const post = await this.postRepository.findOne({
       where: { id },
@@ -781,12 +812,10 @@ export class PostsService implements OnModuleInit {
     if (post.account_id !== accountId) throw new ForbiddenException('You can only delete your own posts');
 
     await this.dataSource.transaction(async (manager) => {
-      if (post.rating && post.session?.photo?.frame_id) {
-        await this.revertRatingFromFrame(manager, post.session.photo.frame_id, post.rating);
-      }
-      await manager.remove(post);
+      await this.deletePostWithRelations(manager, post);
     });
 
+    await this.recalculateAllRanks();
     this.eventEmitter.emit('post.deleted', id);
   }
 
@@ -798,12 +827,10 @@ export class PostsService implements OnModuleInit {
     if (!post) throw new NotFoundException('Post not found');
 
     await this.dataSource.transaction(async (manager) => {
-      if (post.rating && post.session?.photo?.frame_id) {
-        await this.revertRatingFromFrame(manager, post.session.photo.frame_id, post.rating);
-      }
-      await manager.remove(post);
+      await this.deletePostWithRelations(manager, post);
     });
 
+    await this.recalculateAllRanks();
     this.eventEmitter.emit('post.deleted', id);
   }
 
