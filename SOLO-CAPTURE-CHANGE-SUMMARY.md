@@ -49,11 +49,12 @@ Tài liệu bàn giao các cập nhật UI/UX của luồng **chụp đơn** đ�
 ### Bước 5 — Hậu kỳ
 
 - Tiêu đề bước 5 dùng `solo-capture-step-title` và Arial trực tiếp để tránh style gradient làm tiêu đề lệch font so với các bước trước.
-- Các công cụ được trình bày thành bốn mục thu gọn/mở rộng, giúp người dùng nhận ra các tính năng nhưng không phải nhìn thấy toàn bộ biểu mẫu cùng lúc:
+- Các công cụ được trình bày thành năm mục thu gọn/mở rộng, giúp người dùng nhận ra các tính năng nhưng không phải nhìn thấy toàn bộ biểu mẫu cùng lúc:
   1. Chọn Filter Màu Ảnh
-  2. Tách nền & nền ảnh từng slot
-  3. Kho Icon & Sticker
-  4. Tạo chữ kỷ niệm
+  2. Làm sáng & mịn da (chỉ chụp đơn; cường độ 0–100, mặc định tắt; nhận diện mặt và xử lý ảnh cục bộ trên thiết bị, giảm nhẹ khuyết điểm nhỏ)
+  3. Tách nền & nền ảnh từng slot
+  4. Kho Icon & Sticker
+  5. Tạo chữ kỷ niệm
 - Mục tách nền vẫn hiển thị khi không áp dụng, kèm giải thích; nội dung thao tác chỉ hiển thị trong trường hợp hỗ trợ.
 - Danh sách icon có vùng cuộn dọc riêng bên trong mục Kho Icon & Sticker; giới hạn chiều cao theo `min(18rem, 55vh)`, hỗ trợ cuộn cảm ứng và không chiếm chiều cao vô hạn của trang.
 - Icon mặc định được tải theo collection của Iconify, tạo data URL SVG để tái sử dụng; một số tên icon sai được thay bằng ID đã xác minh. Khi lỗi tải, giao diện báo lỗi và có thao tác thử lại.

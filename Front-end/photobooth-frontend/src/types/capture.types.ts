@@ -117,6 +117,7 @@ export interface PhotoSticker {
 
 export interface PhotoEditorDraft {
   selectedFilter: FilterPreset
+  skinRetouchStrength?: number
   backgroundRemovedPhotos: (string | null)[]
   slotBackgrounds: string[]
   slotBackgroundImages: (string | null)[]
