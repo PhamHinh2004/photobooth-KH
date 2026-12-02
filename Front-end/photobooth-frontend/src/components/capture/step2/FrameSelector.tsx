@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Spin, Alert } from 'antd'
 import { CrownOutlined, LockOutlined } from '@ant-design/icons'
-import { getFrames, getFramesByAspectRatio } from '@/api/capture.api'
-import type { Frame, PackageOption } from '@/types/capture.types'
+import { getActiveTypeStyles, getFrames, getFramesByAspectRatio } from '@/api/capture.api'
+import type { Frame, FrameTypeStyle, PackageOption } from '@/types/capture.types'
 
 interface FrameSelectorProps {
   selectedPackage?: PackageOption | null
@@ -17,23 +17,70 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [frames, setFrames] = useState<Frame[]>([])
+  const [typeStyles, setTypeStyles] = useState<FrameTypeStyle[]>([])
+  const [typeStylesLoaded, setTypeStylesLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
-  const [selectedTag, setSelectedTag] = useState<string>('all')
+  const [selectedStyleId, setSelectedStyleId] = useState<string>('all')
   const [selectedFrame, setSelectedFrame] = useState<Frame | null>(null)
 
-  const tags = [
-    { key: 'all', label: t('studioFull.step2.tagAll', { count: frames.length }), icon: '' },
-    { key: 'y2k', label: 'Y2K Cyber', icon: '✨' },
-    { key: 'retro', label: 'Retro Vintage', icon: '🎞️' },
-    { key: 'anime', label: 'Anime Manga', icon: '🌸' },
-    { key: 'marvel', label: 'Marvel / Comics', icon: '🦸' },
-    { key: 'pastel', label: 'Cute Pastel', icon: '🦄' },
-    { key: 'minimal', label: 'Minimalist Clean', icon: '🔍' },
-  ]
+  useEffect(() => {
+    let cancelled = false
+    getActiveTypeStyles()
+      .then((data) => {
+        if (!cancelled) {
+          setTypeStyles(Array.isArray(data) ? data : [])
+          setTypeStylesLoaded(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTypeStylesLoaded(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const availableStyles = useMemo(() => {
+    if (typeStylesLoaded) {
+      return typeStyles
+    }
+    const map = new Map<string, FrameTypeStyle>()
+    for (const frame of frames) {
+      if (frame.type_style && frame.type_style.is_active !== false && !map.has(frame.type_style.id)) {
+        map.set(frame.type_style.id, frame.type_style)
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  }, [typeStyles, typeStylesLoaded, frames])
+
+  const styleCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const frame of frames) {
+      const styleId = frame.type_style_id ?? frame.type_style?.id
+      if (styleId) {
+        counts.set(styleId, (counts.get(styleId) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [frames])
+
+  const tags = useMemo(
+    () => [
+      { key: 'all', label: t('studioFull.step2.tagAll', { count: frames.length }), count: null as number | null },
+      ...availableStyles.map((style) => ({
+        key: style.id,
+        label: style.name,
+        count: styleCounts.get(style.id) ?? 0,
+      })),
+    ],
+    [availableStyles, frames.length, styleCounts, t],
+  )
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -61,16 +108,46 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
       .finally(() => setLoading(false))
   }, [selectedPackage, debouncedSearchQuery, initialFrameId, t])
 
-  const filteredFrames = frames.filter((frame) => {
-    if (selectedTag === 'all') return true
-    const search = selectedTag.toLowerCase()
-    const nameMatch = frame.name.toLowerCase().includes(search)
-    const catMatch = frame.category && frame.category.toLowerCase().includes(search)
-    const tagMatch = frame.tags && frame.tags.some((tag) => tag.toLowerCase().includes(search))
-    return nameMatch || catMatch || tagMatch
-  })
+  const filteredFrames = useMemo(
+    () =>
+      frames.filter((frame) => {
+        if (selectedStyleId === 'all') return true
+        const frameStyleId = frame.type_style_id ?? frame.type_style?.id ?? null
+        return frameStyleId === selectedStyleId
+      }),
+    [frames, selectedStyleId],
+  )
+
+  const getStyleBadgeColor = (text: string) => {
+    const lower = text.toLowerCase()
+    if (lower.includes('marvel') || lower.includes('comic')) {
+      return 'bg-red-100 text-red-700'
+    }
+    if (lower.includes('minimal')) {
+      return 'bg-gray-100 text-gray-700'
+    }
+    if (lower.includes('retro') || lower.includes('vintage') || lower.includes('orange')) {
+      return 'bg-amber-100 text-amber-700'
+    }
+    if (lower.includes('anime') || lower.includes('sakura') || lower.includes('kawaii')) {
+      return 'bg-pink-100 text-pink-700'
+    }
+    if (lower.includes('y2k') || lower.includes('ballon') || lower.includes('cyber')) {
+      return 'bg-rose-100 text-rose-700'
+    }
+    if (lower.includes('pastel') || lower.includes('cute')) {
+      return 'bg-purple-100 text-purple-700'
+    }
+    return 'bg-fuchsia-100 text-fuchsia-700'
+  }
 
   const getFrameBadge = (frame: Frame) => {
+    if (frame.type_style?.name) {
+      return {
+        label: frame.type_style.name.toUpperCase(),
+        bg: getStyleBadgeColor(frame.type_style.name),
+      }
+    }
     const name = frame.name.toLowerCase()
     if (name.includes('marvel') || name.includes('comic')) {
       return { label: 'MARVEL', bg: 'bg-red-100 text-red-700' }
@@ -104,6 +181,12 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
   }
 
   const getFrameDescription = (frame: Frame) => {
+    if ((frame as any).description) {
+      return (frame as any).description
+    }
+    if (frame.type_style?.description) {
+      return frame.type_style.description
+    }
     const name = frame.name.toLowerCase()
     if (name.includes('marvel')) {
       return t('studioFull.step2.descMarvel')
@@ -120,7 +203,7 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
     if (name.includes('ballon') || name.includes('y2k')) {
       return t('studioFull.step2.descY2k')
     }
-    return (frame as any).description || t('studioFull.step2.descDefault')
+    return t('studioFull.step2.descDefault')
   }
 
   const getFrameBgClass = (frame: Frame, isSelected: boolean) => {
@@ -187,18 +270,23 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
           />
         </div>
         {tags.map((tag) => {
-          const isActive = selectedTag === tag.key
+          const isActive = selectedStyleId === tag.key
           return (
             <button
               key={tag.key}
-              onClick={() => setSelectedTag(tag.key)}
+              type="button"
+              onClick={() => setSelectedStyleId(tag.key)}
               className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all duration-300 flex items-center gap-1.5 cursor-pointer ${isActive
                   ? 'bg-[#c026d3] text-white shadow-md shadow-fuchsia-500/20 scale-105'
                   : 'bg-white/80 hover:bg-white text-gray-600 hover:text-gray-900 border border-gray-200/80 shadow-2xs'
                 }`}
             >
-              {tag.icon && <span>{tag.icon}</span>}
               <span>{tag.label}</span>
+              {tag.count !== null && (
+                <span className={isActive ? 'text-white/80 font-semibold' : 'text-gray-400 font-semibold'}>
+                  ({tag.count})
+                </span>
+              )}
             </button>
           )
         })}
@@ -210,7 +298,11 @@ export default function FrameSelector({ selectedPackage, initialFrameId, onSelec
           <p className="text-5xl mb-4 opacity-50">🎨</p>
           <p className="text-gray-500 text-sm font-medium">{t('capture.noFramesFound')}</p>
           <button
-            onClick={() => setSelectedTag('all')}
+            type="button"
+            onClick={() => {
+              setSelectedStyleId('all')
+              setSearchQuery('')
+            }}
             className="mt-4 px-5 py-2 bg-gray-100 hover:bg-gray-200 rounded-full text-xs font-bold transition-all text-gray-700 cursor-pointer"
           >
             {t('capture.viewAllFrames')}

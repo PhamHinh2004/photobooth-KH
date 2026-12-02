@@ -16,6 +16,14 @@ export interface LayoutConfig {
   slots: LayoutSlot[]
 }
 
+export interface FrameTypeStyle {
+  id: string
+  name: string
+  description?: string | null
+  is_active?: boolean
+  sort_order?: number
+}
+
 export interface Frame {
   id: string
   name: string
@@ -30,6 +38,8 @@ export interface Frame {
   sort_order: number
   is_active: boolean
   is_booking_only?: boolean
+  type_style_id?: string | null
+  type_style?: FrameTypeStyle | null
   category?: string
   tags?: string[]
   rating?: number
