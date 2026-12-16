@@ -4,6 +4,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   MaxLength,
@@ -13,6 +14,11 @@ import { Type } from 'class-transformer';
 import { AddonCategory } from '../entities/addon.entity';
 
 export class CreateAddonDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  code?: string;
+
   @IsNotEmpty({ message: 'Tên dịch vụ add-on không được để trống' })
   @IsString()
   @MaxLength(150)
@@ -26,11 +32,11 @@ export class CreateAddonDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
-  price?: number = 0;
+  price?: number;
 
   @IsOptional()
   @IsEnum(AddonCategory, { message: 'Nhóm phân loại không hợp lệ' })
-  category?: AddonCategory = AddonCategory.EQUIPMENT;
+  category?: AddonCategory;
 
   @IsOptional()
   @IsString()
@@ -43,18 +49,20 @@ export class CreateAddonDto {
   icon_url?: string;
 
   @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  is_active?: boolean = true;
+  @IsObject()
+  metadata?: Record<string, any>;
 
   @IsOptional()
-  @Type(() => Boolean)
   @IsBoolean()
-  is_free?: boolean = false;
+  is_active?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  is_free?: boolean;
 
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  sort_order?: number = 0;
+  sort_order?: number;
 }

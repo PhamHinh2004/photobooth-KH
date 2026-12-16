@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_UseCase_3_4_QuanTri" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Stereotype Abstract="false" BaseType="Actor" Id="st_system_uc34" Leaf="false" Name="system" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+    <Package Abstract="false" Id="pkg_d_uc34" Leaf="false" Name="Hinh 3-4 - Phan he Quan tri he thong" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+      <ModelChildren>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a34_admin" Leaf="false" Name="Quản trị viên (Admin)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a34_gd" Leaf="false" Name="Google Drive API" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_system_uc34" Name="system"/></Stereotypes>
+        </Actor>
+        <System Abstract="false" Id="m_sys_34" Leaf="false" Name="Phân hệ Quản trị hệ thống (KH BOOTH Admin Portal)" QualityScore="-1" Root="false" UserIDLastNumericValue="0">
+          <ModelChildren>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_acc" Leaf="false" Name="Quản lý tài khoản (Khóa/Mở, Đổi vai trò)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_cust" Leaf="false" Name="Quản lý khách hàng &amp; Xem lịch sử chụp ảnh" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_csv" Leaf="false" Name="Xuất dữ liệu báo cáo ra tệp CSV" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_frame" Leaf="false" Name="Quản lý Frame (Tạo, Sửa, Nhân bản, Xóa)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_import" Leaf="false" Name="Import Frame &amp; Tự động nhận diện slot (Client)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_ts" Leaf="false" Name="Quản lý Type Style &amp; Gán / Gỡ Frame" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_addon" Leaf="false" Name="Quản lý dịch vụ bổ sung (Addons)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_sub" Leaf="false" Name="Quản lý gói Subscription &amp; Phân tích thuê bao" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_book" Leaf="false" Name="Quản lý Booking, Gán Frame &amp; Cập nhật trạng thái" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_refund" Leaf="false" Name="Xem yêu cầu &amp; Duyệt / Từ chối hoàn tiền (Refund)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_chat" Leaf="false" Name="Tiếp nhận (Claim), Trả lời &amp; Đóng Chat Handoff" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_mod" Leaf="false" Name="Kiểm duyệt báo cáo vi phạm (Ẩn / Xóa bài &amp; BL)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_dash" Leaf="false" Name="Xem Dashboard thống kê doanh thu &amp; Bài Trending" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u34_bcast" Leaf="false" Name="Gửi thông báo Broadcast &amp; Dọn thư mục Drive" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+          </ModelChildren>
+        </System>
+      </ModelChildren>
+    </Package>
+    <ModelRelationshipContainer Id="rc_assoc_uc34" Name="Association" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_acc" Id="m_as_001" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_001_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_acc" Id="m_as_001_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_cust" Id="m_as_003" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_003_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_cust" Id="m_as_003_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_frame" Id="m_as_005" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_005_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_frame" Id="m_as_005_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_ts" Id="m_as_007" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_007_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_ts" Id="m_as_007_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_addon" Id="m_as_009" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_009_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_addon" Id="m_as_009_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_sub" Id="m_as_011" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_011_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_sub" Id="m_as_011_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_book" Id="m_as_013" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_013_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_book" Id="m_as_013_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_chat" Id="m_as_015" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_015_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_chat" Id="m_as_015_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_mod" Id="m_as_017" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_017_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_mod" Id="m_as_017_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_dash" Id="m_as_019" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_019_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_dash" Id="m_as_019_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a34_admin" EndRelationshipToMetaModelElement="m_u34_bcast" Id="m_as_021" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_admin" Id="m_as_021_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_bcast" Id="m_as_021_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_u34_bcast" EndRelationshipToMetaModelElement="m_a34_gd" Id="m_as_023" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u34_bcast" Id="m_as_023_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a34_gd" Id="m_as_023_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+    </ModelChildren></ModelRelationshipContainer>
+    <ModelRelationshipContainer Id="rc_ext_uc34" Name="Extend" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Extend From="m_u34_cust" Id="m_ext_025" Name="«extend»" QualityScore="-1" To="m_u34_csv" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u34_frame" Id="m_ext_027" Name="«extend»" QualityScore="-1" To="m_u34_import" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u34_book" Id="m_ext_029" Name="«extend»" QualityScore="-1" To="m_u34_refund" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+    </ModelChildren></ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <UseCaseDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="d_uc34" Name="Hinh 3-4 - Phan he Quan tri he thong" QualityScore="-1" ShowConnectorName="0" ShowExtendCondition="false" ShowPackageNameStyle="0" ShowStereotypes="true" ShowUseCaseExtensionPoint="false" ShowUseCaseId="false">
+      <Shapes>
+        <System Background="rgb(255, 255, 255)" CaptionAlignment="0" ConnectToPoint="true" Foreground="rgb(30, 41, 59)" Height="1005" Id="s_sys_34" MetaModelElement="m_sys_34" Model="m_sys_34" ModelElementNameAlignment="1" Name="Phân hệ Quản trị hệ thống (KH BOOTH Admin Portal)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="935" X="240" Y="30" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="13" Style="1"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="24" Side="InsideNorth" Visible="true" Width="935" X="240" Y="36"/>
+          <FillColor Color="rgb(255, 255, 255)" Color2="rgb(248, 250, 252)" Style="1" Transparency="0" Type="1"/>
+          <DiagramElementChildren>
+            <UseCase Background="rgb(248, 250, 252)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_acc" MetaModelElement="m_u34_acc" Model="m_u34_acc" ModelElementNameAlignment="9" Name="Quản lý tài khoản (Khóa/Mở, Đổi vai trò)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="86" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(248, 250, 252)" Color2="rgb(241, 245, 249)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(248, 250, 252)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_cust" MetaModelElement="m_u34_cust" Model="m_u34_cust" ModelElementNameAlignment="9" Name="Quản lý khách hàng &amp; Xem lịch sử chụp ảnh" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="166" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(248, 250, 252)" Color2="rgb(241, 245, 249)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(236, 253, 245)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_csv" MetaModelElement="m_u34_csv" Model="m_u34_csv" ModelElementNameAlignment="9" Name="Xuất dữ liệu báo cáo ra tệp CSV" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="790" Y="166" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(236, 253, 245)" Color2="rgb(209, 250, 229)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_frame" MetaModelElement="m_u34_frame" Model="m_u34_frame" ModelElementNameAlignment="9" Name="Quản lý Frame (Tạo, Sửa, Nhân bản, Xóa)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="264" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(236, 253, 245)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_import" MetaModelElement="m_u34_import" Model="m_u34_import" ModelElementNameAlignment="9" Name="Import Frame &amp; Tự động nhận diện slot (Client)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="790" Y="264" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(236, 253, 245)" Color2="rgb(209, 250, 229)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_ts" MetaModelElement="m_u34_ts" Model="m_u34_ts" ModelElementNameAlignment="9" Name="Quản lý Type Style &amp; Gán / Gỡ Frame" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="344" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_addon" MetaModelElement="m_u34_addon" Model="m_u34_addon" ModelElementNameAlignment="9" Name="Quản lý dịch vụ bổ sung (Addons)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="424" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_sub" MetaModelElement="m_u34_sub" Model="m_u34_sub" ModelElementNameAlignment="9" Name="Quản lý gói Subscription &amp; Phân tích thuê bao" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="504" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(255, 247, 237)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_book" MetaModelElement="m_u34_book" Model="m_u34_book" ModelElementNameAlignment="9" Name="Quản lý Booking, Gán Frame &amp; Cập nhật trạng thái" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="602" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(255, 247, 237)" Color2="rgb(255, 237, 213)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(255, 237, 213)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_refund" MetaModelElement="m_u34_refund" Model="m_u34_refund" ModelElementNameAlignment="9" Name="Xem yêu cầu &amp; Duyệt / Từ chối hoàn tiền (Refund)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="790" Y="602" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(255, 237, 213)" Color2="rgb(254, 215, 170)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(255, 247, 237)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_chat" MetaModelElement="m_u34_chat" Model="m_u34_chat" ModelElementNameAlignment="9" Name="Tiếp nhận (Claim), Trả lời &amp; Đóng Chat Handoff" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="682" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(255, 247, 237)" Color2="rgb(255, 237, 213)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(245, 243, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_mod" MetaModelElement="m_u34_mod" Model="m_u34_mod" ModelElementNameAlignment="9" Name="Kiểm duyệt báo cáo vi phạm (Ẩn / Xóa bài &amp; BL)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="776" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(245, 243, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(245, 243, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_dash" MetaModelElement="m_u34_dash" Model="m_u34_dash" ModelElementNameAlignment="9" Name="Xem Dashboard thống kê doanh thu &amp; Bài Trending" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="856" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(245, 243, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(245, 243, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u34_bcast" MetaModelElement="m_u34_bcast" Model="m_u34_bcast" ModelElementNameAlignment="9" Name="Gửi thông báo Broadcast &amp; Dọn thư mục Drive" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="345" X="295" Y="936" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="345" X="0" Y="0"/>
+              <FillColor Color="rgb(245, 243, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+          </DiagramElementChildren>
+        </System>
+        <Actor Background="rgb(243, 232, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a34_admin" MetaModelElement="m_a34_admin" Model="m_a34_admin" ModelElementNameAlignment="9" Name="Quản trị viên (Admin)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="75" Y="495" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="28" Side="South" Visible="true" Width="163" X="8" Y="558"/>
+          <FillColor Color="rgb(243, 232, 255)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+        <Actor Background="rgb(254, 243, 199)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a34_gd" MetaModelElement="m_a34_gd" Model="m_a34_gd" ModelElementNameAlignment="9" Name="Google Drive API" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="1275" Y="932" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="South" Visible="true" Width="140" X="1220" Y="995"/>
+          <FillColor Color="rgb(254, 243, 199)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+      </Shapes>
+      <Connectors>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_002" MetaModelElement="m_as_001" Model="m_as_001" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_acc">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="113.0"/><Point X="295.0" Y="113.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_004" MetaModelElement="m_as_003" Model="m_as_003" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_cust">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="193.0"/><Point X="295.0" Y="193.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_006" MetaModelElement="m_as_005" Model="m_as_005" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_frame">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="291.0"/><Point X="295.0" Y="291.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_008" MetaModelElement="m_as_007" Model="m_as_007" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_ts">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="371.0"/><Point X="295.0" Y="371.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_010" MetaModelElement="m_as_009" Model="m_as_009" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_addon">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="451.0"/><Point X="295.0" Y="451.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_012" MetaModelElement="m_as_011" Model="m_as_011" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_sub">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="295.0" Y="531.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_014" MetaModelElement="m_as_013" Model="m_as_013" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_book">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="629.0"/><Point X="295.0" Y="629.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_016" MetaModelElement="m_as_015" Model="m_as_015" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_chat">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="709.0"/><Point X="295.0" Y="709.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_018" MetaModelElement="m_as_017" Model="m_as_017" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_mod">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="803.0"/><Point X="295.0" Y="803.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_020" MetaModelElement="m_as_019" Model="m_as_019" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_dash">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="883.0"/><Point X="295.0" Y="883.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_a34_admin" Id="c_as_022" MetaModelElement="m_as_021" Model="m_as_021" Name="" Selectable="true" ShowConnectorName="0" To="s_u34_bcast">
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="525.0"/><Point X="195.0" Y="525.0"/><Point X="195.0" Y="963.0"/><Point X="295.0" Y="963.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u34_bcast" Id="c_as_024" MetaModelElement="m_as_023" Model="m_as_023" Name="" Selectable="true" ShowConnectorName="0" To="s_a34_gd">
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="640.0" Y="963.0"/><Point X="1275.0" Y="963.0"/></Points>
+        </Association>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u34_cust" Id="c_ext_026" MetaModelElement="m_ext_025" Model="m_ext_025" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u34_csv">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="685" Y="174"/>
+          <Points><Point X="640.0" Y="193.0"/><Point X="790.0" Y="193.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u34_frame" Id="c_ext_028" MetaModelElement="m_ext_027" Model="m_ext_027" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u34_import">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="685" Y="272"/>
+          <Points><Point X="640.0" Y="291.0"/><Point X="790.0" Y="291.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u34_book" Id="c_ext_030" MetaModelElement="m_ext_029" Model="m_ext_029" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u34_refund">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="685" Y="610"/>
+          <Points><Point X="640.0" Y="629.0"/><Point X="790.0" Y="629.0"/></Points>
+        </Extend>
+      </Connectors>
+    </UseCaseDiagram>
+  </Diagrams>
+</Project>

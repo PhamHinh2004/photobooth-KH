@@ -1,0 +1,281 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<xmi:XMI xmlns:uml="http://schema.omg.org/spec/UML/2.1" xmlns:xmi="http://schema.omg.org/spec/XMI/2.1" xmi:version="2.1">
+  <uml:Model xmi:id="model_khbooth_subsystems" name="KH BOOTH - Use Case Theo Phan He">
+    <packagedElement xmi:type="uml:Package" xmi:id="xpkg_d_uc32" name="Hinh 3-2 - Phan he Chup anh, Hau ky va Cong dong">
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_frame" name="Chọn bố cục &amp; Frame theo Type Style" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_solo" name="Chụp ảnh đơn (Solo Photobooth)">
+        <include xmi:type="uml:Include" xmi:id="xinc_1" addition="u32_frame" />
+        <include xmi:type="uml:Include" xmi:id="xinc_2" addition="u32_edit" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_create" name="Tạo phòng chụp nhóm &amp; Chọn Frame">
+        <include xmi:type="uml:Include" xmi:id="xinc_3" addition="u32_frame" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_group" name="Tham gia phòng &amp; Chụp nhóm đồng bộ" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_finalize" name="Chỉnh sửa chung &amp; Hoàn tất kết quả nhóm">
+        <extend xmi:type="uml:Extend" xmi:id="xext_4" extendedCase="u32_group" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_edit" name="Chỉnh sửa ảnh, Ghép khung &amp; Lưu (R2)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_beauty" name="Làm đẹp da mặt (MediaPipe)">
+        <extend xmi:type="uml:Extend" xmi:id="xext_5" extendedCase="u32_edit" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_gif" name="Quay Video &amp; Tạo GIF từ phiên chụp">
+        <extend xmi:type="uml:Extend" xmi:id="xext_6" extendedCase="u32_edit" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_bg" name="Tách nền &amp; Thay nền (@imgly)">
+        <extend xmi:type="uml:Extend" xmi:id="xext_7" extendedCase="u32_edit" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_sticker" name="Tạo Sticker / Icon có viền từ ảnh tách nền">
+        <include xmi:type="uml:Include" xmi:id="xinc_8" addition="u32_bg" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_album" name="Xem lại &amp; Quản lý Album cá nhân" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_drive" name="Xuất &amp; Đồng bộ kết quả lên Google Drive">
+        <extend xmi:type="uml:Extend" xmi:id="xext_9" extendedCase="u32_album" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_feed" name="Xem bảng tin công khai &amp; BXH Trending" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_post" name="Đăng bài chia sẻ &amp; Đánh giá sao">
+        <extend xmi:type="uml:Extend" xmi:id="xext_10" extendedCase="u32_album" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_interact" name="Tương tác (Thích, Bình luận, Repost)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_save" name="Lưu bài viết &amp; Tạo bộ sưu tập">
+        <extend xmi:type="uml:Extend" xmi:id="xext_11" extendedCase="u32_interact" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_noti" name="Nhận thông báo Realtime &amp; Huy hiệu Trending">
+        <extend xmi:type="uml:Extend" xmi:id="xext_12" extendedCase="u32_interact" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u32_report" name="Báo cáo bài viết / bình luận vi phạm" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a32_guest" name="Khách truy cập (Guest)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a32_cust" name="Khách hàng (Customer)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a32_host" name="Chủ phòng (Host)">
+        <generalization xmi:type="uml:Generalization" xmi:id="xgen_13" general="a32_cust" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Actor" xmi:id="a32_lk" name="LiveKit Server (WebRTC)">
+        <ownedComment xmi:type="uml:Comment" xmi:id="a32_lk_c" body="«system» (Hệ thống bên ngoài)" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Actor" xmi:id="a32_gd" name="Google Drive API">
+        <ownedComment xmi:type="uml:Comment" xmi:id="a32_gd_c" body="«system» (Hệ thống bên ngoài)" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_14" memberEnd="xas_14_1 xas_14_2">
+        <ownedEnd xmi:id="xas_14_1" type="a32_guest" association="xas_14" />
+        <ownedEnd xmi:id="xas_14_2" type="u32_frame" association="xas_14" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_15" memberEnd="xas_15_1 xas_15_2">
+        <ownedEnd xmi:id="xas_15_1" type="a32_guest" association="xas_15" />
+        <ownedEnd xmi:id="xas_15_2" type="u32_feed" association="xas_15" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_16" memberEnd="xas_16_1 xas_16_2">
+        <ownedEnd xmi:id="xas_16_1" type="a32_cust" association="xas_16" />
+        <ownedEnd xmi:id="xas_16_2" type="u32_solo" association="xas_16" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_17" memberEnd="xas_17_1 xas_17_2">
+        <ownedEnd xmi:id="xas_17_1" type="a32_cust" association="xas_17" />
+        <ownedEnd xmi:id="xas_17_2" type="u32_group" association="xas_17" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_18" memberEnd="xas_18_1 xas_18_2">
+        <ownedEnd xmi:id="xas_18_1" type="a32_cust" association="xas_18" />
+        <ownedEnd xmi:id="xas_18_2" type="u32_edit" association="xas_18" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_19" memberEnd="xas_19_1 xas_19_2">
+        <ownedEnd xmi:id="xas_19_1" type="a32_cust" association="xas_19" />
+        <ownedEnd xmi:id="xas_19_2" type="u32_album" association="xas_19" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_20" memberEnd="xas_20_1 xas_20_2">
+        <ownedEnd xmi:id="xas_20_1" type="a32_cust" association="xas_20" />
+        <ownedEnd xmi:id="xas_20_2" type="u32_feed" association="xas_20" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_21" memberEnd="xas_21_1 xas_21_2">
+        <ownedEnd xmi:id="xas_21_1" type="a32_cust" association="xas_21" />
+        <ownedEnd xmi:id="xas_21_2" type="u32_post" association="xas_21" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_22" memberEnd="xas_22_1 xas_22_2">
+        <ownedEnd xmi:id="xas_22_1" type="a32_cust" association="xas_22" />
+        <ownedEnd xmi:id="xas_22_2" type="u32_interact" association="xas_22" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_23" memberEnd="xas_23_1 xas_23_2">
+        <ownedEnd xmi:id="xas_23_1" type="a32_cust" association="xas_23" />
+        <ownedEnd xmi:id="xas_23_2" type="u32_report" association="xas_23" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_24" memberEnd="xas_24_1 xas_24_2">
+        <ownedEnd xmi:id="xas_24_1" type="a32_host" association="xas_24" />
+        <ownedEnd xmi:id="xas_24_2" type="u32_create" association="xas_24" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_25" memberEnd="xas_25_1 xas_25_2">
+        <ownedEnd xmi:id="xas_25_1" type="a32_host" association="xas_25" />
+        <ownedEnd xmi:id="xas_25_2" type="u32_finalize" association="xas_25" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_26" memberEnd="xas_26_1 xas_26_2">
+        <ownedEnd xmi:id="xas_26_1" type="u32_group" association="xas_26" />
+        <ownedEnd xmi:id="xas_26_2" type="a32_lk" association="xas_26" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_27" memberEnd="xas_27_1 xas_27_2">
+        <ownedEnd xmi:id="xas_27_1" type="u32_drive" association="xas_27" />
+        <ownedEnd xmi:id="xas_27_2" type="a32_gd" association="xas_27" />
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="xpkg_d_uc33" name="Hinh 3-3 - Phan he AI ChatBox, Booking va Thanh toan">
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_chat" name="Trò chuyện AI ChatBox &amp; Xem lịch sử" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_suggest" name="Nhận gợi ý Tư thế, Frame &amp; Caption">
+        <extend xmi:type="uml:Extend" xmi:id="xext_28" extendedCase="u33_chat" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_handoff" name="Yêu cầu chuyển phiên hỗ trợ cho Admin">
+        <extend xmi:type="uml:Extend" xmi:id="xext_29" extendedCase="u33_chat" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_adm_reply" name="Tiếp nhận (Claim) &amp; Trả lời khách Chat" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_cancel" name="Theo dõi trạng thái &amp; Hủy đơn đặt lịch" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_refund_req" name="Tạo yêu cầu hoàn tiền (Đã thanh toán)">
+        <extend xmi:type="uml:Extend" xmi:id="xext_30" extendedCase="u33_cancel" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_avail" name="Xem lịch trống, Chọn Addon &amp; Ước tính giá" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_adm_book" name="Cập nhật trạng thái Booking &amp; Hoàn tiền" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_book" name="Gửi yêu cầu đặt lịch sự kiện (Booking)">
+        <include xmi:type="uml:Include" xmi:id="xinc_31" addition="u33_avail" />
+        <include xmi:type="uml:Include" xmi:id="xinc_32" addition="u33_pay" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_sub_plan" name="Xem gói Subscription &amp; Đăng ký / Nâng cấp">
+        <include xmi:type="uml:Include" xmi:id="xinc_33" addition="u33_pay" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_pay" name="Thanh toán trực tuyến (QR &amp; Webhook)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u33_sub_cancel" name="Hủy gia hạn / Khôi phục gói Subscription">
+        <extend xmi:type="uml:Extend" xmi:id="xext_34" extendedCase="u33_sub_plan" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Actor" xmi:id="a33_guest" name="Khách truy cập (Guest)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a33_cust" name="Khách hàng (Customer)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a33_llm" name="AI Service (Gemini / Groq)">
+        <ownedComment xmi:type="uml:Comment" xmi:id="a33_llm_c" body="«system» (Hệ thống bên ngoài)" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Actor" xmi:id="a33_admin" name="Quản trị viên (Admin)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a33_pay" name="Cổng thanh toán (SePay / ZaloPay)">
+        <ownedComment xmi:type="uml:Comment" xmi:id="a33_pay_c" body="«system» (Hệ thống bên ngoài)" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_35" memberEnd="xas_35_1 xas_35_2">
+        <ownedEnd xmi:id="xas_35_1" type="a33_guest" association="xas_35" />
+        <ownedEnd xmi:id="xas_35_2" type="u33_chat" association="xas_35" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_36" memberEnd="xas_36_1 xas_36_2">
+        <ownedEnd xmi:id="xas_36_1" type="a33_guest" association="xas_36" />
+        <ownedEnd xmi:id="xas_36_2" type="u33_avail" association="xas_36" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_37" memberEnd="xas_37_1 xas_37_2">
+        <ownedEnd xmi:id="xas_37_1" type="a33_guest" association="xas_37" />
+        <ownedEnd xmi:id="xas_37_2" type="u33_sub_plan" association="xas_37" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_38" memberEnd="xas_38_1 xas_38_2">
+        <ownedEnd xmi:id="xas_38_1" type="a33_cust" association="xas_38" />
+        <ownedEnd xmi:id="xas_38_2" type="u33_chat" association="xas_38" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_39" memberEnd="xas_39_1 xas_39_2">
+        <ownedEnd xmi:id="xas_39_1" type="a33_cust" association="xas_39" />
+        <ownedEnd xmi:id="xas_39_2" type="u33_handoff" association="xas_39" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_40" memberEnd="xas_40_1 xas_40_2">
+        <ownedEnd xmi:id="xas_40_1" type="a33_cust" association="xas_40" />
+        <ownedEnd xmi:id="xas_40_2" type="u33_cancel" association="xas_40" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_41" memberEnd="xas_41_1 xas_41_2">
+        <ownedEnd xmi:id="xas_41_1" type="a33_cust" association="xas_41" />
+        <ownedEnd xmi:id="xas_41_2" type="u33_avail" association="xas_41" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_42" memberEnd="xas_42_1 xas_42_2">
+        <ownedEnd xmi:id="xas_42_1" type="a33_cust" association="xas_42" />
+        <ownedEnd xmi:id="xas_42_2" type="u33_book" association="xas_42" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_43" memberEnd="xas_43_1 xas_43_2">
+        <ownedEnd xmi:id="xas_43_1" type="a33_cust" association="xas_43" />
+        <ownedEnd xmi:id="xas_43_2" type="u33_sub_plan" association="xas_43" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_44" memberEnd="xas_44_1 xas_44_2">
+        <ownedEnd xmi:id="xas_44_1" type="a33_cust" association="xas_44" />
+        <ownedEnd xmi:id="xas_44_2" type="u33_sub_cancel" association="xas_44" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_45" memberEnd="xas_45_1 xas_45_2">
+        <ownedEnd xmi:id="xas_45_1" type="a33_admin" association="xas_45" />
+        <ownedEnd xmi:id="xas_45_2" type="u33_adm_reply" association="xas_45" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_46" memberEnd="xas_46_1 xas_46_2">
+        <ownedEnd xmi:id="xas_46_1" type="a33_admin" association="xas_46" />
+        <ownedEnd xmi:id="xas_46_2" type="u33_adm_book" association="xas_46" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_47" memberEnd="xas_47_1 xas_47_2">
+        <ownedEnd xmi:id="xas_47_1" type="u33_chat" association="xas_47" />
+        <ownedEnd xmi:id="xas_47_2" type="a33_llm" association="xas_47" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_48" memberEnd="xas_48_1 xas_48_2">
+        <ownedEnd xmi:id="xas_48_1" type="u33_pay" association="xas_48" />
+        <ownedEnd xmi:id="xas_48_2" type="a33_pay" association="xas_48" />
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="xpkg_d_uc34" name="Hinh 3-4 - Phan he Quan tri he thong">
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_acc" name="Quản lý tài khoản (Khóa/Mở, Đổi vai trò)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_cust" name="Quản lý khách hàng &amp; Xem lịch sử chụp ảnh" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_csv" name="Xuất dữ liệu báo cáo ra tệp CSV">
+        <extend xmi:type="uml:Extend" xmi:id="xext_49" extendedCase="u34_cust" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_frame" name="Quản lý Frame (Tạo, Sửa, Nhân bản, Xóa)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_import" name="Import Frame &amp; Tự động nhận diện slot (Client)">
+        <extend xmi:type="uml:Extend" xmi:id="xext_50" extendedCase="u34_frame" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_ts" name="Quản lý Type Style &amp; Gán / Gỡ Frame" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_addon" name="Quản lý dịch vụ bổ sung (Addons)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_sub" name="Quản lý gói Subscription &amp; Phân tích thuê bao" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_book" name="Quản lý Booking, Gán Frame &amp; Trạng thái" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_refund" name="Xem yêu cầu &amp; Duyệt / Từ chối hoàn tiền">
+        <extend xmi:type="uml:Extend" xmi:id="xext_51" extendedCase="u34_book" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_chat" name="Tiếp nhận (Claim), Trả lời &amp; Đóng Chat Handoff" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_mod" name="Kiểm duyệt báo cáo vi phạm (Ẩn / Xóa)" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_dash" name="Xem Dashboard thống kê &amp; Bài viết Trending" />
+      <packagedElement xmi:type="uml:UseCase" xmi:id="u34_bcast" name="Gửi thông báo Broadcast &amp; Dọn thư mục Drive" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a34_admin" name="Quản trị viên (Admin)" />
+      <packagedElement xmi:type="uml:Actor" xmi:id="a34_gd" name="Google Drive API">
+        <ownedComment xmi:type="uml:Comment" xmi:id="a34_gd_c" body="«system» (Hệ thống bên ngoài)" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_52" memberEnd="xas_52_1 xas_52_2">
+        <ownedEnd xmi:id="xas_52_1" type="a34_admin" association="xas_52" />
+        <ownedEnd xmi:id="xas_52_2" type="u34_acc" association="xas_52" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_53" memberEnd="xas_53_1 xas_53_2">
+        <ownedEnd xmi:id="xas_53_1" type="a34_admin" association="xas_53" />
+        <ownedEnd xmi:id="xas_53_2" type="u34_cust" association="xas_53" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_54" memberEnd="xas_54_1 xas_54_2">
+        <ownedEnd xmi:id="xas_54_1" type="a34_admin" association="xas_54" />
+        <ownedEnd xmi:id="xas_54_2" type="u34_frame" association="xas_54" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_55" memberEnd="xas_55_1 xas_55_2">
+        <ownedEnd xmi:id="xas_55_1" type="a34_admin" association="xas_55" />
+        <ownedEnd xmi:id="xas_55_2" type="u34_ts" association="xas_55" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_56" memberEnd="xas_56_1 xas_56_2">
+        <ownedEnd xmi:id="xas_56_1" type="a34_admin" association="xas_56" />
+        <ownedEnd xmi:id="xas_56_2" type="u34_addon" association="xas_56" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_57" memberEnd="xas_57_1 xas_57_2">
+        <ownedEnd xmi:id="xas_57_1" type="a34_admin" association="xas_57" />
+        <ownedEnd xmi:id="xas_57_2" type="u34_sub" association="xas_57" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_58" memberEnd="xas_58_1 xas_58_2">
+        <ownedEnd xmi:id="xas_58_1" type="a34_admin" association="xas_58" />
+        <ownedEnd xmi:id="xas_58_2" type="u34_book" association="xas_58" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_59" memberEnd="xas_59_1 xas_59_2">
+        <ownedEnd xmi:id="xas_59_1" type="a34_admin" association="xas_59" />
+        <ownedEnd xmi:id="xas_59_2" type="u34_chat" association="xas_59" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_60" memberEnd="xas_60_1 xas_60_2">
+        <ownedEnd xmi:id="xas_60_1" type="a34_admin" association="xas_60" />
+        <ownedEnd xmi:id="xas_60_2" type="u34_mod" association="xas_60" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_61" memberEnd="xas_61_1 xas_61_2">
+        <ownedEnd xmi:id="xas_61_1" type="a34_admin" association="xas_61" />
+        <ownedEnd xmi:id="xas_61_2" type="u34_dash" association="xas_61" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_62" memberEnd="xas_62_1 xas_62_2">
+        <ownedEnd xmi:id="xas_62_1" type="a34_admin" association="xas_62" />
+        <ownedEnd xmi:id="xas_62_2" type="u34_bcast" association="xas_62" />
+      </packagedElement>
+      <packagedElement xmi:type="uml:Association" xmi:id="xas_63" memberEnd="xas_63_1 xas_63_2">
+        <ownedEnd xmi:id="xas_63_1" type="u34_bcast" association="xas_63" />
+        <ownedEnd xmi:id="xas_63_2" type="a34_gd" association="xas_63" />
+      </packagedElement>
+    </packagedElement>
+  </uml:Model>
+</xmi:XMI>

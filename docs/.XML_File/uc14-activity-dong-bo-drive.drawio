@@ -1,0 +1,126 @@
+<mxfile host="app.diagrams.net" agent="MSW Agent">
+  <diagram id="uc14-act" name="Activity UC-14: Xem lại &amp; Đồng bộ kết quả phiên chụp trên Google Drive">
+    <mxGraphModel dx="2049" dy="1126" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1150" pageHeight="1045" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=15;fontColor=#0f172a;" value="SƠ ĐỒ HOẠT ĐỘNG (ACTIVITY) — UC-14: XEM LẠI &amp;amp; ĐỒNG BỘ KẾT QUẢ PHIÊN CHỤP TRÊN GOOGLE DRIVE" vertex="1">
+          <mxGeometry height="34" width="1090" x="30" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="l-user" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=1.5;fontStyle=1;fontSize=15;fontColor=#1e3a8a;" value="Khách hàng" vertex="1">
+          <mxGeometry height="895" width="265" x="30" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="st" parent="l-user" style="ellipse;html=1;shape=startState;fillColor=#0f172a;strokeColor=#0f172a;fontSize=15;" value="" vertex="1">
+          <mxGeometry height="28" width="28" x="118" y="64" as="geometry" />
+        </mxCell>
+        <mxCell id="u-open" parent="l-user" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3b82f6;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Mở mục Lịch sử xuất Google Drive&#xa;trong Hồ sơ / Album (/album)" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="u-link" parent="l-user" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3b82f6;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Nhấn vào liên kết hoặc quét mã QR&#xa;mở thư mục trên Google Drive" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="u-retry" parent="l-user" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#3b82f6;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Nhấn Đồng bộ / Xuất lại lên Drive&#xa;từ bản lưu trữ gốc trên R2" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="585" as="geometry" />
+        </mxCell>
+        <mxCell id="en" parent="l-user" style="ellipse;html=1;shape=endState;fillColor=#0f172a;strokeColor=#0f172a;fontSize=15;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="117" y="815" as="geometry" />
+        </mxCell>
+        <mxCell id="l-fe" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#ecfeff;strokeColor=#0891b2;strokeWidth=1.5;fontStyle=1;fontSize=15;fontColor=#164e63;" value="Frontend (Hồ sơ / Album /album)" vertex="1">
+          <mxGeometry height="895" width="260" x="295" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="f-get" parent="l-fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0891b2;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Gửi yêu cầu lấy trạng thái &amp;amp; lịch sử&#xa;(GET /drive-exports/by-source/:type/:id)" vertex="1">
+          <mxGeometry height="80" width="210" x="25" y="119" as="geometry" />
+        </mxCell>
+        <mxCell id="f-show" parent="l-fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0891b2;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Hiển thị trạng thái đồng bộ,&#xa;liên kết &amp;amp; mã QR Google Drive" vertex="1">
+          <mxGeometry height="58" width="210" x="25" y="245" as="geometry" />
+        </mxCell>
+        <mxCell id="gd-err" parent="l-fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff1f2;strokeColor=#e11d48;strokeWidth=1.4;fontSize=15;fontColor=#881337;" value="Báo không tìm thấy / hết hạn;&#xa;cho phép quay lại /album xuất lại" vertex="1">
+          <mxGeometry height="58" width="210" x="25" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="f-new" parent="l-fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#0891b2;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Cập nhật liên kết &amp;amp; QR mới&#xa;cho khách hàng mở lại trên Drive" vertex="1">
+          <mxGeometry height="58" width="210" x="25" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="l-be" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=1.5;fontStyle=1;fontSize=15;fontColor=#14532d;" value="Backend (DriveExportsService)" vertex="1">
+          <mxGeometry height="895" width="300" x="555" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="b-load" parent="l-be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#16a34a;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Xác thực quyền truy cập &amp;amp;&#xa;tổng hợp trạng thái đồng bộ Drive" vertex="1">
+          <mxGeometry height="58" width="210" x="45" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="b-sync" parent="l-be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#16a34a;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Xử lý đồng bộ lại (POST /:id/retry)&#xa;đọc ảnh gốc từ Cloudflare R2" vertex="1">
+          <mxGeometry height="58" width="210" x="45" y="585" as="geometry" />
+        </mxCell>
+        <mxCell id="l-gd" parent="1" style="swimlane;whiteSpace=wrap;html=1;startSize=36;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=1.5;fontStyle=1;fontSize=15;fontColor=#78350f;" value="PostgreSQL, R2 &amp;amp; Google Drive API" vertex="1">
+          <mxGeometry height="895" width="265" x="855" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="db-exp" parent="l-gd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d97706;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Truy vấn DriveExport (folderUrl,&#xa;fileId, status, thời hạn 7 ngày)" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="d-ok" parent="l-gd" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=1.5;fontStyle=1;fontSize=15;fontColor=#7c2d12;" value="Thư mục Drive &amp;amp;&#xa;quyền truy cập còn?" vertex="1">
+          <mxGeometry height="74" width="156" x="54" y="342" as="geometry" />
+        </mxCell>
+        <mxCell id="gd-view" parent="l-gd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d97706;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Google Drive hiển thị toàn bộ&#xa;ảnh / GIF / video để xem &amp;amp; tải về" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="465" as="geometry" />
+        </mxCell>
+        <mxCell id="gd-sync" parent="l-gd" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d97706;strokeWidth=1.4;fontSize=15;fontColor=#0f172a;" value="Tải lại tệp lên Google Drive &amp;amp;&#xa;cập nhật folderUrl, status = DONE" vertex="1">
+          <mxGeometry height="58" width="210" x="27" y="695" as="geometry" />
+        </mxCell>
+        <mxCell id="e-1" edge="1" parent="1" source="st" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="u-open" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-2" edge="1" parent="1" source="u-open" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="f-get" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-3" edge="1" parent="1" source="f-get" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="b-load" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-4" edge="1" parent="1" source="b-load" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="db-exp" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-5" edge="1" parent="1" source="db-exp" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="f-show" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="987" y="290" />
+              <mxPoint x="425" y="290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-6" edge="1" parent="1" source="f-show" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="u-link" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-7" edge="1" parent="1" source="u-link" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="d-ok" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-8" edge="1" parent="1" source="d-ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="gd-view" value="Còn hợp lệ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-9" edge="1" parent="1" source="gd-view" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="en" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="987" y="560" />
+              <mxPoint x="987" y="896" />
+              <mxPoint x="177" y="896" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-10" edge="1" parent="1" source="d-ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#dc2626;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#dc2626;labelBackgroundColor=#ffffff;" target="gd-err" value="Đã xóa / Thu hồi quyền">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-11" edge="1" parent="1" source="gd-err" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="u-retry" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-12" edge="1" parent="1" source="u-retry" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="b-sync" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-13" edge="1" parent="1" source="b-sync" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="gd-sync" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-14" edge="1" parent="1" source="gd-sync" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="f-new" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-15" edge="1" parent="1" source="f-new" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeColor=#334155;strokeWidth=1.3;fontSize=15;fontStyle=1;fontColor=#334155;labelBackgroundColor=#ffffff;" target="en" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

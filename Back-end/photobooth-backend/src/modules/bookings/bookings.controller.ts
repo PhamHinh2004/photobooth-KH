@@ -41,6 +41,16 @@ export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
   /**
+   * Lấy bảng giá Booking động hiện hành (đơn giá giờ, ưu đãi đặt sớm, phí di chuyển theo khu vực)
+   */
+  @Public()
+  @Get('pricing-config')
+  @ApiOperation({ summary: 'Lấy cấu hình bảng giá Booking động (từ bảng addon)' })
+  async getPricingConfig() {
+    return this.bookingsService.getBookingPricingConfig();
+  }
+
+  /**
    * Tính toán chi phí dự kiến trước khi đặt lịch (tự động áp dụng ưu đãi VIP nếu khách đang đăng nhập)
    */
   @Public()

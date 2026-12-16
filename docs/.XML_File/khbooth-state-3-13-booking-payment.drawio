@@ -1,0 +1,186 @@
+<mxfile host="app.diagrams.net" agent="MSW Agent">
+  <diagram id="khbooth-state-3-13" name="State 3-13: Booking, Thanh toán &amp; Hoàn tiền">
+    <mxGraphModel dx="4201" dy="1253" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1264" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=16;fontColor=#0f172a;" value="BIỂU ĐỒ TRẠNG THÁI (UML STATE MACHINE) — BOOKING, THANH TOÁN &amp;amp; HOÀN TIỀN" vertex="1">
+          <mxGeometry height="34" width="1860" x="30" y="16" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=16;fontColor=#475569;" value="Đồng bộ 3 Enum trong backend: BookingStatus (pending_payment, confirmed, in_progress, completed, cancelled, expired)  |  PaymentStatus (pending, paid, failed, cancelled, refunded)  |  RefundStatus (pending, processed, rejected)" vertex="1">
+          <mxGeometry height="24" width="1860" x="30" y="52" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-refund" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=16;fillColor=#fdf2f8;strokeColor=#db2777;strokeWidth=1.8;dashed=1;dashPattern=6 4;spacingLeft=14;spacingTop=10;fontColor=#9d174d;" value="Phân vùng Xử lý Hoàn tiền (Khi hủy Booking đã thanh toán — RefundStatus)" vertex="1">
+          <mxGeometry height="426" width="990" x="710" y="714" as="geometry" />
+        </mxCell>
+        <mxCell id="st-init" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="55" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="st-init-lbl" parent="1" style="text;html=1;align=center;verticalAlign=top;fontSize=16;fontStyle=1;fontColor=#334155;" value="Khởi tạo" vertex="1">
+          <mxGeometry height="20" width="80" x="30" y="292" as="geometry" />
+        </mxCell>
+        <mxCell id="st-pending" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #d97706;background:#fef3c7;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(120, 53, 15);&quot;&gt;Chờ thanh toán&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: pending_payment)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Tạo Booking &amp;amp; Payment (&lt;b&gt;pending&lt;/b&gt;)&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Giữ chỗ khung giờ 15 phút; hiển thị VietQR SePay / ZaloPay&lt;br&gt;• &lt;b&gt;guard:&lt;/b&gt; Chưa có Webhook thanh toán hợp lệ&lt;/div&gt;" vertex="1">
+          <mxGeometry height="206" width="310" x="240" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="st-confirmed" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #2563eb;background:#dbeafe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(30, 58, 138);&quot;&gt;Đã thanh toán / Xác nhận&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: confirmed | Payment: paid)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Backend xác thực Webhook → Payment = &lt;b&gt;paid&lt;/b&gt;&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Khóa cố định khung giờ sự kiện; gửi email &amp;amp; thông báo&lt;br&gt;• &lt;b&gt;note:&lt;/b&gt; Cho phép cấu hình booth / frame trước sự kiện&lt;/div&gt;" vertex="1">
+          <mxGeometry height="216" width="320" x="810" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="st-inprog" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #7c3aed;background:#ede9fe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(76, 29, 149);&quot;&gt;Đang diễn ra sự kiện&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: in_progress)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Nhân viên / Admin mở booth tại sự kiện&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Vận hành chụp ảnh theo gói &amp;amp; addons đã đặt&lt;br&gt;• &lt;b&gt;guard:&lt;/b&gt; Không cho khách hàng tự hủy ở trạng thái này&lt;/div&gt;" vertex="1">
+          <mxGeometry height="146" width="310" x="1390" y="204" as="geometry" />
+        </mxCell>
+        <mxCell id="st-completed" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #16a34a;background:#dcfce7;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(20, 83, 45);&quot;&gt;Hoàn thành sự kiện&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: completed)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Nhân viên / Admin xác nhận kết thúc sự kiện&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Bàn giao album &amp;amp; kích hoạt xuất Google Drive&lt;br&gt;• &lt;b&gt;exit:&lt;/b&gt; Trạng thái kết thúc thành công&lt;/div&gt;" vertex="1">
+          <mxGeometry height="188" width="310" x="1390" y="489" as="geometry" />
+        </mxCell>
+        <mxCell id="st-expired" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f8fafc;strokeColor=#475569;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #475569;background:#e2e8f0;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(15, 23, 42);&quot;&gt;Hết hạn giữ chỗ&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: expired | Payment: cancelled)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; BookingScheduler (cron) quét quá 15 phút&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Cập nhật Payment = &lt;b&gt;cancelled&lt;/b&gt;; giải phóng slot&lt;/div&gt;" vertex="1">
+          <mxGeometry height="200" width="290" x="60" y="524" as="geometry" />
+        </mxCell>
+        <mxCell id="st-cancel-unpaid" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fff1f2;strokeColor=#e11d48;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #e11d48;background:#ffe4e6;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(136, 19, 55);&quot;&gt;Đã hủy (Chưa thanh toán)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: cancelled | Payment: cancelled)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Khách hàng hủy trước khi thanh toán&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Cập nhật Payment = &lt;b&gt;cancelled&lt;/b&gt;; giải phóng slot&lt;/div&gt;" vertex="1">
+          <mxGeometry height="188" width="290" x="390" y="724" as="geometry" />
+        </mxCell>
+        <mxCell id="st-ref-pending" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fff7ed;strokeColor=#ea580c;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #ea580c;background:#ffedd5;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(154, 52, 18);&quot;&gt;Yêu cầu hoàn tiền (Chờ duyệt)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Booking: cancelled | Refund: pending)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Khách hủy đơn đã trả → Booking = &lt;b&gt;cancelled&lt;/b&gt;&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Tạo bản ghi Refund (&lt;b&gt;pending&lt;/b&gt;) kèm lý do &amp;amp; số tiền&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Giải phóng lịch &amp;amp; thông báo Quản trị viên xét duyệt&lt;/div&gt;" vertex="1">
+          <mxGeometry height="237" width="330" x="745" y="774" as="geometry" />
+        </mxCell>
+        <mxCell id="st-ref-ok" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f0fdfa;strokeColor=#0d9488;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #0d9488;background:#ccfbf1;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(17, 94, 89);&quot;&gt;Đã hoàn tiền&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Refund: processed | Payment: refunded)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Quản trị viên phê duyệt hoàn tiền&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Cập nhật Payment = &lt;b&gt;refunded&lt;/b&gt; &amp;amp; gửi thông báo&lt;/div&gt;" vertex="1">
+          <mxGeometry height="168" width="320" x="1345" y="764" as="geometry" />
+        </mxCell>
+        <mxCell id="st-ref-rej" parent="1" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fff1f2;strokeColor=#be123c;strokeWidth=1.8;spacing=0;fontSize=16;" value="&lt;div style=&quot;border-bottom:1.5px solid #be123c;background:#ffe4e6;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size: 17.5px; color: rgb(136, 19, 55);&quot;&gt;Từ chối hoàn tiền&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-size: 15px; color: rgb(71, 85, 105); font-family: monospace;&quot;&gt;(Refund: rejected | Payment: paid)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding: 7px 10px; text-align: left; font-size: 15.5px; color: rgb(30, 41, 59); line-height: 1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Quản trị viên từ chối hoàn tiền + ghi lý do&lt;br&gt;• &lt;b&gt;do:&lt;/b&gt; Giữ nguyên Payment = &lt;b&gt;paid&lt;/b&gt; &amp;amp; thông báo khách&lt;/div&gt;" vertex="1">
+          <mxGeometry height="146" width="320" x="1345" y="959" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=2;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="32" width="32" x="1815" y="541" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok-inner" parent="st-fin-ok" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="6" y="6" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok-lbl" parent="1" style="text;html=1;align=center;verticalAlign=top;fontSize=16;fontStyle=1;fontColor=#334155;" value="Kết thúc" vertex="1">
+          <mxGeometry height="20" width="84" x="1789" y="576" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-left" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=2;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="32" width="32" x="275" y="979" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-left-inner" parent="st-fin-left" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="6" y="6" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-left-lbl" parent="1" style="text;html=1;align=center;verticalAlign=top;fontSize=16;fontStyle=1;fontColor=#334155;" value="Kết thúc" vertex="1">
+          <mxGeometry height="20" width="84" x="249" y="1014" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ref" parent="1" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=2;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="32" width="32" x="1815" y="906" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ref-inner" parent="st-fin-ref" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;fontSize=16;" value="" vertex="1">
+          <mxGeometry height="20" width="20" x="6" y="6" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ref-lbl" parent="1" style="text;html=1;align=center;verticalAlign=top;fontSize=16;fontStyle=1;fontColor=#334155;" value="Kết thúc" vertex="1">
+          <mxGeometry height="20" width="84" x="1789" y="941" as="geometry" />
+        </mxCell>
+        <mxCell id="tr-0" edge="1" parent="1" source="st-init" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#1e293b;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-pending" value="Đặt lịch sự kiện&#xa;(Khách hàng)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-24" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-fail" edge="1" parent="1" source="st-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#dc2626;strokeWidth=1.8;dashed=1;dashPattern=6 4;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.3;exitY=0;exitDx=0;exitDy=0;entryX=0.7;entryY=0;entryDx=0;entryDy=0;" target="st-pending" value="Giao dịch thất bại / Webhook sai&#xa;/ Payment ← failed [còn hạn 15 phút]&#xa;(SePay / ZaloPay → Backend)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-22" as="offset" />
+            <Array as="points">
+              <mxPoint x="333" y="152" />
+              <mxPoint x="457" y="152" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-1" edge="1" parent="1" source="st-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#1d4ed8;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-confirmed" value="Webhook hợp lệ [đúng mã &amp;amp; số tiền]&#xa;/ Payment ← paid&#xa;(SePay / ZaloPay → Backend)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-2" edge="1" parent="1" source="st-confirmed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#6d28d9;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-inprog" value="Bắt đầu vận hành sự kiện&#xa;/ PATCH status = in_progress&#xa;(Nhân viên / Quản trị viên)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-3" edge="1" parent="1" source="st-inprog" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="st-completed" value="Kết thúc &amp;amp; bàn giao sự kiện&#xa;/ PATCH status = completed&#xa;(Nhân viên / Quản trị viên)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-3b" edge="1" parent="1" source="st-confirmed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.82;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-completed" value="Cập nhật hoàn thành trực tiếp&#xa;/ PATCH status = completed&#xa;(Nhân viên / Quản trị viên)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-10" y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-4" edge="1" parent="1" source="st-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#475569;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.22;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="st-expired" value="Quá 15 phút [chưa thanh toán]&#xa;/ Payment ← cancelled&#xa;(BookingScheduler / Hệ thống)">
+          <mxGeometry relative="1" x="0.1713" y="-117" as="geometry">
+            <mxPoint x="2" y="-24" as="offset" />
+            <Array as="points">
+              <mxPoint x="308" y="434" />
+              <mxPoint x="205" y="434" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-5" edge="1" parent="1" source="st-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.82;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="st-cancel-unpaid" value="Hủy booking [chưa thanh toán]&#xa;/ Payment ← cancelled&#xa;(Khách hàng)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="45" y="22" as="offset" />
+            <Array as="points">
+              <mxPoint x="494" y="474" />
+              <mxPoint x="535" y="474" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-6" edge="1" parent="1" source="st-confirmed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#c2410c;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.32;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="st-ref-pending" value="Hủy booking [đã thanh toán]&#xa;/ Booking ← cancelled; tạo Refund (pending)&#xa;(Khách hàng)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-55" y="-24" as="offset" />
+            <Array as="points">
+              <mxPoint x="912" y="564" />
+              <mxPoint x="910" y="564" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-7" edge="1" parent="1" source="st-ref-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#0f766e;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.36;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-ref-ok" value="Duyệt hoàn tiền&#xa;/ Payment ← refunded&#xa;(Quản trị viên)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-8" edge="1" parent="1" source="st-ref-pending" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.78;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-ref-rej" value="Từ chối hoàn tiền [kèm lý do]&#xa;/ Giữ Payment = paid&#xa;(Quản trị viên)">
+          <mxGeometry relative="1" x="-0.0018" as="geometry">
+            <mxPoint y="32" as="offset" />
+            <Array as="points">
+              <mxPoint x="1075" y="888" />
+              <mxPoint x="1195" y="888" />
+              <mxPoint x="1195" y="1032" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f1" edge="1" parent="1" source="st-completed" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-fin-ok" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tr-f2" edge="1" parent="1" source="st-expired" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#475569;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="st-fin-left" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="205" y="995" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f3" edge="1" parent="1" source="st-cancel-unpaid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="st-fin-left" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="535" y="995" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f4" edge="1" parent="1" source="st-ref-ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#0f766e;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="st-fin-ref" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1831" y="827" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f5" edge="1" parent="1" source="st-ref-rej" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=16;fontStyle=0;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" target="st-fin-ref" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1831" y="1022" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

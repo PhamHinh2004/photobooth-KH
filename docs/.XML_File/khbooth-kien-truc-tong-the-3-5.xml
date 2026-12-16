@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_KienTruc_TongThe_3_5" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Stereotype Abstract="false" BaseType="Node" Id="st_device" Leaf="false" Name="device" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+    <Stereotype Abstract="false" BaseType="Node" Id="st_exec" Leaf="false" Name="executionEnvironment" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+    <Stereotype Abstract="false" BaseType="Node" Id="st_ext" Leaf="false" Name="external" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+    <Package Abstract="false" Id="pkg_arch_35" Leaf="false" Name="Hinh 3-5 - Kien truc tong the he thong KH BOOTH (Client-Server &amp; Modular Monolith)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+      <ModelChildren>
+        <Node Abstract="false" Active="false" Id="m_n_client" Leaf="false" Name="1. TẦNG CLIENT — TRÌNH DUYỆT WEB&#xa;(Decoupled SPA: React 19 • TypeScript • Vite • Ant Design)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_device" Name="device"/></Stereotypes>
+          <ModelChildren>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_c_spa" Leaf="false" Name="Giao diện SPA theo vai trò&#xa;• Khách truy cập / Khách hàng (PublicLayout)&#xa;• Quản trị viên (AdminLayout + Booth toàn màn hình)&#xa;• State: Zustand + TanStack React Query&#xa;• Định tuyến: React Router (UserGuard / AdminGuard)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_c_ai" Leaf="false" Name="Xử lý Ảnh &amp; AI trên trình duyệt (BR-10)&#xa;• Ghép khung &amp; Bộ lọc: Konva (react-konva) + Canvas&#xa;• Làm đẹp da mặt: @mediapipe/tasks-vision&#xa;• Tách nền &amp; Sticker: @imgly/background-removal + ONNX&#xa;• Nhận diện slot Frame Import: Phân tích Alpha/Pixel&#xa;• Tạo Video / GIF: MediaRecorder &amp; gifshot" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_c_rt" Leaf="false" Name="Giao tiếp Thời gian thực &amp; WebRTC&#xa;• Socket.IO Client: Đồng bộ phòng nhóm, ChatBox,&#xa;  tương tác Social và thông báo Realtime&#xa;• LiveKit Client (WebRTC): Truyền video/âm thanh&#xa;  trực tiếp giữa các thành viên phòng chụp nhóm" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+          </ModelChildren>
+        </Node>
+        <Node Abstract="false" Active="false" Id="m_n_backend" Leaf="false" Name="2. TẦNG ỨNG DỤNG — BACKEND MODULAR MONOLITH&#xa;(NestJS 11 • 1 Tiến trình • 23 Modules • Layered Architecture)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_exec" Name="executionEnvironment"/></Stereotypes>
+          <ModelChildren>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_b_sec" Leaf="false" Name="Xác thực, Phân quyền &amp; Bảo vệ&#xa;• Passport JWT (JwtAuthGuard) + kiểm tra isActive&#xa;• RolesGuard (Customer / Admin) + Passport OAuth 2.0&#xa;• RedisLockService (khóa phân tán chống trùng Webhook)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_b_rest" Leaf="false" Name="REST API Nghiệp vụ — 23 Core Modules (Layered)&#xa;• Controller/Gateway → Service → TypeORM Repository&#xa;• Auth (OTP/OAuth) • Accounts &amp; Customers • Addons&#xa;• Frames &amp; TypeStyle (Sharp validator + WebP 480px)&#xa;• Photos, Recordings, GIFs &amp; SessionResults&#xa;• Social (Posts, Comments, Likes/Saves/Reposts) &amp; Moderation&#xa;• Bookings, BookingFrame/Addon, Refunds &amp; Subscriptions" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_b_ws" Leaf="false" Name="WebSocket Gateways &amp; Event Bus nội bộ&#xa;• RoomGateway: Lobby, đếm ngược, room:time_sync, Shared Edit&#xa;• ChatboxGateway: Tin nhắn khách ↔ Admin Handoff realtime&#xa;• Social &amp; Notification Gateways + EventEmitter2 (In-process)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_b_ai" Leaf="false" Name="AI ChatBox Service (Server-side LLM)&#xa;• Chuỗi dự phòng: Groq → Gemini → OpenRouter → Local Engine&#xa;• Lưu phiên chat_sessions / chat_messages (JWT)&#xa;• Gợi ý Pose, Frame theo TypeStyle, Caption &amp; chuyển Admin" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_b_jobs" Leaf="false" Name="Tác vụ nền, Scheduler (@Cron) &amp; Tích hợp&#xa;• BookingScheduler &amp; SubscriptionScheduler (In-process Cron)&#xa;• DriveExportsService (HTTP 202): Đẩy R2 → Drive + dọn 7 ngày&#xa;• Payment Webhook Handler (SePay / ZaloPay) &amp; MailService" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+          </ModelChildren>
+        </Node>
+        <Node Abstract="false" Active="false" Id="m_n_data" Leaf="false" Name="3. TẦNG DỮ LIỆU &amp; LƯU TRỮ&#xa;(Shared Database • Cache • Object Storage)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_exec" Name="executionEnvironment"/></Stereotypes>
+          <ModelChildren>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_d_pg" Leaf="false" Name="PostgreSQL (Neon) — Shared DB qua TypeORM&#xa;• 35 bảng dữ liệu bền vững dùng chung:&#xa;  accounts, customers, frames, type_style,&#xa;  photos, rooms, posts, reports, bookings,&#xa;  payment, refund, subscriptions, drive_export" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_d_redis" Leaf="false" Name="Redis (In-memory Cache &amp; Lock)&#xa;• Lưu ảnh chụp nhóm tạm &amp; Shared Edit&#xa;• Khóa phân tán RedisLockService cho Webhook&#xa;• Cache phiên tạm (không thay thế CSDL)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_d_r2" Leaf="false" Name="Cloudflare R2 (S3 Object Storage)&#xa;• Lưu ảnh gốc/ghép, Frame PNG, WebP 480px,&#xa;  video MP4 &amp; GIF (qua @aws-sdk/client-s3)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+          </ModelChildren>
+        </Node>
+        <Node Abstract="false" Active="false" Id="m_n_ext" Leaf="false" Name="4. DỊCH VỤ BÊN NGOÀI&#xa;(6 External Managed Services)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_ext" Name="external"/></Stereotypes>
+          <ModelChildren>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_lk" Leaf="false" Name="LiveKit (WebRTC SFU)&#xa;• Truyền luồng video &amp; âm thanh nhóm&#xa;• Backend cấp Access Token &amp; thu hồi voice" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_oauth" Leaf="false" Name="Google / Facebook OAuth 2.0&#xa;• Xác thực liên kết (Authorization Code)&#xa;• Trả hồ sơ Email, Tên, Avatar gắn Account" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_llm" Leaf="false" Name="Nhà cung cấp AI LLM&#xa;• Groq, Google Gemini, OpenRouter&#xa;• Chỉ gọi từ Backend cho AI ChatBox" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_pay" Leaf="false" Name="Cổng thanh toán (SePay / ZaloPay)&#xa;• Mặc định SePay (VietQR); hỗ trợ ZaloPay&#xa;• Gửi Webhook xác nhận giao dịch về Backend" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_drive" Leaf="false" Name="Google Drive API (v3)&#xa;• Tạo thư mục album, upload media từ R2&#xa;• Áp dụng shareMode &amp; dọn thư mục hết hạn" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+            <Component Abstract="false" Active="false" ConnectToCodeModel="1" IndirectlyInstantiated="true" Id="m_e_mail" Leaf="false" Name="Mail Server (SMTP)&#xa;• Gửi mã OTP đăng ký &amp; quên mật khẩu&#xa;• Gửi email xác nhận Booking &amp; hoàn tiền" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+          </ModelChildren>
+        </Node>
+        <Artifact Abstract="false" Active="false" Id="m_note_arch" Leaf="false" Name="PHÂN LOẠI KIẾN TRÚC HỆ THỐNG KH BOOTH:&#xa;• Kiến trúc phân tán (System Topology): Decoupled Client–Server (React SPA độc lập trên Vercel + NestJS Server + LiveKit SFU cho WebRTC).&#xa;• Kiến trúc Backend (Deployment Style): Modular Monolith — 1 tiến trình NestJS chứa 23 module nghiệp vụ, dùng chung 1 PostgreSQL (Neon), EventEmitter2 &amp; @Cron in-process.&#xa;• Tổ chức nội bộ (Code Structure): Layered Architecture (Controller / Gateway → Service → TypeORM Repository / Entity); tách tải xử lý ảnh &amp; AI sang Client (BR-10)." QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+      </ModelChildren>
+    </Package>
+    <ModelRelationshipContainer Id="rc_dep_arch" Name="Dependency" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+      <Dependency From="m_c_spa" Id="m_a1" Name="HTTPS REST + JWT" QualityScore="-1" To="m_b_sec" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_c_ai" Id="m_a2" Name="Multipart Upload&#xa;(Ảnh / Frame / GIF)" QualityScore="-1" To="m_b_rest" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_c_rt" Id="m_a3" Name="WSS (Socket.IO)&#xa;Realtime" QualityScore="-1" To="m_b_ws" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_c_rt" Id="m_a4" Name="WebRTC Media trực tiếp (Video / Audio phòng chụp nhóm)" QualityScore="-1" To="m_e_lk" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_rest" Id="m_a5" Name="TypeORM&#xa;(SQL / TLS)" QualityScore="-1" To="m_d_pg" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_ws" Id="m_a6" Name="Redis Client&#xa;(Cache / Lock)" QualityScore="-1" To="m_d_redis" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_rest" Id="m_a7" Name="S3 SDK&#xa;(Upload / Delete)" QualityScore="-1" To="m_d_r2" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_ws" Id="m_a8" Name="Cấp Token / Đóng voice" QualityScore="-1" To="m_e_lk" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_sec" Id="m_a9" Name="OAuth 2.0 Callback" QualityScore="-1" To="m_e_oauth" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_ai" Id="m_a10" Name="HTTPS LLM API (Failover)" QualityScore="-1" To="m_e_llm" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_e_pay" Id="m_a11" Name="Webhook xác thực giao dịch" QualityScore="-1" To="m_b_jobs" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_jobs" Id="m_a12" Name="Drive API v3 (Upload / Share)" QualityScore="-1" To="m_e_drive" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+      <Dependency From="m_b_jobs" Id="m_a13" Name="SMTP (OTP / Email)" QualityScore="-1" To="m_e_mail" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+    </ModelChildren></ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <DeploymentDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="dd_arch_35" Name="Hinh 3-5 - Kien truc tong the he thong KH BOOTH" QualityScore="-1" ShowConnectorName="0" ShowStereotypes="true">
+      <Shapes>
+        <Node Background="rgb(239, 246, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="900" Id="s_n_client" MetaModelElement="m_n_client" Model="m_n_client" Name="1. TẦNG CLIENT — TRÌNH DUYỆT WEB&#xa;(Decoupled SPA: React 19 • TypeScript • Vite • Ant Design)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="410" X="40" Y="80" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.8"><Stroke/></Line>
+          <Caption Height="58" Side="InsideNorth" Visible="true" Width="390" X="50" Y="88"/>
+          <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+          <DiagramElementChildren>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="170" Id="s_c_spa" MetaModelElement="m_c_spa" Model="m_c_spa" Name="Giao diện SPA theo vai trò&#xa;• Khách truy cập / Khách hàng (PublicLayout)&#xa;• Quản trị viên (AdminLayout + Booth toàn màn hình)&#xa;• State: Zustand + TanStack React Query&#xa;• Định tuyến: React Router (UserGuard / AdminGuard)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="360" X="65" Y="180" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(239, 246, 255)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="195" Id="s_c_ai" MetaModelElement="m_c_ai" Model="m_c_ai" Name="Xử lý Ảnh &amp; AI trên trình duyệt (BR-10)&#xa;• Ghép khung &amp; Bộ lọc: Konva (react-konva) + Canvas&#xa;• Làm đẹp da mặt: @mediapipe/tasks-vision&#xa;• Tách nền &amp; Sticker: @imgly/background-removal + ONNX&#xa;• Nhận diện slot Frame Import: Phân tích Alpha/Pixel&#xa;• Tạo Video / GIF: MediaRecorder &amp; gifshot" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="360" X="65" Y="395" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(224, 242, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="165" Id="s_c_rt" MetaModelElement="m_c_rt" Model="m_c_rt" Name="Giao tiếp Thời gian thực &amp; WebRTC&#xa;• Socket.IO Client: Đồng bộ phòng nhóm, ChatBox,&#xa;  tương tác Social và thông báo Realtime&#xa;• LiveKit Client (WebRTC): Truyền video/âm thanh&#xa;  trực tiếp giữa các thành viên phòng chụp nhóm" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="360" X="65" Y="770" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+          </DiagramElementChildren>
+        </Node>
+        <Node Background="rgb(240, 253, 244)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="900" Id="s_n_backend" MetaModelElement="m_n_backend" Model="m_n_backend" Name="2. TẦNG ỨNG DỤNG — BACKEND MODULAR MONOLITH&#xa;(NestJS 11 • 1 Tiến trình • 23 Modules • Layered Architecture)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="470" X="600" Y="80" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.8"><Stroke/></Line>
+          <Caption Height="58" Side="InsideNorth" Visible="true" Width="450" X="610" Y="88"/>
+          <FillColor Color="rgb(240, 253, 244)" Color2="rgb(220, 252, 231)" Style="1" Transparency="0" Type="2"/>
+          <DiagramElementChildren>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_b_sec" MetaModelElement="m_b_sec" Model="m_b_sec" Name="Xác thực, Phân quyền &amp; Bảo vệ&#xa;• Passport JWT (JwtAuthGuard) + kiểm tra isActive&#xa;• RolesGuard (Customer / Admin) + Passport OAuth 2.0&#xa;• RedisLockService (khóa phân tán chống trùng Webhook)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="420" X="625" Y="175" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(220, 252, 231)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="175" Id="s_b_rest" MetaModelElement="m_b_rest" Model="m_b_rest" Name="REST API Nghiệp vụ — 23 Core Modules (Layered)&#xa;• Controller/Gateway → Service → TypeORM Repository&#xa;• Auth (OTP/OAuth) • Accounts &amp; Customers • Addons&#xa;• Frames &amp; TypeStyle (Sharp validator + WebP 480px)&#xa;• Photos, Recordings, GIFs &amp; SessionResults&#xa;• Social (Posts, Comments, Likes/Saves/Reposts) &amp; Moderation&#xa;• Bookings, BookingFrame/Addon, Refunds &amp; Subscriptions" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="420" X="625" Y="315" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(220, 252, 231)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="125" Id="s_b_ws" MetaModelElement="m_b_ws" Model="m_b_ws" Name="WebSocket Gateways &amp; Event Bus nội bộ&#xa;• RoomGateway: Lobby, đếm ngược, room:time_sync, Shared Edit&#xa;• ChatboxGateway: Tin nhắn khách ↔ Admin Handoff realtime&#xa;• Social &amp; Notification Gateways + EventEmitter2 (In-process)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="420" X="625" Y="510" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="125" Id="s_b_ai" MetaModelElement="m_b_ai" Model="m_b_ai" Name="AI ChatBox Service (Server-side LLM)&#xa;• Chuỗi dự phòng: Groq → Gemini → OpenRouter → Local Engine&#xa;• Lưu phiên chat_sessions / chat_messages (JWT)&#xa;• Gợi ý Pose, Frame theo TypeStyle, Caption &amp; chuyển Admin" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="420" X="625" Y="655" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(204, 251, 241)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="145" Id="s_b_jobs" MetaModelElement="m_b_jobs" Model="m_b_jobs" Name="Tác vụ nền, Scheduler (@Cron) &amp; Tích hợp&#xa;• BookingScheduler &amp; SubscriptionScheduler (In-process Cron)&#xa;• DriveExportsService (HTTP 202): Đẩy R2 → Drive + dọn 7 ngày&#xa;• Payment Webhook Handler (SePay / ZaloPay) &amp; MailService" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="420" X="625" Y="800" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(254, 249, 195)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+          </DiagramElementChildren>
+        </Node>
+        <Node Background="rgb(248, 250, 252)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="570" Id="s_n_data" MetaModelElement="m_n_data" Model="m_n_data" Name="3. TẦNG DỮ LIỆU &amp; LƯU TRỮ&#xa;(Shared Database • Cache • Object Storage)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="360" X="1240" Y="80" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.8"><Stroke/></Line>
+          <Caption Height="58" Side="InsideNorth" Visible="true" Width="340" X="1250" Y="88"/>
+          <FillColor Color="rgb(248, 250, 252)" Color2="rgb(241, 245, 249)" Style="1" Transparency="0" Type="2"/>
+          <DiagramElementChildren>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="150" Id="s_d_pg" MetaModelElement="m_d_pg" Model="m_d_pg" Name="PostgreSQL (Neon) — Shared DB qua TypeORM&#xa;• 35 bảng dữ liệu bền vững dùng chung:&#xa;  accounts, customers, frames, type_style,&#xa;  photos, rooms, posts, reports, bookings,&#xa;  payment, refund, subscriptions, drive_export" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1265" Y="175" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(224, 242, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="135" Id="s_d_redis" MetaModelElement="m_d_redis" Model="m_d_redis" Name="Redis (In-memory Cache &amp; Lock)&#xa;• Lưu ảnh chụp nhóm tạm &amp; Shared Edit&#xa;• Khóa phân tán RedisLockService cho Webhook&#xa;• Cache phiên tạm (không thay thế CSDL)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1265" Y="345" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(254, 226, 226)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="125" Id="s_d_r2" MetaModelElement="m_d_r2" Model="m_d_r2" Name="Cloudflare R2 (S3 Object Storage)&#xa;• Lưu ảnh gốc/ghép, Frame PNG, WebP 480px,&#xa;  video MP4 &amp; GIF (qua @aws-sdk/client-s3)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1265" Y="500" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(217, 119, 6)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(254, 243, 199)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+          </DiagramElementChildren>
+        </Node>
+        <Node Background="rgb(255, 247, 237)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="900" Id="s_n_ext" MetaModelElement="m_n_ext" Model="m_n_ext" Name="4. DỊCH VỤ BÊN NGOÀI&#xa;(6 External Managed Services)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="360" X="1790" Y="80" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.8"><Stroke/></Line>
+          <Caption Height="58" Side="InsideNorth" Visible="true" Width="340" X="1800" Y="88"/>
+          <FillColor Color="rgb(255, 247, 237)" Color2="rgb(255, 237, 213)" Style="1" Transparency="0" Type="2"/>
+          <DiagramElementChildren>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_lk" MetaModelElement="m_e_lk" Model="m_e_lk" Name="LiveKit (WebRTC SFU)&#xa;• Truyền luồng video &amp; âm thanh nhóm&#xa;• Backend cấp Access Token &amp; thu hồi voice" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="175" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(237, 233, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_oauth" MetaModelElement="m_e_oauth" Model="m_e_oauth" Name="Google / Facebook OAuth 2.0&#xa;• Xác thực liên kết (Authorization Code)&#xa;• Trả hồ sơ Email, Tên, Avatar gắn Account" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="305" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_llm" MetaModelElement="m_e_llm" Model="m_e_llm" Name="Nhà cung cấp AI LLM&#xa;• Groq, Google Gemini, OpenRouter&#xa;• Chỉ gọi từ Backend cho AI ChatBox" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="435" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(204, 251, 241)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_pay" MetaModelElement="m_e_pay" Model="m_e_pay" Name="Cổng thanh toán (SePay / ZaloPay)&#xa;• Mặc định SePay (VietQR); hỗ trợ ZaloPay&#xa;• Gửi Webhook xác nhận giao dịch về Backend" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="565" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(255, 237, 213)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_drive" MetaModelElement="m_e_drive" Model="m_e_drive" Name="Google Drive API (v3)&#xa;• Tạo thư mục album, upload media từ R2&#xa;• Áp dụng shareMode &amp; dọn thư mục hết hạn" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="695" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(220, 252, 231)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+            <Component Background="rgb(255, 255, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="110" Id="s_e_mail" MetaModelElement="m_e_mail" Model="m_e_mail" Name="Mail Server (SMTP)&#xa;• Gửi mã OTP đăng ký &amp; quên mật khẩu&#xa;• Gửi email xác nhận Booking &amp; hoàn tiền" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="310" X="1815" Y="825" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="10" Style="0"/>
+              <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.4"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Color2="rgb(241, 245, 249)" Style="1" Transparency="0" Type="2"/>
+            </Component>
+          </DiagramElementChildren>
+        </Node>
+        <Artifact Background="rgb(248, 250, 252)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="95" Id="s_note_arch" MetaModelElement="m_note_arch" Model="m_note_arch" Name="PHÂN LOẠI KIẾN TRÚC HỆ THỐNG KH BOOTH:&#xa;• Kiến trúc phân tán (System Topology): Decoupled Client–Server (React SPA độc lập trên Vercel + NestJS Server + LiveKit SFU cho WebRTC).&#xa;• Kiến trúc Backend (Deployment Style): Modular Monolith — 1 tiến trình NestJS chứa 23 module nghiệp vụ, dùng chung 1 PostgreSQL (Neon), EventEmitter2 &amp; @Cron in-process.&#xa;• Tổ chức nội bộ (Code Structure): Layered Architecture (Controller / Gateway → Service → TypeORM Repository / Entity); tách tải xử lý ảnh &amp; AI sang Client (BR-10)." RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="2110" X="40" Y="1065" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(100, 116, 139)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <FillColor Color="rgb(248, 250, 252)" Color2="rgb(241, 245, 249)" Style="1" Transparency="0" Type="2"/>
+        </Artifact>
+      </Shapes>
+      <Connectors>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(37, 99, 235)" From="s_c_spa" Id="c_a1" MetaModelElement="m_a1" Model="m_a1" Name="HTTPS REST + JWT" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_b_sec">
+          <ElementFont Color="rgb(37, 99, 235)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="134" X="458" Y="210"/>
+          <Points><Point X="425.0" Y="235.0"/><Point X="625.0" Y="235.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(2, 132, 199)" From="s_c_ai" Id="c_a2" MetaModelElement="m_a2" Model="m_a2" Name="Multipart Upload&#xa;(Ảnh / Frame / GIF)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_b_rest">
+          <ElementFont Color="rgb(2, 132, 199)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="140" X="455" Y="410"/>
+          <Points><Point X="425.0" Y="455.0"/><Point X="525.0" Y="455.0"/><Point X="525.0" Y="405.0"/><Point X="625.0" Y="405.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(124, 58, 237)" From="s_c_rt" Id="c_a3" MetaModelElement="m_a3" Model="m_a3" Name="WSS (Socket.IO)&#xa;Realtime" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_b_ws">
+          <ElementFont Color="rgb(124, 58, 237)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="130" X="460" Y="685"/>
+          <Points><Point X="425.0" Y="830.0"/><Point X="525.0" Y="830.0"/><Point X="525.0" Y="575.0"/><Point X="625.0" Y="575.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(124, 58, 237)" From="s_c_rt" Id="c_a4" MetaModelElement="m_a4" Model="m_a4" Name="WebRTC Media trực tiếp (Video / Audio phòng chụp nhóm)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_lk">
+          <ElementFont Color="rgb(124, 58, 237)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="380" X="920" Y="1005"/>
+          <Points><Point X="245.0" Y="935.0"/><Point X="245.0" Y="1030.0"/><Point X="2185.0" Y="1030.0"/><Point X="2185.0" Y="230.0"/><Point X="2125.0" Y="230.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(2, 132, 199)" From="s_b_rest" Id="c_a5" MetaModelElement="m_a5" Model="m_a5" Name="TypeORM&#xa;(SQL / TLS)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d_pg">
+          <ElementFont Color="rgb(2, 132, 199)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="120" X="1105" Y="212"/>
+          <Points><Point X="1045.0" Y="365.0"/><Point X="1145.0" Y="365.0"/><Point X="1145.0" Y="250.0"/><Point X="1265.0" Y="250.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(220, 38, 38)" From="s_b_ws" Id="c_a6" MetaModelElement="m_a6" Model="m_a6" Name="Redis Client&#xa;(Cache / Lock)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d_redis">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="120" X="1110" Y="378"/>
+          <Points><Point X="1045.0" Y="545.0"/><Point X="1160.0" Y="545.0"/><Point X="1160.0" Y="412.0"/><Point X="1265.0" Y="412.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(217, 119, 6)" From="s_b_rest" Id="c_a7" MetaModelElement="m_a7" Model="m_a7" Name="S3 SDK&#xa;(Upload / Delete)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d_r2">
+          <ElementFont Color="rgb(217, 119, 6)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(217, 119, 6)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="120" X="1118" Y="568"/>
+          <Points><Point X="1045.0" Y="460.0"/><Point X="1120.0" Y="460.0"/><Point X="1120.0" Y="562.0"/><Point X="1265.0" Y="562.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(124, 58, 237)" From="s_b_ws" Id="c_a8" MetaModelElement="m_a8" Model="m_a8" Name="Cấp Token / Đóng voice" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_lk">
+          <ElementFont Color="rgb(124, 58, 237)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="165" X="1350" Y="662"/>
+          <Points><Point X="1045.0" Y="600.0"/><Point X="1185.0" Y="600.0"/><Point X="1185.0" Y="685.0"/><Point X="1685.0" Y="685.0"/><Point X="1685.0" Y="230.0"/><Point X="1815.0" Y="230.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(37, 99, 235)" From="s_b_sec" Id="c_a9" MetaModelElement="m_a9" Model="m_a9" Name="OAuth 2.0 Callback" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_oauth">
+          <ElementFont Color="rgb(37, 99, 235)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="20" Side="None" Visible="true" Width="145" X="1320" Y="34"/>
+          <Points><Point X="1045.0" Y="220.0"/><Point X="1100.0" Y="220.0"/><Point X="1100.0" Y="55.0"/><Point X="1655.0" Y="55.0"/><Point X="1655.0" Y="360.0"/><Point X="1815.0" Y="360.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(13, 148, 136)" From="s_b_ai" Id="c_a10" MetaModelElement="m_a10" Model="m_a10" Name="HTTPS LLM API (Failover)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_llm">
+          <ElementFont Color="rgb(13, 148, 136)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="180" X="1340" Y="693"/>
+          <Points><Point X="1045.0" Y="715.0"/><Point X="1715.0" Y="715.0"/><Point X="1715.0" Y="490.0"/><Point X="1815.0" Y="490.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(234, 88, 12)" From="s_e_pay" Id="c_a11" MetaModelElement="m_a11" Model="m_a11" Name="Webhook xác thực giao dịch" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_b_jobs">
+          <ElementFont Color="rgb(234, 88, 12)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="190" X="1335" Y="813"/>
+          <Points><Point X="1815.0" Y="620.0"/><Point X="1745.0" Y="620.0"/><Point X="1745.0" Y="835.0"/><Point X="1045.0" Y="835.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(22, 163, 74)" From="s_b_jobs" Id="c_a12" MetaModelElement="m_a12" Model="m_a12" Name="Drive API v3 (Upload / Share)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_drive">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="195" X="1335" Y="853"/>
+          <Points><Point X="1045.0" Y="875.0"/><Point X="1765.0" Y="875.0"/><Point X="1765.0" Y="750.0"/><Point X="1815.0" Y="750.0"/></Points>
+        </Dependency>
+        <Dependency ConnectorStyle="Rectilinear" Foreground="rgb(71, 85, 105)" From="s_b_jobs" Id="c_a13" MetaModelElement="m_a13" Model="m_a13" Name="SMTP (OTP / Email)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_e_mail">
+          <ElementFont Color="rgb(71, 85, 105)" Name="Arial" Size="10" Style="1"/>
+          <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="22" Side="None" Visible="true" Width="140" X="1360" Y="893"/>
+          <Points><Point X="1045.0" Y="915.0"/><Point X="1775.0" Y="915.0"/><Point X="1775.0" Y="880.0"/><Point X="1815.0" Y="880.0"/></Points>
+        </Dependency>
+      </Connectors>
+    </DeploymentDiagram>
+  </Diagrams>
+</Project>
