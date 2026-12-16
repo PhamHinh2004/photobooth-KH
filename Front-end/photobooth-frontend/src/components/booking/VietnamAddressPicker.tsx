@@ -12,6 +12,8 @@ import {
   FALLBACK_DISTRICTS_HCM,
 } from '@/data/provinces'
 
+import type { TravelFeeZoneConfig } from '@/api/booking.api'
+
 export interface VietnamAddressData {
   province: string
   district: string
@@ -20,6 +22,8 @@ export interface VietnamAddressData {
   fullAddress: string
   fee: number
   feeLabel: string
+  zoneCode?: string | null
+  zoneName?: string | null
 }
 
 interface VietnamAddressPickerProps {
@@ -30,6 +34,7 @@ interface VietnamAddressPickerProps {
     detailAddress: string
   }
   onChange: (data: VietnamAddressData) => void
+  travelZones?: TravelFeeZoneConfig[]
   errors?: {
     province?: string
     district?: string
@@ -49,6 +54,7 @@ const QUICK_PROVINCES = [
 export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
   value,
   onChange,
+  travelZones,
   errors,
   onFieldBlur,
 }) => {
@@ -185,8 +191,31 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
   }, [selectedDistrictCode])
 
   const travelFee = useMemo(() => {
-    return calculateLocationTravelFee(value.province, value.district)
-  }, [value.province, value.district])
+    return calculateLocationTravelFee(value.province, value.district, travelZones)
+  }, [value.province, value.district, travelZones, i18n.language])
+
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
+  useEffect(() => {
+    if (!value.province) return
+    const full = [value.detailAddress, value.ward, value.district, value.province]
+      .filter(Boolean)
+      .join(', ')
+    onChangeRef.current({
+      province: value.province,
+      district: value.district,
+      ward: value.ward,
+      detailAddress: value.detailAddress,
+      fullAddress: full,
+      fee: travelFee.fee,
+      feeLabel: travelFee.feeLabel,
+      zoneCode: travelFee.zoneCode,
+      zoneName: travelFee.zoneName,
+    })
+  }, [travelFee.fee, travelFee.feeLabel, travelFee.zoneCode, travelFee.zoneName])
 
   const selectProvinceByCode = (code: number | null) => {
     setSelectedProvinceCode(code)
@@ -198,7 +227,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
     setLoadingWards(false)
 
     if (!code) {
-      const feeInfo = calculateLocationTravelFee('', '')
+      const feeInfo = calculateLocationTravelFee('', '', travelZones)
       onChange({
         province: '',
         district: '',
@@ -207,6 +236,8 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
         fullAddress: value.detailAddress.trim(),
         fee: feeInfo.fee,
         feeLabel: feeInfo.feeLabel,
+        zoneCode: feeInfo.zoneCode,
+        zoneName: feeInfo.zoneName,
       })
       return
     }
@@ -217,7 +248,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
       QUICK_PROVINCES.find((p) => p.code === code)
     const newProvinceName = provinceObj ? provinceObj.name : ''
 
-    const feeInfo = calculateLocationTravelFee(newProvinceName, '')
+    const feeInfo = calculateLocationTravelFee(newProvinceName, '', travelZones)
     const full = [value.detailAddress, newProvinceName].filter(Boolean).join(', ')
 
     onChange({
@@ -228,6 +259,8 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
       fullAddress: full,
       fee: feeInfo.fee,
       feeLabel: feeInfo.feeLabel,
+      zoneCode: feeInfo.zoneCode,
+      zoneName: feeInfo.zoneName,
     })
   }
 
@@ -246,7 +279,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
 
     const districtObj = districts.find((d) => d.code === code)
     const newDistrictName = districtObj ? districtObj.name : ''
-    const feeInfo = calculateLocationTravelFee(value.province, newDistrictName)
+    const feeInfo = calculateLocationTravelFee(value.province, newDistrictName, travelZones)
     const full = [value.detailAddress, newDistrictName, value.province].filter(Boolean).join(', ')
 
     onChange({
@@ -257,6 +290,8 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
       fullAddress: full,
       fee: feeInfo.fee,
       feeLabel: feeInfo.feeLabel,
+      zoneCode: feeInfo.zoneCode,
+      zoneName: feeInfo.zoneName,
     })
   }
 
@@ -279,6 +314,8 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
       fullAddress: full,
       fee: travelFee.fee,
       feeLabel: travelFee.feeLabel,
+      zoneCode: travelFee.zoneCode,
+      zoneName: travelFee.zoneName,
     })
   }
 
@@ -494,15 +531,7 @@ export const VietnamAddressPicker: React.FC<VietnamAddressPickerProps> = ({
             <div className="text-[11px] text-slate-600 mt-0.5">
               {!value.province
                 ? t('bookingFull.addressPicker.feeLabels.selectProvince')
-                : travelFee.fee === 0
-                ? t('bookingFull.addressPicker.feeLabels.hcmInner')
-                : travelFee.fee === 200000
-                ? t('bookingFull.addressPicker.feeLabels.hcmOuter')
-                : travelFee.fee === 500000
-                ? t('bookingFull.addressPicker.feeLabels.nearbySouth')
-                : travelFee.fee === 1500000
-                ? t('bookingFull.addressPicker.feeLabels.north')
-                : t('bookingFull.addressPicker.feeLabels.centralWest')}
+                : travelFee.feeLabel}
             </div>
           </div>
         </div>

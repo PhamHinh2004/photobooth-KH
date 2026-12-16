@@ -1,0 +1,214 @@
+<mxfile host="app.diagrams.net" agent="MSW Agent">
+  <diagram id="uc14-seq-bce" name="Sequence UC-14: Xem lại &amp; Đồng bộ kết quả trên Google Drive (UML BCE)">
+    <mxGraphModel dx="2481" dy="1363" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1870" pageHeight="1376" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#0f172a;" value="BIỂU ĐỒ TUẦN TỰ CHI TIẾT (UML BCE) — UC-14: XEM LẠI &amp;amp; ĐỒNG BỘ KẾT QUẢ PHIÊN CHỤP TRÊN GOOGLE DRIVE" vertex="1">
+          <mxGeometry height="34" width="1810" x="30" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="line-user" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#1d4ed8;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="186" as="sourcePoint" />
+            <mxPoint x="110" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-ui" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#15803d;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="440" y="186" as="sourcePoint" />
+            <mxPoint x="440" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-dsvc" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#ca8a04;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="770" y="186" as="sourcePoint" />
+            <mxPoint x="770" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-db" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1090" y="186" as="sourcePoint" />
+            <mxPoint x="1090" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-r2" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1400" y="186" as="sourcePoint" />
+            <mxPoint x="1400" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-gd" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1700" y="186" as="sourcePoint" />
+            <mxPoint x="1700" y="1330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lf-user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;outlineConnect=0;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#1e3a8a;" value="Khách hàng" vertex="1">
+          <mxGeometry height="64" width="34" x="93" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="PtjcPhnVOo6IRe6Mq6V7-1" edge="1" parent="1" source="lf-ui" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="act-ui-1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-ui" parent="1" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#14532d;" value=":AlbumDriveUI&lt;div&gt;&lt;br/&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="64" width="78" x="401" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-dsvc" parent="1" style="shape=umlControl;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#713f12;" value=":DriveExportsService&#xa;(/drive-exports)" vertex="1">
+          <mxGeometry height="64" width="64" x="738" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-db" parent="1" style="shape=umlEntity;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0c4a6e;" value=":DriveExport&#xa;(PostgreSQL)" vertex="1">
+          <mxGeometry height="64" width="64" x="1058" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-r2" parent="1" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0f172a;" value=":CloudflareR2&#xa;(Bản lưu trữ gốc)" vertex="1">
+          <mxGeometry height="64" width="78" x="1361" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-gd" parent="1" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0f172a;" value=":GoogleDrive&#xa;(Drive API / Web)" vertex="1">
+          <mxGeometry height="64" width="78" x="1661" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=56;height=26;fillColor=none;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0284c7;" value="alt" vertex="1">
+          <mxGeometry height="740" width="1718" x="46" y="538" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1-g" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#0284c7;" value="[Thư mục &amp;amp; quyền truy cập trên Google Drive còn hợp lệ]" vertex="1">
+          <mxGeometry height="24" width="1646" x="108" y="540" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1-d-0" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#0284c7;strokeWidth=1.3;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="46" y="648" as="sourcePoint" />
+            <mxPoint x="1764" y="648" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-1-dg-0" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#0284c7;" value="[Thư mục / tệp đã bị xóa hoặc thu hồi quyền — Đồng bộ lại từ R2]" vertex="1">
+          <mxGeometry height="24" width="1698" x="56" y="651" as="geometry" />
+        </mxCell>
+        <mxCell id="act-ui-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="240" width="12" x="434" y="224" as="geometry" />
+        </mxCell>
+        <mxCell id="act-dsvc-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="172" width="12" x="764" y="284" as="geometry" />
+        </mxCell>
+        <mxCell id="act-db-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="54" width="12" x="1084" y="344" as="geometry" />
+        </mxCell>
+        <mxCell id="act-gd-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="216" width="12" x="1694" y="498" as="geometry" />
+        </mxCell>
+        <mxCell id="act-ui-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="498" width="12" x="434" y="764" as="geometry" />
+        </mxCell>
+        <mxCell id="act-dsvc-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="426" width="12" x="764" y="826" as="geometry" />
+        </mxCell>
+        <mxCell id="act-r2-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="60" width="12" x="1394" y="880" as="geometry" />
+        </mxCell>
+        <mxCell id="act-gd-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="68" width="12" x="1694" y="984" as="geometry" />
+        </mxCell>
+        <mxCell id="act-db-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="72" width="12" x="1084" y="1106" as="geometry" />
+        </mxCell>
+        <mxCell id="m-1" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="1. Mở mục Lịch sử xuất Drive&#xa;trong Hồ sơ / Album (/album)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="240" as="sourcePoint" />
+            <mxPoint x="434" y="240" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-2" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="2. GET /drive-exports/by-source/:type/:id">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="446" y="292" as="sourcePoint" />
+            <mxPoint x="764" y="292" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-3" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="3. Truy vấn DriveExport&#xa;(folderUrl, fileId, status, expiresAt)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="776" y="352" as="sourcePoint" />
+            <mxPoint x="1084" y="352" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-4" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="4. Trả về lịch sử xuất &amp;amp; trạng thái">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1084" y="394" as="sourcePoint" />
+            <mxPoint x="776" y="394" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-5" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="5. 200 OK → Hiển thị trạng thái,&#xa;liên kết &amp;amp; mã QR Google Drive">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="764" y="450" as="sourcePoint" />
+            <mxPoint x="446" y="450" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-6" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="6. Nhấn liên kết hoặc quét mã QR mở trực tiếp thư mục trên Google Drive">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="506" as="sourcePoint" />
+            <mxPoint x="1694" y="506" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-7a" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="7a. Hiển thị toàn bộ ảnh / GIF / video của phiên chụp để xem hoặc tải về">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1694" y="610" as="sourcePoint" />
+            <mxPoint x="110" y="610" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-7b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeWidth=1.3;strokeColor=#dc2626;fontColor=#dc2626;labelBackgroundColor=#ffffff;" value="7b. Báo không tìm thấy thư mục / tệp hoặc đã bị thu hồi quyền truy cập">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1694" y="706" as="sourcePoint" />
+            <mxPoint x="110" y="706" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-8b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="8b. Quay lại /album &amp;amp; nhấn&#xa;Đồng bộ / Xuất lại lên Drive">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="110" y="776" as="sourcePoint" />
+            <mxPoint x="434" y="776" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-9b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="9b. POST /drive-exports/:id/retry&#xa;(hoặc POST /drive-exports)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="446" y="836" as="sourcePoint" />
+            <mxPoint x="764" y="836" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-10b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="10b. Đọc lại ảnh / GIF / video gốc từ Cloudflare R2">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="776" y="888" as="sourcePoint" />
+            <mxPoint x="1394" y="888" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-11b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="11b. Trả về Buffer tệp media gốc">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1394" y="932" as="sourcePoint" />
+            <mxPoint x="776" y="932" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-12b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="12b. Tạo lại thư mục, tải tệp lên Drive &amp;amp; áp dụng quyền chia sẻ">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="776" y="992" as="sourcePoint" />
+            <mxPoint x="1694" y="992" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-13b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="13b. Trả về folderId &amp;amp; folderUrl mới">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1694" y="1044" as="sourcePoint" />
+            <mxPoint x="776" y="1044" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-14b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="14b. Cập nhật DriveExport&#xa;(COMPLETED, folderUrl, expiresAt mới)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="776" y="1118" as="sourcePoint" />
+            <mxPoint x="1084" y="1118" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-15b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="15b. Xác nhận cập nhật lịch sử xuất">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1084" y="1170" as="sourcePoint" />
+            <mxPoint x="776" y="1170" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-16b" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=3;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="16b. 200 OK → Cập nhật liên kết&#xa;&amp;amp; mã QR Google Drive mới">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="764" y="1242" as="sourcePoint" />
+            <mxPoint x="446" y="1242" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

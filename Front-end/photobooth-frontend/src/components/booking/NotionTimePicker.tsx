@@ -22,6 +22,11 @@ interface NotionTimePickerProps {
   disabledSlots?: OccupiedSlot[]
   isRealtimeConnected?: boolean
   onConflictChange?: (hasConflict: boolean, conflictMessage: string | null) => void
+  hourlyRate?: number
+  setupMinutes?: number
+  cleanupMinutes?: number
+  minDurationHours?: number
+  holdDurationMinutes?: number
 }
 
 // Danh sách các mốc giờ từ 08:00 đến 23:00
@@ -40,9 +45,11 @@ const AXIS_LABELS = [
   { time: '23:00', label: '23:00' },
 ]
 
-const SETUP_MINUTES = 90
-const CLEANUP_MINUTES = 30
-const MIN_DURATION_MINUTES = 120
+const DEFAULT_HOURLY_RATE = 1200000
+const DEFAULT_SETUP_MINUTES = 90
+const DEFAULT_CLEANUP_MINUTES = 30
+const DEFAULT_MIN_DURATION_HOURS = 2
+const DEFAULT_HOLD_MINUTES = 15
 const DAY_START_MINUTES = 8 * 60
 const DAY_END_MINUTES = 23 * 60
 
@@ -73,10 +80,16 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   disabledSlots = [],
   isRealtimeConnected = false,
   onConflictChange,
+  hourlyRate = DEFAULT_HOURLY_RATE,
+  setupMinutes = DEFAULT_SETUP_MINUTES,
+  cleanupMinutes = DEFAULT_CLEANUP_MINUTES,
+  minDurationHours = DEFAULT_MIN_DURATION_HOURS,
+  holdDurationMinutes = DEFAULT_HOLD_MINUTES,
 }) => {
   const { t, i18n } = useTranslation()
   const isEn = isEnglishLang(i18n.language)
   const [nowMs, setNowMs] = useState<number>(() => Date.now())
+  const minDurationMinutes = Math.max(60, minDurationHours * 60)
 
   const hasHoldingSlot = disabledSlots.some((s) => s.status === 'holding' && s.expires_at)
   useEffect(() => {
@@ -90,9 +103,9 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
   const durationHours = Math.max(1, Math.round((endMins - startMins) / 60))
 
   // Tính khoảng thời gian setup & dọn dẹp của đơn đang chọn
-  const setupStartMins = Math.max(0, startMins - SETUP_MINUTES)
+  const setupStartMins = Math.max(0, startMins - setupMinutes)
   const setupStartTime = minutesToTime(setupStartMins)
-  const cleanupEndMins = Math.min(24 * 60, endMins + CLEANUP_MINUTES)
+  const cleanupEndMins = Math.min(24 * 60, endMins + cleanupMinutes)
   const cleanupEndTime = minutesToTime(cleanupEndMins)
 
   // Chuẩn hóa danh sách khoảng bị chiếm (kèm blocked buffer)
@@ -102,10 +115,10 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
       const eventEndM = timeToMinutes(slot.end_time)
       const blockedStartM = slot.blocked_start_time
         ? timeToMinutes(slot.blocked_start_time)
-        : Math.max(0, eventStartM - SETUP_MINUTES)
+        : Math.max(0, eventStartM - setupMinutes)
       const blockedEndM = slot.blocked_end_time
         ? timeToMinutes(slot.blocked_end_time)
-        : Math.min(24 * 60, eventEndM + CLEANUP_MINUTES)
+        : Math.min(24 * 60, eventEndM + cleanupMinutes)
 
       return {
         ...slot,
@@ -115,17 +128,17 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         blockedEndM,
       }
     })
-  }, [disabledSlots])
+  }, [disabledSlots, setupMinutes, cleanupMinutes])
 
   const findConflictForRange = useCallback(
     (candidateStartM: number, candidateEndM: number) => {
-      const newBlockedStart = candidateStartM - SETUP_MINUTES
-      const newBlockedEnd = candidateEndM + CLEANUP_MINUTES
+      const newBlockedStart = candidateStartM - setupMinutes
+      const newBlockedEnd = candidateEndM + cleanupMinutes
       return normalizedOccupied.find(
         (occ) => newBlockedStart < occ.blockedEndM && newBlockedEnd > occ.blockedStartM,
       )
     },
-    [normalizedOccupied],
+    [normalizedOccupied, setupMinutes, cleanupMinutes],
   )
 
   const currentConflict = useMemo(
@@ -141,7 +154,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         cleanup: cleanupEndTime,
         statusLabel:
           currentConflict.status === 'holding'
-            ? t('bookingFull.timePicker.statusHolding')
+            ? t('bookingFull.timePicker.statusHolding', { hold: holdDurationMinutes })
             : t('bookingFull.timePicker.statusBooked'),
         occStart: currentConflict.start_time,
         occEnd: currentConflict.end_time,
@@ -175,7 +188,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
 
   const suggestedSlot = (() => {
     if (!currentConflict) return null
-    const durationM = Math.max(MIN_DURATION_MINUTES, endMins - startMins)
+    const durationM = Math.max(minDurationMinutes, endMins - startMins)
     for (let s = DAY_START_MINUTES; s + durationM <= DAY_END_MINUTES; s += 60) {
       if (!findConflictForRange(s, s + durationM)) {
         return { start: minutesToTime(s), end: minutesToTime(s + durationM) }
@@ -203,8 +216,8 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
       // Giữ nguyên
     } else {
       const diffMins = slotMins - startMins
-      if (diffMins < MIN_DURATION_MINUTES) {
-        const newEnd = Math.min(DAY_END_MINUTES, startMins + MIN_DURATION_MINUTES)
+      if (diffMins < minDurationMinutes) {
+        const newEnd = Math.min(DAY_END_MINUTES, startMins + minDurationMinutes)
         onChange(startTime, minutesToTime(newEnd))
       } else {
         onChange(startTime, slot)
@@ -273,31 +286,33 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            {t('bookingFull.timePicker.subtitle')}
+            {t('bookingFull.timePicker.subtitle', { minHours: minDurationHours })}
           </p>
         </div>
 
         {/* Nút chọn nhanh thời lượng */}
         <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs shrink-0">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-2">{t('bookingFull.timePicker.durationLabel')}</span>
-          {[2, 3, 4, 5, 6].map((h) => {
-            const isSelected = durationHours === h
-            return (
-              <button
-                key={h}
-                type="button"
-                onClick={() => handleSelectDuration(h)}
-                aria-pressed={isSelected}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
-                  isSelected
-                    ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
-                    : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                }`}
-              >
-                {h}h
-              </button>
-            )
-          })}
+          {[1, 2, 3, 4, 5, 6]
+            .filter((h) => h >= minDurationHours)
+            .map((h) => {
+              const isSelected = durationHours === h
+              return (
+                <button
+                  key={h}
+                  type="button"
+                  onClick={() => handleSelectDuration(h)}
+                  aria-pressed={isSelected}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all duration-150 cursor-pointer border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${
+                    isSelected
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-sm'
+                      : 'bg-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                  }`}
+                >
+                  {h}h
+                </button>
+              )
+            })}
         </div>
       </div>
 
@@ -320,7 +335,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
               </span>
             </div>
             <div className="text-[11px] text-amber-700/90 mt-1 whitespace-nowrap">
-              {t('bookingFull.timePicker.setupCardNote')}
+              {t('bookingFull.timePicker.setupCardNote', { setup: setupMinutes, cleanup: cleanupMinutes })}
             </div>
           </div>
         </div>
@@ -371,10 +386,13 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">{t('bookingFull.timePicker.rentalCardTitle')}</div>
             <div className="text-base font-black text-emerald-950 font-mono mt-0.5 whitespace-nowrap">
-              {formatCurrency(durationHours * 1200000, isEn)}
+              {formatCurrency(durationHours * hourlyRate, isEn)}
             </div>
             <div className="text-[11px] text-emerald-700 mt-0.5 whitespace-nowrap">
-              {t('bookingFull.timePicker.hourlyFormula', { hours: durationHours })}
+              {t('bookingFull.timePicker.hourlyFormula', {
+                rate: formatCurrency(hourlyRate, isEn),
+                hours: durationHours,
+              })}
             </div>
           </div>
         </div>
@@ -389,7 +407,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
               <span>{t('bookingFull.timePicker.occupiedHeader', { count: normalizedOccupied.length })}</span>
             </div>
             <span className="text-[11px] text-slate-500">
-              {t('bookingFull.timePicker.occupiedNote')}
+              {t('bookingFull.timePicker.occupiedNote', { setup: setupMinutes, cleanup: cleanupMinutes })}
             </span>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -467,7 +485,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-          <span className="text-amber-800 font-medium">{t('bookingFull.timePicker.legendHolding')}</span>
+          <span className="text-amber-800 font-medium">{t('bookingFull.timePicker.legendHolding', { hold: holdDurationMinutes })}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
@@ -475,7 +493,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-amber-200 border border-amber-400" />
-          <span className="text-slate-600">{t('bookingFull.timePicker.legendBuffer')}</span>
+          <span className="text-slate-600">{t('bookingFull.timePicker.legendBuffer', { setup: setupMinutes, cleanup: cleanupMinutes })}</span>
         </div>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
@@ -720,15 +738,15 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                   const newStart = e.target.value
                   const newStartM = timeToMinutes(newStart)
                   const currentEndM = timeToMinutes(endTime)
-                  if (currentEndM - newStartM < MIN_DURATION_MINUTES) {
-                    onChange(newStart, minutesToTime(Math.min(DAY_END_MINUTES, newStartM + MIN_DURATION_MINUTES)))
+                  if (currentEndM - newStartM < minDurationMinutes) {
+                    onChange(newStart, minutesToTime(Math.min(DAY_END_MINUTES, newStartM + minDurationMinutes)))
                   } else {
                     onChange(newStart, endTime)
                   }
                 }}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
               >
-                {TIME_SLOTS.slice(0, -2).map((slotTime) => {
+                {TIME_SLOTS.slice(0, -Math.max(1, minDurationHours)).map((slotTime) => {
                   const occ = getSlotOccupation(slotTime)
                   return (
                     <option key={slotTime} value={slotTime} disabled={Boolean(occ)}>
@@ -747,15 +765,15 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
                   const newEnd = e.target.value
                   const newEndM = timeToMinutes(newEnd)
                   const currentStartM = timeToMinutes(startTime)
-                  if (newEndM - currentStartM < MIN_DURATION_MINUTES) {
-                    onChange(minutesToTime(Math.max(DAY_START_MINUTES, newEndM - MIN_DURATION_MINUTES)), newEnd)
+                  if (newEndM - currentStartM < minDurationMinutes) {
+                    onChange(minutesToTime(Math.max(DAY_START_MINUTES, newEndM - minDurationMinutes)), newEnd)
                   } else {
                     onChange(startTime, newEnd)
                   }
                 }}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold font-mono text-slate-800 focus:outline-none focus:border-purple-500"
               >
-                {TIME_SLOTS.slice(2).map((slotTime) => {
+                {TIME_SLOTS.slice(Math.max(1, minDurationHours)).map((slotTime) => {
                   const tM = timeToMinutes(slotTime)
                   const hasRangeConflict =
                     tM > startMins && Boolean(findConflictForRange(startMins, tM))
@@ -770,7 +788,7 @@ export const NotionTimePicker: React.FC<NotionTimePickerProps> = ({
           </div>
 
           <div className="text-slate-500 text-[11px]">
-            {t('bookingFull.timePicker.footerNote')}
+            {t('bookingFull.timePicker.footerNote', { setup: setupMinutes, cleanup: cleanupMinutes })}
           </div>
         </div>
       </div>

@@ -1,0 +1,262 @@
+<mxfile host="app.diagrams.net" agent="MSW Agent">
+  <diagram id="uc08-seq-bce" name="Sequence UC-08: Đăng ký Gói Subscription &amp; Thanh toán (UML BCE)">
+    <mxGraphModel dx="2575" dy="1405" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1530" pageHeight="1680" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#0f172a;" value="BIỂU ĐỒ TUẦN TỰ CHI TIẾT (UML BCE) — UC-08: ĐĂNG KÝ / NÂNG CẤP GÓI SUBSCRIPTION &amp; THANH TOÁN" vertex="1">
+          <mxGeometry height="34" width="1470" x="30" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="line-cust" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#1d4ed8;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="178" as="sourcePoint" />
+            <mxPoint x="105" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-ui" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#15803d;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="360" y="178" as="sourcePoint" />
+            <mxPoint x="360" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-ssvc" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#ca8a04;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="178" as="sourcePoint" />
+            <mxPoint x="615" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-lock" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="870" y="178" as="sourcePoint" />
+            <mxPoint x="870" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-db" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1125" y="178" as="sourcePoint" />
+            <mxPoint x="1125" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-pay" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1380" y="178" as="sourcePoint" />
+            <mxPoint x="1380" y="1568" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lf-cust" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;outlineConnect=0;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#1e3a8a;" value="Khách hàng" vertex="1">
+          <mxGeometry height="64" width="34" x="88" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="TERahOVYoebAyFsA5Ly_-1" edge="1" parent="1" source="lf-ui" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;defaultLabelBackgroundColor=page;labelPadding=0 4;fontSize=20;" target="act-1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-ui" parent="1" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#14532d;" value=":SubscriptionUI&lt;div&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="64" width="78" x="321" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-ssvc" parent="1" style="shape=umlControl;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#713f12;" value=":SubscriptionsService&#xa;(Checkout / Fulfill)" vertex="1">
+          <mxGeometry height="64" width="64" x="583" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-lock" parent="1" style="shape=umlEntity;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0c4a6e;" value=":RedisLockService&#xa;(Idempotency Lock)" vertex="1">
+          <mxGeometry height="64" width="64" x="838" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-db" parent="1" style="shape=umlEntity;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0c4a6e;" value=":SubscriptionPlan &amp;&#xa;UserSub (PostgreSQL)" vertex="1">
+          <mxGeometry height="64" width="64" x="1093" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-pay" parent="1" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#0f172a;" value=":PaymentGateway&#xa;(SePay / ZaloPay)" vertex="1">
+          <mxGeometry height="64" width="78" x="1341" y="66" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=54;height=22;fillColor=none;strokeColor=#059669;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#059669;" value="alt" vertex="1">
+          <mxGeometry height="482" width="1399" x="43" y="848" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0-g" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#059669;" value="[Khách chuyển khoản &amp; Webhook hợp lệ]" vertex="1">
+          <mxGeometry height="22" width="1329" x="103" y="849" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0-d-0" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#059669;strokeWidth=1.2;fontSize=20;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="43" y="1204" as="sourcePoint" />
+            <mxPoint x="1442" y="1204" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-0-dg-0" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#059669;" value="[Quá hạn thanh toán / Webhook không hợp lệ]" vertex="1">
+          <mxGeometry height="22" width="1379" x="53" y="1206" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1" parent="1" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=54;height=22;fillColor=none;strokeColor=#7c3aed;strokeWidth=1.5;fontStyle=1;fontSize=20;fontColor=#7c3aed;" value="opt" vertex="1">
+          <mxGeometry height="178" width="1144" x="43" y="1342" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1-g" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=20;fontColor=#7c3aed;" value="[Khách hàng hủy gia hạn hoặc khôi phục gói]" vertex="1">
+          <mxGeometry height="22" width="1074" x="103" y="1343" as="geometry" />
+        </mxCell>
+        <mxCell id="act-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="1238" width="12" x="354" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="act-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="1238" width="12" x="609" y="256" as="geometry" />
+        </mxCell>
+        <mxCell id="act-3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="1192" width="12" x="1119" y="302" as="geometry" />
+        </mxCell>
+        <mxCell id="act-4" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="238" width="12" x="1374" y="716" as="geometry" />
+        </mxCell>
+        <mxCell id="act-5" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.2;fontSize=20;" value="" vertex="1">
+          <mxGeometry height="24" width="12" x="864" y="976" as="geometry" />
+        </mxCell>
+        <mxCell id="m-1" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="1. Mở trang Gói dịch vụ (/pricing)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="220" as="sourcePoint" />
+            <mxPoint x="354" y="220" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-2" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="2. GET /subscriptions/plans &amp; GET /subscriptions/me">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="266" as="sourcePoint" />
+            <mxPoint x="609" y="266" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-3" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="3. Lấy danh sách gói (Free/Plus/Pro) &amp; gói hiện tại của user">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="312" as="sourcePoint" />
+            <mxPoint x="1119" y="312" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-4" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="4. Trả về plans &amp; activeSubscription">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1119" y="358" as="sourcePoint" />
+            <mxPoint x="621" y="358" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-5" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="5. 200 OK { plans, currentPlan } → Hiển thị bảng giá">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="404" as="sourcePoint" />
+            <mxPoint x="366" y="404" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-6" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="6. Chọn gói cần mua / nâng cấp">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="450" as="sourcePoint" />
+            <mxPoint x="354" y="450" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-7" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="7. POST /subscriptions/preview-checkout (planId, cycle)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="496" as="sourcePoint" />
+            <mxPoint x="609" y="496" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-8" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="8. Trả số tiền cần trả (đã tính khấu trừ proration nếu nâng cấp)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="542" as="sourcePoint" />
+            <mxPoint x="366" y="542" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-9" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="9. Nhấn xác nhận thanh toán">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="588" as="sourcePoint" />
+            <mxPoint x="354" y="588" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-10" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="10. POST /subscriptions/checkout (planId, provider)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="634" as="sourcePoint" />
+            <mxPoint x="609" y="634" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-11" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="11. Tạo đơn thanh toán (PENDING) &amp; mã orderCode">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="680" as="sourcePoint" />
+            <mxPoint x="1119" y="680" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-12" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="12. Sinh mã VietQR / URL thanh toán theo nhà cung cấp">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="726" as="sourcePoint" />
+            <mxPoint x="1374" y="726" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-13" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="13. Trả về qrUrl, orderId, expiresAt">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1374" y="772" as="sourcePoint" />
+            <mxPoint x="621" y="772" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-14" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="14. 201 Created → Hiển thị mã QR &amp; polling GET /subscriptions/orders/:id">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="818" as="sourcePoint" />
+            <mxPoint x="366" y="818" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-15" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="15a. Quét mã QR thanh toán qua ngân hàng">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="894" as="sourcePoint" />
+            <mxPoint x="1374" y="894" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-16" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;rounded=0;fontSize=20;spacingBottom=2;strokeWidth=1.3;strokeColor=#7c3aed;fontColor=#7c3aed;labelBackgroundColor=#ffffff;" value="16a. POST /bookings/payment/sepay-webhook (orderCode, amount)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1374" y="940" as="sourcePoint" />
+            <mxPoint x="621" y="940" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-17" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="17a. acquireLock(orderCode) chống kích hoạt trùng lặp">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="986" as="sourcePoint" />
+            <mxPoint x="864" y="986" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-18" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="18a. fulfillSubscriptionPayment(): kích hoạt UserSubscription &amp; hạn dùng">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="1032" as="sourcePoint" />
+            <mxPoint x="1119" y="1032" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-19" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="19a. Xác nhận gói ACTIVE &amp; emit(&#39;subscription.activated&#39;)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1119" y="1078" as="sourcePoint" />
+            <mxPoint x="621" y="1078" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-20" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="20a. GET /subscriptions/orders/:id (polling)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="1124" as="sourcePoint" />
+            <mxPoint x="609" y="1124" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-21" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="21a. 200 OK { status: PAID, tier } → Mở khóa Frame theo gói">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="1170" as="sourcePoint" />
+            <mxPoint x="366" y="1170" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-22" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeWidth=1.3;strokeColor=#dc2626;fontColor=#dc2626;labelBackgroundColor=#ffffff;" value="15b. Ghi log / hết hạn đơn → Giữ gói cũ, không nâng cấp">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="1244" as="sourcePoint" />
+            <mxPoint x="1119" y="1244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-23" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeWidth=1.3;strokeColor=#dc2626;fontColor=#dc2626;labelBackgroundColor=#ffffff;" value="16b. Thông báo đơn hết hạn — cho phép tạo lại giao dịch">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="1290" as="sourcePoint" />
+            <mxPoint x="366" y="1290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-24" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="22. Chọn Hủy gia hạn / Khôi phục gói">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="1388" as="sourcePoint" />
+            <mxPoint x="354" y="1388" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-25" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" value="23. POST /subscriptions/cancel hoặc POST /subscriptions/resume">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="1434" as="sourcePoint" />
+            <mxPoint x="609" y="1434" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-26" edge="1" parent="1" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=20;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" value="24. Cập nhật cancel_at_period_end &amp; trả trạng thái mới">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="1480" as="sourcePoint" />
+            <mxPoint x="1119" y="1480" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

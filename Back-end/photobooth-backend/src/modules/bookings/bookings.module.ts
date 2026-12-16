@@ -23,6 +23,7 @@ import { BookingsSchedulerService } from './bookings-scheduler.service';
 import { BookingsListener } from './bookings.listener';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
+import { AddonsModule } from '../addons/addons.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
       DriveExport,
     ]),
     NotificationsModule,
+    AddonsModule,
     forwardRef(() => SubscriptionsModule),
   ],
   controllers: [BookingsController],

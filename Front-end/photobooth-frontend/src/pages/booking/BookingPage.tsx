@@ -36,7 +36,13 @@ import {
 import { useAuthStore } from '@/stores/auth.store'
 import { useAccountCacheStore } from '@/stores/account-cache.store'
 import { formatCurrency, isEnglishLang, localizeAddon } from '@/i18n/backend-i18n'
-import { bookingApi, type BankTransferInfo, type BookingResponse } from '@/api/booking.api'
+import {
+  bookingApi,
+  type BankTransferInfo,
+  type BookingPricingConfig,
+  type BookingResponse,
+  type PriceBreakdownResponse,
+} from '@/api/booking.api'
 import { addonsApi, type AddonItem } from '@/api/addons.api'
 import type { MySubscriptionOverview } from '@/api/subscription.api'
 import { useBookingSocket } from '@/hooks/useBookingSocket'
@@ -88,8 +94,23 @@ const EVENT_TYPES = [
   },
 ]
 
-// 02. Đơn giá thuê theo giờ cố định
-const HOURLY_RATE = 1200000 // 1.200.000 đ / giờ
+// 02. Giá trị dự phòng mặc định khi chưa tải xong cấu hình bảng giá từ API
+const DEFAULT_PRICING_CONFIG: BookingPricingConfig = {
+  hourly_rate: 1200000,
+  hourly_rate_addon_id: null,
+  extra_frame_price: 50000,
+  extra_frame_addon_id: null,
+  free_frames_limit: 2,
+  early_bird_enabled: true,
+  early_bird_days: 14,
+  early_bird_discount_pct: 10,
+  min_duration_hours: 2,
+  setup_buffer_minutes: 90,
+  cleanup_buffer_minutes: 30,
+  hold_duration_minutes: 15,
+  travel_zones: [],
+  updated_at: '',
+}
 
 // 03. Quyền lợi tiêu chuẩn ({t('booking.step3Badge')} cho mọi đơn đặt lịch)
 const BASE_FEATURES = [
@@ -216,9 +237,11 @@ export const BookingPage: React.FC = () => {
   const { occupiedSlots, isConnected: isBookingSocketConnected, refreshSlots } =
     useBookingSocket(eventDate)
 
-  // Danh sách dịch vụ Add-ons động từ API
+  // Danh sách dịch vụ Add-ons động + Bảng giá Booking động từ API
   const [addons, setAddons] = useState<AddonItem[]>([])
   const [loadingAddons, setLoadingAddons] = useState<boolean>(true)
+  const [pricingConfig, setPricingConfig] = useState<BookingPricingConfig>(DEFAULT_PRICING_CONFIG)
+  const [serverQuote, setServerQuote] = useState<PriceBreakdownResponse | null>(null)
   const [mySubOverview, setMySubOverview] = useState<MySubscriptionOverview | null>(null)
   const ensureSubscription = useAccountCacheStore((s) => s.ensureSubscription)
   const ensureProfile = useAccountCacheStore((s) => s.ensureProfile)
@@ -242,24 +265,32 @@ export const BookingPage: React.FC = () => {
 
   useEffect(() => {
     let mounted = true
-    const fetchAddons = async () => {
+    const fetchInitialData = async () => {
       try {
         setLoadingAddons(true)
-        const data = await addonsApi.getPublicAddons()
-        if (mounted && Array.isArray(data)) {
-          setAddons(data)
-          const defaultFreeIds = data.filter((a) => a.is_free).map((a) => a.id)
+        const [addonsRes, pricingRes] = await Promise.allSettled([
+          addonsApi.getPublicAddons(),
+          bookingApi.getPricingConfig(),
+        ])
+
+        if (mounted && addonsRes.status === 'fulfilled' && Array.isArray(addonsRes.value)) {
+          setAddons(addonsRes.value)
+          const defaultFreeIds = addonsRes.value.filter((a) => a.is_free).map((a) => a.id)
           if (defaultFreeIds.length > 0) {
             setSelectedAddons((prev) => (prev.length === 0 ? defaultFreeIds : prev))
           }
         }
+
+        if (mounted && pricingRes.status === 'fulfilled' && pricingRes.value) {
+          setPricingConfig(pricingRes.value)
+        }
       } catch {
-        // Fallback giữ trống hoặc không crash trang nếu mất kết nối
+        // Fallback giữ mặc định nếu mất kết nối
       } finally {
         if (mounted) setLoadingAddons(false)
       }
     }
-    fetchAddons()
+    fetchInitialData()
     return () => {
       mounted = false
     }
@@ -276,14 +307,65 @@ export const BookingPage: React.FC = () => {
     return Math.max(1, Math.round((endMins - startMins) / 60))
   }, [startTime, endTime])
 
-  // Kiểm tra điều kiện giảm giá 10% khi đặt trước >= 14 ngày (khớp chính xác múi giờ +07:00 với Backend)
+  // Kiểm tra điều kiện ưu đãi đặt sớm theo cấu hình động từ Admin
   const isEarlyBird = useMemo(() => {
+    if (!pricingConfig.early_bird_enabled || pricingConfig.early_bird_discount_pct <= 0) return false
     if (!eventDate) return false
     const targetStart = new Date(`${eventDate}T${startTime}:00+07:00`)
     if (Number.isNaN(targetStart.getTime())) return false
     const diffDays = (targetStart.getTime() - nowAnchorMs) / (1000 * 3600 * 24)
-    return diffDays >= 14
-  }, [eventDate, startTime, nowAnchorMs])
+    return diffDays >= pricingConfig.early_bird_days
+  }, [
+    eventDate,
+    startTime,
+    nowAnchorMs,
+    pricingConfig.early_bird_enabled,
+    pricingConfig.early_bird_days,
+    pricingConfig.early_bird_discount_pct,
+  ])
+
+  // Đồng bộ báo giá chuẩn từ Backend (POST /bookings/calculate-price) để khớp 100% lúc thanh toán
+  useEffect(() => {
+    if (!eventDate || !startTime || !endTime) return
+    const startDate = new Date(`${eventDate}T${startTime}:00+07:00`)
+    const endDate = new Date(`${eventDate}T${endTime}:00+07:00`)
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      return
+    }
+
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      const validAddonIds = selectedAddons.filter((id) => addons.some((a) => a.id === id))
+      bookingApi
+        .calculatePrice({
+          start_at: startDate.toISOString(),
+          end_at: endDate.toISOString(),
+          city: addressData.province || undefined,
+          district: addressData.district || undefined,
+          addon_ids: validAddonIds,
+        })
+        .then((res) => {
+          if (!cancelled) setServerQuote(res)
+        })
+        .catch(() => {
+          // Giữ tính toán dự phòng từ pricingConfig nếu tạm thời lỗi mạng
+        })
+    }, 250)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [
+    eventDate,
+    startTime,
+    endTime,
+    addressData.province,
+    addressData.district,
+    selectedAddons,
+    addons,
+    isAuthenticated,
+  ])
 
   const normalizedPhone = useMemo(() => phone.replace(/[\s.-]/g, ''), [phone])
 
@@ -389,40 +471,63 @@ export const BookingPage: React.FC = () => {
 
 
 
-  // Tính toán tổng chi phí động theo logic chuẩn
+  // Tính toán tổng chi phí động (ưu tiên số liệu chuẩn từ Server, hiển thị tức thì từ pricingConfig)
   const quotation = useMemo(() => {
-    // 1. Phí thuê buồng chụp theo giờ
-    const hourlyPrice = durationHours * HOURLY_RATE
+    const hourlyRate = serverQuote?.hourly_rate ?? pricingConfig.hourly_rate
+    const hourlyPrice = serverQuote?.hourly_total ?? durationHours * hourlyRate
 
-    // 2. Tổng phụ phí Add-ons đã chọn
-    const addonsTotal = selectedAddons.reduce((sum, addId) => {
-      const item = addons.find((a) => a.id === addId)
-      return sum + (item && !item.is_free ? Number(item.price || 0) : 0)
-    }, 0)
+    const addonsTotal =
+      serverQuote?.addons_total ??
+      selectedAddons.reduce((sum, addId) => {
+        const item = addons.find((a) => a.id === addId)
+        return sum + (item && !item.is_free ? Number(item.price || 0) : 0)
+      }, 0)
 
-    // 3. Phí vận chuyển tỉnh thành & quận huyện
-    const travelFee = addressData.fee
+    const travelFee = addressData.province
+      ? (serverQuote?.travel_fee ?? addressData.fee)
+      : 0
 
-    // 4. Subtotal & Chiết khấu đặt sớm 10% + Ưu đãi VIP Thành viên Plus/Pro
-    const subtotal = hourlyPrice + addonsTotal
-    const discount = isEarlyBird ? Math.round(subtotal * 0.1) : 0
+    const subtotal = serverQuote?.subtotal ?? hourlyPrice + addonsTotal
+    const earlyBirdPct = serverQuote?.early_bird_discount_pct ?? pricingConfig.early_bird_discount_pct
+    const earlyBirdApplied = serverQuote?.early_bird_applied ?? isEarlyBird
+    const discount =
+      serverQuote?.early_bird_discount_amount ??
+      (earlyBirdApplied ? Math.round((subtotal * earlyBirdPct) / 100) : 0)
+
     const vipDiscountPct = activeSubOverview?.benefits?.booking_discount_pct || 0
-    const vipDiscount = vipDiscountPct > 0 ? Math.round((subtotal * vipDiscountPct) / 100) : 0
-    const total = Math.max(0, subtotal - discount - vipDiscount) + travelFee
+    const vipDiscount =
+      serverQuote?.vip_discount_amount ??
+      (vipDiscountPct > 0 ? Math.round((subtotal * vipDiscountPct) / 100) : 0)
+
+    const total =
+      serverQuote?.total ?? Math.max(0, subtotal - discount - vipDiscount) + travelFee
 
     return {
       durationHours,
+      hourlyRate,
       hourlyPrice,
       addonsTotal,
       travelFee,
       discount,
+      earlyBirdPct,
+      earlyBirdApplied,
       vipDiscount,
       vipDiscountPct,
-      vipTier: activeSubOverview?.current_tier || 'free',
+      vipTier: serverQuote?.vip_tier || activeSubOverview?.current_tier || 'free',
       subtotal,
       total,
     }
-  }, [durationHours, selectedAddons, addons, addressData.fee, isEarlyBird, activeSubOverview])
+  }, [
+    serverQuote,
+    pricingConfig,
+    durationHours,
+    selectedAddons,
+    addons,
+    addressData.province,
+    addressData.fee,
+    isEarlyBird,
+    activeSubOverview,
+  ])
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
@@ -539,7 +644,17 @@ export const BookingPage: React.FC = () => {
       <div className="bg-gradient-to-r from-purple-50 via-pink-50 to-rose-50 border-b border-pink-200/60 py-2.5 px-4 text-center">
         <div className="max-w-7xl mx-auto flex items-center justify-center gap-2 text-xs md:text-sm font-bold text-purple-900 tracking-wide">
           <Sparkles className="w-4 h-4 text-pink-600 shrink-0" />
-          <span>{t('bookingFull.promoBanner')}</span>
+          <span>
+            {pricingConfig.early_bird_enabled && pricingConfig.early_bird_discount_pct > 0
+              ? t('bookingFull.promoBanner', {
+                  pct: pricingConfig.early_bird_discount_pct,
+                  days: pricingConfig.early_bird_days,
+                  setup: pricingConfig.setup_buffer_minutes,
+                })
+              : t('bookingFull.promoBannerNoEarlyBird', {
+                  setup: pricingConfig.setup_buffer_minutes,
+                })}
+          </span>
         </div>
       </div>
 
@@ -745,15 +860,25 @@ export const BookingPage: React.FC = () => {
                     onChange={(e) => setEventDate(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:border-purple-600 focus:bg-white focus-visible:ring-2 focus-visible:ring-purple-500/30 transition-colors"
                   />
-                  {isEarlyBird ? (
-                    <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>{t('bookingFull.step2.earlyBirdApplied')}</span>
-                    </div>
-                  ) : (
-                    <div className="mt-2 text-[11px] text-slate-500">
-                      {t('bookingFull.step2.earlyBirdHint')}
-                    </div>
+                  {pricingConfig.early_bird_enabled && pricingConfig.early_bird_discount_pct > 0 && (
+                    isEarlyBird ? (
+                      <div className="mt-2 text-xs font-bold text-emerald-600 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          {t('bookingFull.step2.earlyBirdApplied', {
+                            pct: pricingConfig.early_bird_discount_pct,
+                            days: pricingConfig.early_bird_days,
+                          })}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="mt-2 text-[11px] text-slate-500">
+                        {t('bookingFull.step2.earlyBirdHint', {
+                          pct: pricingConfig.early_bird_discount_pct,
+                          days: pricingConfig.early_bird_days,
+                        })}
+                      </div>
+                    )
                   )}
                 </div>
 
@@ -790,6 +915,11 @@ export const BookingPage: React.FC = () => {
                 endTime={endTime}
                 disabledSlots={occupiedSlots}
                 isRealtimeConnected={isBookingSocketConnected}
+                hourlyRate={quotation.hourlyRate}
+                setupMinutes={pricingConfig.setup_buffer_minutes}
+                cleanupMinutes={pricingConfig.cleanup_buffer_minutes}
+                minDurationHours={pricingConfig.min_duration_hours}
+                holdDurationMinutes={pricingConfig.hold_duration_minutes}
                 onConflictChange={(hasConflict, msg) => {
                   setHasSlotConflict(hasConflict)
                   setSlotConflictMsg(msg)
@@ -832,7 +962,9 @@ export const BookingPage: React.FC = () => {
                         <IconComp className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-bold text-slate-900 leading-tight">{t(item.titleKey)}</h4>
+                        <h4 className="text-xs font-bold text-slate-900 leading-tight">
+                          {t(item.titleKey, { setup: pricingConfig.setup_buffer_minutes })}
+                        </h4>
                         <p className="text-[11px] text-slate-500 mt-1 leading-normal">{t(item.descKey)}</p>
                       </div>
                     </div>
@@ -953,6 +1085,7 @@ export const BookingPage: React.FC = () => {
                   ward: addressData.ward,
                   detailAddress: addressData.detailAddress,
                 }}
+                travelZones={pricingConfig.travel_zones}
                 onChange={(data) => setAddressData(data)}
                 errors={{
                   province: visibleFieldErrors.province,
@@ -1164,7 +1297,12 @@ export const BookingPage: React.FC = () => {
               {/* Chi tiết giá */}
               <div className="py-4 border-b border-slate-100 space-y-2.5 text-xs">
                 <div className="flex justify-between text-slate-700">
-                  <span>{t('bookingFull.sidebar.hourlyFee', { hours: durationHours })}</span>
+                  <span>
+                    {t('bookingFull.sidebar.hourlyFee', {
+                      hours: durationHours,
+                      rate: formatCurrency(quotation.hourlyRate, isEn),
+                    })}
+                  </span>
                   <span className="font-mono font-bold text-slate-900">
                     {formatCurrency(quotation.hourlyPrice, isEn)}
                   </span>
@@ -1200,7 +1338,7 @@ export const BookingPage: React.FC = () => {
                   <div className="flex justify-between text-pink-700 font-bold bg-pink-50 p-2.5 rounded-xl">
                     <span className="flex items-center gap-1.5">
                       <Gift className="w-3.5 h-3.5" />
-                      {t('bookingFull.sidebar.earlyBirdDiscount')}
+                      {t('bookingFull.sidebar.earlyBirdDiscount', { pct: quotation.earlyBirdPct })}
                     </span>
                     <span className="font-mono">-{formatCurrency(quotation.discount, isEn)}</span>
                   </div>
@@ -1284,7 +1422,11 @@ export const BookingPage: React.FC = () => {
                   </>
                 ) : (
                   <>
-                    <span>{t('bookingFull.sidebar.submitBtn')}</span>
+                    <span>
+                      {t('bookingFull.sidebar.submitBtn', {
+                        hold: pricingConfig.hold_duration_minutes,
+                      })}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

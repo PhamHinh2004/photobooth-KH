@@ -1,0 +1,147 @@
+<mxfile host="app.diagrams.net" agent="MSW Agent">
+  <diagram id="khbooth-nav-3-15" name="So do dieu huong">
+    <mxGraphModel dx="1241" dy="677" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1840" pageHeight="1265" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=18;fontColor=#0f172a;" value="SƠ ĐỒ ĐIỀU HƯỚNG CÁC MÀN HÌNH CHÍNH THEO VAI TRÒ — HỆ THỐNG KH BOOTH" vertex="1">
+          <mxGeometry height="30" width="1780" x="30" y="14" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=18;fontColor=#475569;" value="Đối chiếu 100% tuyến giao diện trong Front-end/photobooth-frontend/src/routes/index.tsx (AuthLayout, PublicLayout + UserGuard, AdminLayout + AdminGuard)" vertex="1">
+          <mxGeometry height="20" width="1780" x="30" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="z-pub" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=18;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=1.6;spacingLeft=12;spacingTop=6;fontColor=#334155;" value="1. KHU VỰC CÔNG KHAI &amp;amp; XÁC THỰC (Khách truy cập — AuthLayout &amp;amp; Public)" vertex="1">
+          <mxGeometry height="208" width="1730" x="80" y="82" as="geometry" />
+        </mxCell>
+        <mxCell id="p-home" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#64748b;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(15, 23, 42); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(100, 116, 139); padding-bottom: 4px;&quot;&gt;Trang chủ (/)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Giới thiệu tổng quan KH BOOTH&lt;br&gt;• Lối vào nhanh Chụp ảnh / Booking&lt;br&gt;• Xem gói dịch vụ nổi bật&lt;/div&gt;" vertex="1">
+          <mxGeometry height="160" width="250" x="104" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p-info" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#64748b;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(15, 23, 42); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(100, 116, 139); padding-bottom: 4px;&quot;&gt;Thông tin &amp;amp; Hướng dẫn&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Tính năng (/features)&lt;br&gt;• Về chúng tôi (/about-us)&lt;br&gt;• Hướng dẫn sử dụng (/guide)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="250" x="412" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p-auth" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(29, 78, 216); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(37, 99, 235); padding-bottom: 4px;&quot;&gt;Đăng nhập &amp;amp; Đăng ký OTP&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Đăng nhập (/login)&lt;br&gt;• Đăng ký + Email OTP (/register)&lt;br&gt;• Quên mật khẩu OTP (/forgot-password)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="296" x="724" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p-oauth" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(29, 78, 216); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(37, 99, 235); padding-bottom: 4px;&quot;&gt;OAuth 2.0 &amp;amp; Thiết lập hồ sơ&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Xử lý callback (/oauth-callback)&lt;br&gt;• Hoàn thiện hồ sơ lần đầu&lt;br&gt;  (/setup-profile)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="132" width="276" x="1114" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p-chat" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fffbeb;strokeColor=#f59e0b;strokeWidth=1.6;dashed=1;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(180, 83, 9); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(245, 158, 11); padding-bottom: 4px;&quot;&gt;Widget AI ChatBox (Nổi toàn cục)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(120, 53, 15); text-align: left; line-height: 1.45;&quot;&gt;• Hiển thị xuyên suốt trên mọi trang&lt;br&gt;  Khách truy cập &amp;amp; Khách hàng&lt;br&gt;• Hỗ trợ hỏi đáp AI &amp;amp; chuyển Admin (Handoff)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="140" width="330" x="1456" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="z-cust" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=18;fillColor=#eff6ff;strokeColor=#2563eb;strokeWidth=1.6;spacingLeft=12;spacingTop=6;fontColor=#1d4ed8;" value="2. KHU VỰC KHÁCH HÀNG (Customer — PublicLayout + UserGuard, điều hướng tự do qua Navbar)" vertex="1">
+          <mxGeometry height="448" width="1730" x="80" y="356" as="geometry" />
+        </mxCell>
+        <mxCell id="c-nav" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;strokeWidth=1.8;spacing=6;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(30, 64, 175); font-size: 18.5px;&quot;&gt;Thanh điều hướng chính Khách hàng (PublicLayout Navbar)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); margin-top: 3px;&quot;&gt;Chuyển trực tiếp giữa các phân hệ Chụp ảnh đơn, Chụp nhóm, Cộng đồng, Đặt lịch / Thuê bao và Hồ sơ cá nhân&lt;/div&gt;" vertex="1">
+          <mxGeometry height="62" width="920" x="480" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="c-solo" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#3b82f6;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(29, 78, 216); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(59, 130, 246); padding-bottom: 4px;&quot;&gt;Chụp ảnh đơn (/capture)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;1. Chọn tỉ lệ khung &amp;amp; bố cục&lt;br&gt;2. Chọn Frame (lọc Type Style)&lt;br&gt;3. Chụp webcam / Tải ảnh lên&lt;br&gt;4. Hậu kỳ Client (MediaPipe, tách nền,&lt;br&gt;   Sticker, bộ lọc, Video/GIF)&lt;br&gt;5. Xuất ảnh R2 / Google Drive&lt;/div&gt;" vertex="1">
+          <mxGeometry height="186" width="304" x="104" y="534" as="geometry" />
+        </mxCell>
+        <mxCell id="c-grp" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#0d9488;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(15, 118, 110); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(13, 148, 136); padding-bottom: 4px;&quot;&gt;Chụp nhóm đồng bộ (/group/*)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Tạo phòng: /group/new → /size → /frame&lt;br&gt;• Tham gia: /group/join/:code&lt;br&gt;• Phòng chờ + LiveKit: /group/:code/lobby&lt;br&gt;• Chụp đồng bộ: /group/:code/studio&lt;br&gt;• Sửa chung: /group/:code/shared-edit&lt;br&gt;• Kết quả &amp;amp; Album: /result, /album&lt;/div&gt;" vertex="1">
+          <mxGeometry height="186" width="336" x="436" y="534" as="geometry" />
+        </mxCell>
+        <mxCell id="c-soc" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#2563eb;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(29, 78, 216); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(37, 99, 235); padding-bottom: 4px;&quot;&gt;Cộng đồng (/reviews)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Bảng tin &amp;amp; bộ lọc (/reviews)&lt;br&gt;• Chi tiết &amp;amp; bình luận (/reviews/:id)&lt;br&gt;• Thống kê bài viết (/reviews/:id/analytics)&lt;br&gt;• BXH Trending Top 3 &amp;amp; bài đã lưu&lt;br&gt;• Thích, Repost, Báo cáo vi phạm&lt;/div&gt;" vertex="1">
+          <mxGeometry height="186" width="304" x="800" y="534" as="geometry" />
+        </mxCell>
+        <mxCell id="c-book" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#ea580c;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(194, 65, 12); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(234, 88, 12); padding-bottom: 4px;&quot;&gt;Đặt lịch &amp;amp; Gói thuê bao&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Đặt lịch sự kiện (/booking)&lt;br&gt;• Thanh toán QR SePay&lt;br&gt;  (/booking/payment-result)&lt;br&gt;• Đăng ký &amp;amp; quản lý gói Subscription&lt;br&gt;  (/subscription, /subscription/result)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="186" width="316" x="1132" y="534" as="geometry" />
+        </mxCell>
+        <mxCell id="c-prof" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#6366f1;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(67, 56, 202); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(99, 102, 241); padding-bottom: 4px;&quot;&gt;Hồ sơ cá nhân (/profile)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Thông tin cá nhân &amp;amp; lịch sử ảnh&lt;br&gt;• Quản lý Album Google Drive&lt;br&gt;• Lịch sử Booking &amp;amp; Hoàn tiền&lt;br&gt;• Đổi mật khẩu (/change-password)&lt;br&gt;• Thông báo realtime (Socket.IO)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="186" width="310" x="1476" y="534" as="geometry" />
+        </mxCell>
+        <mxCell id="c-short" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#93c5fd;strokeWidth=1.2;dashed=1;fontSize=18;fontColor:#1e3a8a;spacing=6;" value="&lt;b&gt;Luồng liên kết nhanh:&lt;/b&gt; Từ Kết quả chụp đơn (&lt;code&gt;/capture&lt;/code&gt;) hoặc chụp nhóm (&lt;code&gt;/group/:code/result&lt;/code&gt;) có thể chuyển trực tiếp sang &lt;b&gt;Đăng bài Cộng đồng&lt;/b&gt;, &lt;b&gt;Xuất Google Drive&lt;/b&gt; hoặc xem lại trong &lt;b&gt;Hồ sơ cá nhân&lt;/b&gt;." vertex="1">
+          <mxGeometry height="44" width="1682" x="104" y="738" as="geometry" />
+        </mxCell>
+        <mxCell id="z-adm" parent="1" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=18;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=1.6;spacingLeft=12;spacingTop=6;fontColor=#5b21b6;" value="3. KHU VỰC QUẢN TRỊ VIÊN (Admin — AdminLayout + AdminGuard, điều hướng qua Admin Sidebar)" vertex="1">
+          <mxGeometry height="338" width="1730" x="80" y="844" as="geometry" />
+        </mxCell>
+        <mxCell id="a-hub" parent="1" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#7c3aed;strokeWidth=1.8;spacing=6;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(91, 33, 182); font-size: 18.5px;&quot;&gt;Admin Dashboard &amp;amp; Thanh điều hướng Sidebar (/admin)&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); margin-top: 3px;&quot;&gt;Thống kê KPI tổng quan, biểu đồ doanh thu &amp;amp; Booking — điều hướng trực tiếp tới 4 nhóm phân hệ quản trị bên dưới&lt;/div&gt;" vertex="1">
+          <mxGeometry height="62" width="1682" x="104" y="888" as="geometry" />
+        </mxCell>
+        <mxCell id="a-usr" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#8b5cf6;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(91, 33, 182); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(139, 92, 246); padding-bottom: 4px;&quot;&gt;Quản trị Người dùng &amp;amp; XH&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Tài khoản (/admin/accounts, /:id)&lt;br&gt;• Khách hàng (/admin/customers, /:id)&lt;br&gt;• Kiểm duyệt (/admin/moderation)&lt;br&gt;• Đánh giá (/admin/reviews)&lt;br&gt;• Trending (/admin/trending-analytics)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="166" width="382" x="104" y="1004" as="geometry" />
+        </mxCell>
+        <mxCell id="a-res" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#8b5cf6;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(91, 33, 182); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(139, 92, 246); padding-bottom: 4px;&quot;&gt;Tài nguyên Photobooth&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Frame &amp;amp; Type Style (/admin/frames)&lt;br&gt;• Chi tiết Style (/admin/type-styles/:id)&lt;br&gt;• Import Frame nhận diện slot (Client)&lt;br&gt;• Quản lý Addons (/admin/addons)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="166" width="382" x="522" y="1004" as="geometry" />
+        </mxCell>
+        <mxCell id="a-ops" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#8b5cf6;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(91, 33, 182); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(139, 92, 246); padding-bottom: 4px;&quot;&gt;Vận hành Booking &amp;amp; Tài chính&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Quản lý Booking (/admin/bookings)&lt;br&gt;• Giao dịch &amp;amp; Hoàn tiền (/admin/transactions)&lt;br&gt;• Quản lý gói &amp;amp; phân tích Subscription&lt;br&gt;  (/admin/subscriptions)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="166" width="386" x="940" y="1004" as="geometry" />
+        </mxCell>
+        <mxCell id="a-sup" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#e11d48;strokeWidth=1.5;spacing=8;fontSize=18;" value="&lt;div style=&quot;font-weight: 700; color: rgb(190, 18, 60); font-size: 18px; margin-bottom: 5px; border-bottom: 1px solid rgb(225, 29, 72); padding-bottom: 4px;&quot;&gt;Hỗ trợ, Drive &amp;amp; Booth sự kiện&lt;/div&gt;&lt;div style=&quot;font-size: 16.5px; color: rgb(51, 65, 85); text-align: left; line-height: 1.45;&quot;&gt;• Chat Handoff (/admin/chat)&lt;br&gt;• Quản lý Google Drive (/admin/drive-folders)&lt;br&gt;• Thông báo Broadcast (/admin/notifications)&lt;br&gt;• &lt;b&gt;Booth sự kiện toàn màn hình:&lt;/b&gt;&lt;br&gt;  (/admin/bookings/:id/booth)&lt;/div&gt;" vertex="1">
+          <mxGeometry height="166" width="386" x="1400" y="1004" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="p-home" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#475569;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#475569;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="p-info" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="p-info" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#2563eb;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="p-auth" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="p-auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#2563eb;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="p-oauth" value="Google / FB">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="p-auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#2563eb;strokeWidth=1.8;endArrow=classic;endFill=1;exitX=0.7297;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#2563eb;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-nav" value="Đăng nhập thành công (Role = CUSTOMER)">
+          <mxGeometry relative="1" x="-0.12" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="p-auth" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#7c3aed;strokeWidth=1.8;endArrow=classic;endFill=1;exitX=0.1892;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#7c3aed;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-hub" value="Đăng nhập thành công (Role = ADMIN)">
+          <mxGeometry relative="1" x="-0.52" y="-14" as="geometry">
+            <Array as="points">
+              <mxPoint x="780" y="318" />
+              <mxPoint x="38" y="318" />
+              <mxPoint x="38" y="919" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="c-nav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.15;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#2563eb;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-solo" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="618" y="486" />
+              <mxPoint x="256" y="486" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="c-nav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#0d9488;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.32;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#0d9488;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-grp" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="774.4" y="508" />
+              <mxPoint x="604" y="508" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="c-nav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#2563eb;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.513;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#2563eb;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-soc" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="c-nav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#ea580c;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.68;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#ea580c;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-book" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1105.6" y="508" />
+              <mxPoint x="1290" y="508" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="c-nav" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#6366f1;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.85;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#6366f1;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="c-prof" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1262" y="486" />
+              <mxPoint x="1631" y="486" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="a-hub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#7c3aed;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.1136;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#7c3aed;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-usr" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="a-hub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#7c3aed;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.3621;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#7c3aed;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-res" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="a-hub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#7c3aed;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.6118;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#7c3aed;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-ops" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="a-hub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;strokeColor=#7c3aed;strokeWidth=1.5;endArrow=classic;endFill=1;exitX=0.8853;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#7c3aed;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-sup" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="a-ops" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;jumpStyle=arc;jumpSize=7;dashed=1;dashPattern=6 4;strokeColor=#e11d48;strokeWidth=1.6;endArrow=classic;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=18;fontStyle=1;fontColor=#e11d48;labelBackgroundColor=#ffffff;labelBorderColor=none;" target="a-sup" value="Mở Booth">
+          <mxGeometry relative="1" y="-14" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

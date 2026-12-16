@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_State_3_36_Booking_Payment" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Package Abstract="false" Id="pkg_sd_336" Leaf="false" Name="Hinh 3-36 - Bieu do trang thai Booking va Thanh toan" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+      <ModelChildren>
+        <InitialPseudoState Id="m_init" Name="Khởi tạo" QualityScore="-1" UserIDLastNumericValue="0"/>
+        <State2 Id="m_pending" Name="Chờ thanh toán&#xa;(Booking: pending_payment | Payment: pending)&#xa;entry / Tạo Booking &amp; giữ chỗ 15 phút&#xa;do / Hiển thị VietQR SePay / ZaloPay" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_pending_en" Name="Tạo Booking &amp; Payment (pending); giữ chỗ 15 phút" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_pending_do" Name="Hiển thị VietQR SePay / ZaloPay chờ thanh toán" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_confirmed" Name="Đã thanh toán / Xác nhận&#xa;(Booking: confirmed | Payment: paid)&#xa;entry / Xác thực Webhook → Payment = paid&#xa;do / Khóa khung giờ, gửi email &amp; thông báo" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_confirmed_en" Name="Xác thực Webhook → Payment = paid (khóa Redis)" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_confirmed_do" Name="Khóa cố định khung giờ, gửi email &amp; thông báo" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_inprog" Name="Đang diễn ra sự kiện&#xa;(Booking: in_progress)&#xa;entry / Nhân viên / Admin mở booth&#xa;do / Vận hành chụp ảnh theo gói &amp; addons" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_inprog_en" Name="Nhân viên / Admin mở booth tại sự kiện" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_inprog_do" Name="Vận hành chụp ảnh theo gói &amp; addons đã đặt" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_completed" Name="Hoàn thành sự kiện&#xa;(Booking: completed)&#xa;entry / Xác nhận kết thúc sự kiện&#xa;do / Bàn giao album &amp; xuất Google Drive" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_completed_en" Name="Nhân viên / Admin xác nhận kết thúc sự kiện" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_completed_do" Name="Bàn giao album kết quả &amp; xuất Google Drive" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_expired" Name="Hết hạn giữ chỗ&#xa;(Booking: expired | Payment: cancelled)&#xa;entry / BookingScheduler quét quá 15 phút&#xa;do / Hủy Payment &amp; giải phóng khung giờ" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_expired_en" Name="BookingScheduler (cron) quét quá hạn 15 phút" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_expired_do" Name="Cập nhật Payment = cancelled &amp; mở lại khung giờ" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_cancel_unpaid" Name="Đã hủy (Chưa thanh toán)&#xa;(Booking: cancelled | Payment: cancelled)&#xa;entry / Khách hủy trước khi thanh toán&#xa;do / Hủy Payment &amp; giải phóng khung giờ" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_cancel_unpaid_en" Name="Khách hàng hủy trước khi thanh toán" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_cancel_unpaid_do" Name="Cập nhật Payment = cancelled &amp; mở lại khung giờ" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_ref_pending" Name="Yêu cầu hoàn tiền (Chờ duyệt)&#xa;(Booking: cancelled | Refund: pending)&#xa;entry / Khách hủy đơn đã trả → Booking = cancelled&#xa;do / Tạo Refund (pending) chờ Admin xử lý" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_ref_pending_en" Name="Khách hủy đơn đã thanh toán → Booking = cancelled" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_ref_pending_do" Name="Tạo bản ghi Refund (pending) chờ Admin xử lý" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_ref_ok" Name="Đã hoàn tiền&#xa;(Refund: processed | Payment: refunded)&#xa;entry / Quản trị viên phê duyệt hoàn tiền&#xa;do / Payment = refunded &amp; gửi thông báo" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_ref_ok_en" Name="Quản trị viên phê duyệt hoàn tiền" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_ref_ok_do" Name="Cập nhật Payment = refunded &amp; gửi thông báo" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_ref_rej" Name="Từ chối hoàn tiền&#xa;(Refund: rejected | Payment: paid)&#xa;entry / Quản trị viên từ chối + ghi lý do&#xa;do / Giữ nguyên Payment = paid &amp; thông báo" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_ref_rej_en" Name="Quản trị viên từ chối hoàn tiền kèm lý do" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_ref_rej_do" Name="Giữ nguyên Payment = paid &amp; gửi thông báo" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <FinalState2 Id="m_fin_ok" Name="Kết thúc" QualityScore="-1" UserIDLastNumericValue="0"/>
+        <FinalState2 Id="m_fin_left" Name="Kết thúc" QualityScore="-1" UserIDLastNumericValue="0"/>
+        <FinalState2 Id="m_fin_ref" Name="Kết thúc" QualityScore="-1" UserIDLastNumericValue="0"/>
+      </ModelChildren>
+    </Package>
+    <ModelRelationshipContainer Id="rc_tr_st36" Name="Transition2" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Transition2 From="m_init" Id="m_t0" Kind="0" Name="Đặt lịch sự kiện&#xa;(Khách hàng)" QualityScore="-1" To="m_pending" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_pending" Id="m_tfail" Kind="0" Name="Giao dịch lỗi / Payment ← failed [còn hạn 15 phút] (SePay/ZaloPay → Backend)" QualityScore="-1" To="m_pending" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_pending" Id="m_t1" Kind="0" Name="Webhook hợp lệ [đúng mã &amp; số tiền]&#xa;/ Payment ← paid (SePay/ZaloPay)" QualityScore="-1" To="m_confirmed" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_confirmed" Id="m_t2" Kind="0" Name="Bắt đầu vận hành sự kiện&#xa;/ status = in_progress (Admin)" QualityScore="-1" To="m_inprog" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_inprog" Id="m_t3" Kind="0" Name="Kết thúc &amp; bàn giao&#xa;/ status = completed (Admin)" QualityScore="-1" To="m_completed" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_confirmed" Id="m_t3b" Kind="0" Name="Cập nhật hoàn thành trực tiếp&#xa;/ status = completed (Admin)" QualityScore="-1" To="m_completed" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_pending" Id="m_t4" Kind="0" Name="Quá 15 phút [chưa thanh toán]&#xa;/ Payment ← cancelled (Scheduler)" QualityScore="-1" To="m_expired" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_pending" Id="m_t5" Kind="0" Name="Hủy booking [chưa thanh toán]&#xa;/ Payment ← cancelled (Khách hàng)" QualityScore="-1" To="m_cancel_unpaid" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_confirmed" Id="m_t6" Kind="0" Name="Hủy booking [đã thanh toán]&#xa;/ Booking ← cancelled; tạo Refund(pending) (Khách)" QualityScore="-1" To="m_ref_pending" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_ref_pending" Id="m_t7" Kind="0" Name="Duyệt hoàn tiền / Payment ← refunded&#xa;(Quản trị viên)" QualityScore="-1" To="m_ref_ok" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_ref_pending" Id="m_t8" Kind="0" Name="Từ chối hoàn tiền [kèm lý do]&#xa;/ Giữ Payment = paid (Quản trị viên)" QualityScore="-1" To="m_ref_rej" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_completed" Id="m_tf1" Kind="0" Name="" QualityScore="-1" To="m_fin_ok" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_expired" Id="m_tf2" Kind="0" Name="" QualityScore="-1" To="m_fin_left" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_cancel_unpaid" Id="m_tf3" Kind="0" Name="" QualityScore="-1" To="m_fin_left" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_ref_ok" Id="m_tf4" Kind="0" Name="" QualityScore="-1" To="m_fin_ref" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_ref_rej" Id="m_tf5" Kind="0" Name="" QualityScore="-1" To="m_fin_ref" UserIDLastNumericValue="0"/>
+    </ModelChildren></ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <StateDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="sd_336" Name="Hinh 3-36 - Bieu do trang thai Booking va Thanh toan" ProtocolStateMachine="false" QualityScore="-1" ShowConnectorName="0" ShowStereotypes="true">
+      <Shapes>
+        <InitialPseudoState Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="26" Id="s_init" MetaModelElement="m_init" Model="m_init" Name="Khởi tạo" RequestResetCaption="false" Selectable="true" Width="26" X="45" Y="217" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="76" X="20" Y="247"/>
+        </InitialPseudoState>
+        <State2 Background="rgb(254, 249, 195)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_pending" MetaModelElement="m_pending" Model="m_pending" Name="Chờ thanh toán&#xa;(Booking: pending_payment | Payment: pending)&#xa;entry / Tạo Booking &amp; giữ chỗ 15 phút&#xa;do / Hiển thị VietQR SePay / ZaloPay" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="330" X="235" Y="170" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="318" X="241" Y="176"/>
+          <FillColor Color="rgb(254, 249, 195)" Color2="rgb(254, 240, 138)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(219, 234, 254)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_confirmed" MetaModelElement="m_confirmed" Model="m_confirmed" Name="Đã thanh toán / Xác nhận&#xa;(Booking: confirmed | Payment: paid)&#xa;entry / Xác thực Webhook → Payment = paid&#xa;do / Khóa khung giờ, gửi email &amp; thông báo" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="330" X="815" Y="170" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="318" X="821" Y="176"/>
+          <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(243, 232, 255)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_inprog" MetaModelElement="m_inprog" Model="m_inprog" Name="Đang diễn ra sự kiện&#xa;(Booking: in_progress)&#xa;entry / Nhân viên / Admin mở booth&#xa;do / Vận hành chụp ảnh theo gói &amp; addons" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="325" X="1415" Y="170" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="313" X="1421" Y="176"/>
+          <FillColor Color="rgb(243, 232, 255)" Color2="rgb(233, 213, 255)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(220, 252, 231)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_completed" MetaModelElement="m_completed" Model="m_completed" Name="Hoàn thành sự kiện&#xa;(Booking: completed)&#xa;entry / Xác nhận kết thúc sự kiện&#xa;do / Bàn giao album &amp; xuất Google Drive" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="325" X="1415" Y="465" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="313" X="1421" Y="471"/>
+          <FillColor Color="rgb(220, 252, 231)" Color2="rgb(187, 247, 208)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(254, 226, 226)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_expired" MetaModelElement="m_expired" Model="m_expired" Name="Hết hạn giữ chỗ&#xa;(Booking: expired | Payment: cancelled)&#xa;entry / BookingScheduler quét quá 15 phút&#xa;do / Hủy Payment &amp; giải phóng khung giờ" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="320" X="45" Y="495" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="308" X="51" Y="501"/>
+          <FillColor Color="rgb(254, 226, 226)" Color2="rgb(254, 202, 202)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(254, 226, 226)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="120" Id="s_cancel_unpaid" MetaModelElement="m_cancel_unpaid" Model="m_cancel_unpaid" Name="Đã hủy (Chưa thanh toán)&#xa;(Booking: cancelled | Payment: cancelled)&#xa;entry / Khách hủy trước khi thanh toán&#xa;do / Hủy Payment &amp; giải phóng khung giờ" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="320" X="395" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="110" Side="InsideNorth" Visible="true" Width="308" X="401" Y="721"/>
+          <FillColor Color="rgb(254, 226, 226)" Color2="rgb(254, 202, 202)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(255, 237, 213)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="125" Id="s_ref_pending" MetaModelElement="m_ref_pending" Model="m_ref_pending" Name="Yêu cầu hoàn tiền (Chờ duyệt)&#xa;(Booking: cancelled | Refund: pending)&#xa;entry / Khách hủy đơn đã trả → Booking = cancelled&#xa;do / Tạo Refund (pending) chờ Admin xử lý" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="345" X="815" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="115" Side="InsideNorth" Visible="true" Width="333" X="821" Y="721"/>
+          <FillColor Color="rgb(255, 237, 213)" Color2="rgb(254, 215, 170)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(204, 251, 241)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_ref_ok" MetaModelElement="m_ref_ok" Model="m_ref_ok" Name="Đã hoàn tiền&#xa;(Refund: processed | Payment: refunded)&#xa;entry / Quản trị viên phê duyệt hoàn tiền&#xa;do / Payment = refunded &amp; gửi thông báo" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="325" X="1415" Y="680" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="313" X="1421" Y="686"/>
+          <FillColor Color="rgb(204, 251, 241)" Color2="rgb(153, 246, 228)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(241, 245, 249)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_ref_rej" MetaModelElement="m_ref_rej" Model="m_ref_rej" Name="Từ chối hoàn tiền&#xa;(Refund: rejected | Payment: paid)&#xa;entry / Quản trị viên từ chối + ghi lý do&#xa;do / Giữ nguyên Payment = paid &amp; thông báo" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="325" X="1415" Y="850" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="313" X="1421" Y="856"/>
+          <FillColor Color="rgb(241, 245, 249)" Color2="rgb(226, 232, 240)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <FinalState2 Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="28" Id="s_fin_ok" MetaModelElement="m_fin_ok" Model="m_fin_ok" Name="Kết thúc" RequestResetCaption="false" Selectable="true" Width="28" X="1845" Y="511" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="80" X="1819" Y="543"/>
+        </FinalState2>
+        <FinalState2 Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="28" Id="s_fin_left" MetaModelElement="m_fin_left" Model="m_fin_left" Name="Kết thúc" RequestResetCaption="false" Selectable="true" Width="28" X="260" Y="910" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="80" X="234" Y="942"/>
+        </FinalState2>
+        <FinalState2 Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="28" Id="s_fin_ref" MetaModelElement="m_fin_ref" Model="m_fin_ref" Name="Kết thúc" RequestResetCaption="false" Selectable="true" Width="28" X="1845" Y="810" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="80" X="1819" Y="842"/>
+        </FinalState2>
+      </Shapes>
+      <Connectors>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_init" Id="c_t0" MetaModelElement="m_t0" Model="m_t0" Name="Đặt lịch sự kiện&#xa;(Khách hàng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_pending">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="136" X="85" Y="192"/>
+          <Points><Point X="71.0" Y="230.0"/><Point X="235.0" Y="230.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(220, 38, 38)" From="s_pending" Id="c_tfail" MetaModelElement="m_tfail" Model="m_tfail" Name="Giao dịch lỗi / Payment ← failed [còn hạn 15 phút] (SePay/ZaloPay → Backend)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_pending">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="24" Side="None" Visible="true" Width="500" X="150" Y="72"/>
+          <Points><Point X="340.0" Y="170.0"/><Point X="340.0" Y="105.0"/><Point X="460.0" Y="105.0"/><Point X="460.0" Y="170.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(22, 163, 74)" From="s_pending" Id="c_t1" MetaModelElement="m_t1" Model="m_t1" Name="Webhook hợp lệ [đúng mã &amp; số tiền]&#xa;/ Payment ← paid (SePay/ZaloPay)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_confirmed">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="236" X="572" Y="186"/>
+          <Points><Point X="565.0" Y="230.0"/><Point X="815.0" Y="230.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(124, 58, 237)" From="s_confirmed" Id="c_t2" MetaModelElement="m_t2" Model="m_t2" Name="Bắt đầu vận hành sự kiện&#xa;/ status = in_progress (Admin)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_inprog">
+          <ElementFont Color="rgb(124, 58, 237)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(124, 58, 237)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="230" X="1165" Y="186"/>
+          <Points><Point X="1145.0" Y="230.0"/><Point X="1415.0" Y="230.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(22, 163, 74)" From="s_inprog" Id="c_t3" MetaModelElement="m_t3" Model="m_t3" Name="Kết thúc &amp; bàn giao&#xa;/ status = completed (Admin)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_completed">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="210" X="1588" Y="356"/>
+          <Points><Point X="1578.0" Y="290.0"/><Point X="1578.0" Y="465.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(22, 163, 74)" From="s_confirmed" Id="c_t3b" MetaModelElement="m_t3b" Model="m_t3b" Name="Cập nhật hoàn thành trực tiếp&#xa;/ status = completed (Admin)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_completed">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="240" X="1135" Y="484"/>
+          <Points><Point X="1110.0" Y="290.0"/><Point X="1110.0" Y="525.0"/><Point X="1415.0" Y="525.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(220, 38, 38)" From="s_pending" Id="c_t4" MetaModelElement="m_t4" Model="m_t4" Name="Quá 15 phút [chưa thanh toán]&#xa;/ Payment ← cancelled (Scheduler)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_expired">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="230" X="60" Y="374"/>
+          <Points><Point X="300.0" Y="290.0"/><Point X="300.0" Y="495.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(220, 38, 38)" From="s_pending" Id="c_t5" MetaModelElement="m_t5" Model="m_t5" Name="Hủy booking [chưa thanh toán]&#xa;/ Payment ← cancelled (Khách hàng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_cancel_unpaid">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="245" X="485" Y="495"/>
+          <Points><Point X="475.0" Y="290.0"/><Point X="475.0" Y="715.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(234, 88, 12)" From="s_confirmed" Id="c_t6" MetaModelElement="m_t6" Model="m_t6" Name="Hủy booking [đã thanh toán]&#xa;/ Booking ← cancelled; tạo Refund(pending) (Khách)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_ref_pending">
+          <ElementFont Color="rgb(234, 88, 12)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="325" X="695" Y="592"/>
+          <Points><Point X="980.0" Y="290.0"/><Point X="980.0" Y="715.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_ref_pending" Id="c_t7" MetaModelElement="m_t7" Model="m_t7" Name="Duyệt hoàn tiền / Payment ← refunded&#xa;(Quản trị viên)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_ref_ok">
+          <ElementFont Color="rgb(13, 148, 136)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="245" X="1165" Y="698"/>
+          <Points><Point X="1160.0" Y="740.0"/><Point X="1415.0" Y="740.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(71, 85, 105)" From="s_ref_pending" Id="c_t8" MetaModelElement="m_t8" Model="m_t8" Name="Từ chối hoàn tiền [kèm lý do]&#xa;/ Giữ Payment = paid (Quản trị viên)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_ref_rej">
+          <ElementFont Color="rgb(71, 85, 105)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="255" X="1135" Y="918"/>
+          <Points><Point X="1160.0" Y="810.0"/><Point X="1285.0" Y="810.0"/><Point X="1285.0" Y="909.0"/><Point X="1415.0" Y="909.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_completed" Id="c_tf1" MetaModelElement="m_tf1" Model="m_tf1" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_ok">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="1740.0" Y="525.0"/><Point X="1845.0" Y="525.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_expired" Id="c_tf2" MetaModelElement="m_tf2" Model="m_tf2" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_left">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="205.0" Y="615.0"/><Point X="205.0" Y="924.0"/><Point X="260.0" Y="924.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_cancel_unpaid" Id="c_tf3" MetaModelElement="m_tf3" Model="m_tf3" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_left">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="555.0" Y="835.0"/><Point X="555.0" Y="924.0"/><Point X="288.0" Y="924.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_ref_ok" Id="c_tf4" MetaModelElement="m_tf4" Model="m_tf4" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_ref">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="1740.0" Y="740.0"/><Point X="1859.0" Y="740.0"/><Point X="1859.0" Y="810.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_ref_rej" Id="c_tf5" MetaModelElement="m_tf5" Model="m_tf5" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_ref">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="1740.0" Y="909.0"/><Point X="1859.0" Y="909.0"/><Point X="1859.0" Y="838.0"/></Points>
+        </Transition2>
+      </Connectors>
+    </StateDiagram>
+  </Diagrams>
+</Project>

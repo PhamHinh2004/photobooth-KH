@@ -19,7 +19,13 @@ import { BookingFrame } from './entities/booking-frame.entity';
 import { BookingAddon } from './entities/booking-addon.entity';
 import { Payment, PaymentStatus, PaymentTargetType } from './entities/payment.entity';
 import { Refund, RefundStatus } from './entities/refund.entity';
-import { Addon } from '../addons/entities/addon.entity';
+import { Addon, CUSTOMER_ADDON_CATEGORIES } from '../addons/entities/addon.entity';
+import {
+  AddonsService,
+  BookingPricingConfig,
+  DEFAULT_BOOKING_PRICING_FALLBACK,
+  TravelFeeZoneConfig,
+} from '../addons/addons.service';
 import { Frame } from '../frames/entities/frame.entity';
 import { Account } from '../accounts/entities/account.entity';
 import { SessionResult } from '../session-results/entities/session-result.entity';
@@ -52,29 +58,32 @@ import {
 
 export interface PriceBreakdown {
   subtotal: number;
+  hourly_rate: number;
+  hourly_total: number;
   addons_total: number;
+  extra_frames_count: number;
+  extra_frame_price: number;
+  extra_frames_total: number;
   discount_total: number;
+  early_bird_applied: boolean;
+  early_bird_days: number;
+  early_bird_discount_pct: number;
+  early_bird_discount_amount: number;
   vip_discount_amount?: number;
   vip_tier?: string;
   free_frames_limit?: number;
   travel_fee: number;
+  travel_zone_code?: string | null;
+  travel_zone_name?: string | null;
+  travel_zone_name_en?: string | null;
   total: number;
   duration_hours: number;
+  pricing_updated_at?: string;
 }
 
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
-
-  // Đơn giá & cấu hình lịch hệ thống
-  private readonly HOURLY_RATE = 1200000; // 1.200.000 đ/giờ chụp không giới hạn ảnh
-  private readonly EARLY_BIRD_DAYS = 14; // Đặt sớm trước >= 14 ngày
-  private readonly EARLY_BIRD_DISCOUNT_PERCENT = 10; // Giảm 10%
-  private readonly FREE_FRAMES_LIMIT = 2; // Số frame miễn phí
-  private readonly EXTRA_FRAME_PRICE = 50000; // Phụ phí frame vượt hạn mức (50.000đ)
-  private readonly HOLD_DURATION_MINUTES = 15; // Thời gian giữ slot thanh toán (15 phút)
-  private readonly SETUP_BUFFER_MINUTES = 90; // Thời gian KTV đến setup trước giờ chụp (90 phút)
-  private readonly CLEANUP_BUFFER_MINUTES = 30; // Thời gian thu dọn sau giờ chụp (30 phút)
 
   constructor(
     @InjectRepository(Booking)
@@ -109,10 +118,28 @@ export class BookingsService {
     private readonly sePayService?: SePayService,
     @Optional()
     private readonly paymentGateway?: PaymentGatewayService,
+    @Optional()
+    private readonly addonsService?: AddonsService,
   ) {}
 
   /**
-   * Tính toán chi phí dự kiến cho lịch chụp (Pricing Engine + Ưu đãi Hạng Thành Viên Plus/Pro)
+   * Lấy cấu hình bảng giá Booking động từ bảng `addon` (base_pricing + travel_fee)
+   */
+  async getBookingPricingConfig(): Promise<BookingPricingConfig> {
+    if (this.addonsService) {
+      return this.addonsService.getBookingPricingConfig();
+    }
+    return {
+      ...DEFAULT_BOOKING_PRICING_FALLBACK,
+      hourly_rate_addon_id: null,
+      extra_frame_addon_id: null,
+      travel_zones: [],
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Tính toán chi phí dự kiến cho lịch chụp (Pricing Engine động từ bảng addon + Ưu đãi Hạng Thành Viên Plus/Pro)
    */
   async calculatePrice(
     dto: CalculatePriceDto,
@@ -130,42 +157,54 @@ export class BookingsService {
       Math.round((endAt.getTime() - startAt.getTime()) / (3600 * 1000)),
     );
 
-    const memberBenefits = await this.subscriptionsService.getEffectiveBenefits(
-      accountId,
-    );
+    const [pricingConfig, memberBenefits] = await Promise.all([
+      this.getBookingPricingConfig(),
+      this.subscriptionsService.getEffectiveBenefits(accountId),
+    ]);
+
     const effectiveFreeFrames =
-      this.FREE_FRAMES_LIMIT + (memberBenefits.free_extra_frames || 0);
+      pricingConfig.free_frames_limit + (memberBenefits.free_extra_frames || 0);
 
-    // 1. Phí thời lượng chụp theo giờ (1.200.000 đ / giờ)
-    let subtotal = durationHours * this.HOURLY_RATE;
+    // 1. Phí thời lượng chụp theo giờ (động từ bảng addon - BOOKING_HOURLY_RATE)
+    const hourlyTotal = durationHours * pricingConfig.hourly_rate;
+    let subtotal = hourlyTotal;
 
-    // 2. Phụ phí frame nếu chọn vượt quá hạn mức miễn phí (Thành viên Plus/Pro được cộng thêm hạn mức miễn phí)
+    // 2. Phụ phí frame nếu chọn vượt quá hạn mức miễn phí
     const frameCount = dto.frame_ids?.length || 0;
-    if (frameCount > effectiveFreeFrames) {
-      subtotal += (frameCount - effectiveFreeFrames) * this.EXTRA_FRAME_PRICE;
-    }
+    const extraFramesCount = Math.max(0, frameCount - effectiveFreeFrames);
+    const extraFramesTotal = extraFramesCount * pricingConfig.extra_frame_price;
+    subtotal += extraFramesTotal;
 
-    // 3. Phụ phí dịch vụ Add-ons từ DB (lọc UUID hợp lệ tránh lỗi 22P02 từ Postgres)
+    // 3. Phụ phí dịch vụ Add-ons khách chọn thêm từ DB (chỉ chấp nhận 5 nhóm dịch vụ khách hàng)
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let addonsTotal = 0;
     if (dto.addon_ids && dto.addon_ids.length > 0) {
       const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
       if (uniqueIds.length > 0) {
-        const addons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+        const addons = await this.addonRepo.findBy({
+          id: In(uniqueIds),
+          is_active: true,
+          category: In(CUSTOMER_ADDON_CATEGORIES),
+        });
         addonsTotal = addons.reduce((sum, item) => sum + (item.is_free ? 0 : Number(item.price || 0)), 0);
         subtotal += addonsTotal;
       }
     }
 
-    // 4. Phí di chuyển theo tỉnh thành & quận huyện
-    const travelFee = this.computeTravelFee(dto.district, dto.city);
+    // 4. Phí di chuyển theo tỉnh thành & quận huyện (động từ bảng addon - travel_fee)
+    const travelMatch = this.resolveTravelFee(pricingConfig, dto.district, dto.city);
+    const travelFee = travelMatch.fee;
 
-    // 5. Ưu đãi đặt sớm 10% (>= 14 ngày) + Ưu đãi Hạng Thành Viên Pro
+    // 5. Ưu đãi đặt sớm (động) + Ưu đãi Hạng Thành Viên Plus/Pro
     const daysInAdvance = (startAt.getTime() - Date.now()) / (1000 * 3600 * 24);
-    let discountTotal = 0;
-    if (daysInAdvance >= this.EARLY_BIRD_DAYS) {
-      discountTotal += Math.round((subtotal * this.EARLY_BIRD_DISCOUNT_PERCENT) / 100);
-    }
+    const earlyBirdApplied =
+      pricingConfig.early_bird_enabled &&
+      pricingConfig.early_bird_discount_pct > 0 &&
+      daysInAdvance >= pricingConfig.early_bird_days;
+    const earlyBirdDiscountAmount = earlyBirdApplied
+      ? Math.round((subtotal * pricingConfig.early_bird_discount_pct) / 100)
+      : 0;
+    let discountTotal = earlyBirdDiscountAmount;
 
     let vipDiscountAmount = 0;
     if (memberBenefits.booking_discount_pct > 0) {
@@ -179,14 +218,27 @@ export class BookingsService {
 
     return {
       subtotal,
+      hourly_rate: pricingConfig.hourly_rate,
+      hourly_total: hourlyTotal,
       addons_total: addonsTotal,
+      extra_frames_count: extraFramesCount,
+      extra_frame_price: pricingConfig.extra_frame_price,
+      extra_frames_total: extraFramesTotal,
       discount_total: discountTotal,
+      early_bird_applied: earlyBirdApplied,
+      early_bird_days: pricingConfig.early_bird_days,
+      early_bird_discount_pct: pricingConfig.early_bird_discount_pct,
+      early_bird_discount_amount: earlyBirdDiscountAmount,
       vip_discount_amount: vipDiscountAmount,
       vip_tier: memberBenefits.tier,
       free_frames_limit: effectiveFreeFrames,
       travel_fee: travelFee,
+      travel_zone_code: travelMatch.zone?.code || null,
+      travel_zone_name: travelMatch.zone?.name || null,
+      travel_zone_name_en: travelMatch.zone?.name_en || null,
       total,
       duration_hours: durationHours,
+      pricing_updated_at: pricingConfig.updated_at,
     };
   }
 
@@ -335,8 +387,13 @@ export class BookingsService {
       };
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
+    const pricingConfig = await this.getBookingPricingConfig();
+    const blockedStartAt = new Date(
+      startAt.getTime() - pricingConfig.setup_buffer_minutes * 60 * 1000,
+    );
+    const blockedEndAt = new Date(
+      endAt.getTime() + pricingConfig.cleanup_buffer_minutes * 60 * 1000,
+    );
 
     const isBusy = await this.hasOverlappingBooking(blockedStartAt, blockedEndAt);
 
@@ -344,8 +401,8 @@ export class BookingsService {
       isAvailable: !isBusy,
       message: isBusy
         ? isEn
-          ? 'This time slot (including 90-minute pre-setup and 30-minute cleanup buffers) is already booked. Please select another slot.'
-          : 'Khung giờ này (kèm 90 phút setup trước và 30 phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.'
+          ? `This time slot (including ${pricingConfig.setup_buffer_minutes}-minute pre-setup and ${pricingConfig.cleanup_buffer_minutes}-minute cleanup buffers) is already booked. Please select another slot.`
+          : `Khung giờ này (kèm ${pricingConfig.setup_buffer_minutes} phút setup trước và ${pricingConfig.cleanup_buffer_minutes} phút dọn dẹp sau) đã có khách đặt. Vui lòng chọn khung giờ khác.`
         : isEn
           ? 'This time slot is completely available for booking.'
           : 'Khung giờ hoàn toàn trống và sẵn sàng phục vụ.',
@@ -353,7 +410,7 @@ export class BookingsService {
   }
 
   /**
-   * Tạo đơn đặt lịch mới, giữ chỗ 15 phút và sinh URL thanh toán MoMo
+   * Tạo đơn đặt lịch mới, giữ chỗ theo cấu hình và sinh mã thanh toán
    */
   async createBooking(
     account: Account,
@@ -370,10 +427,15 @@ export class BookingsService {
       throw new BadRequestException('Vui lòng đặt lịch trước ít nhất 2 giờ để đội ngũ chuẩn bị thiết bị');
     }
 
-    const blockedStartAt = new Date(startAt.getTime() - this.SETUP_BUFFER_MINUTES * 60 * 1000);
-    const blockedEndAt = new Date(endAt.getTime() + this.CLEANUP_BUFFER_MINUTES * 60 * 1000);
+    const pricingConfig = await this.getBookingPricingConfig();
+    const blockedStartAt = new Date(
+      startAt.getTime() - pricingConfig.setup_buffer_minutes * 60 * 1000,
+    );
+    const blockedEndAt = new Date(
+      endAt.getTime() + pricingConfig.cleanup_buffer_minutes * 60 * 1000,
+    );
 
-    // Tính toán chi phí chính xác từ server (kèm ưu đãi VIP nếu có gói Plus/Pro)
+    // Tính toán chi phí chính xác từ server (bảng giá động + ưu đãi VIP nếu có gói Plus/Pro)
     const pricing = await this.calculatePrice(
       {
         start_at: dto.start_at,
@@ -386,13 +448,17 @@ export class BookingsService {
       account.id,
     );
 
-    // Lookup danh sách Add-ons hợp lệ từ DB (để lưu Price Snapshot)
+    // Lookup danh sách Add-ons hợp lệ từ DB (chỉ lấy 5 nhóm Add-on khách chọn, tránh trộn dòng cấu hình giá)
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     let selectedAddons: Addon[] = [];
     if (dto.addon_ids && dto.addon_ids.length > 0) {
       const uniqueIds = Array.from(new Set(dto.addon_ids)).filter((id) => uuidRegex.test(id));
       if (uniqueIds.length > 0) {
-        selectedAddons = await this.addonRepo.findBy({ id: In(uniqueIds), is_active: true });
+        selectedAddons = await this.addonRepo.findBy({
+          id: In(uniqueIds),
+          is_active: true,
+          category: In(CUSTOMER_ADDON_CATEGORIES),
+        });
       }
     }
 
@@ -405,7 +471,7 @@ export class BookingsService {
     }
 
     return await this.dataSource.transaction(async (manager) => {
-      // 1. Tự động expire các đơn giữ chỗ quá 15 phút trước khi check
+      // 1. Tự động expire các đơn giữ chỗ quá hạn trước khi check
       await manager
         .createQueryBuilder()
         .update(Booking)
@@ -439,13 +505,13 @@ export class BookingsService {
 
       if (conflict) {
         throw new ConflictException(
-          'Khung giờ này (kèm thời gian setup 30 phút) vừa có khách khác giữ chỗ hoặc đặt trước. Vui lòng chọn giờ khác.',
+          `Khung giờ này (kèm thời gian setup ${pricingConfig.setup_buffer_minutes} phút & thu dọn ${pricingConfig.cleanup_buffer_minutes} phút) vừa có khách khác giữ chỗ hoặc đặt trước. Vui lòng chọn giờ khác.`,
         );
       }
 
-      const expiresAt = new Date(Date.now() + this.HOLD_DURATION_MINUTES * 60 * 1000);
+      const expiresAt = new Date(Date.now() + pricingConfig.hold_duration_minutes * 60 * 1000);
 
-      // 3. Tạo bản ghi Booking
+      // 3. Tạo bản ghi Booking (kèm pricing_snapshot để đối soát độc lập khi bảng giá thay đổi về sau)
       const booking = manager.create(Booking, {
         account_id: account.id!,
         event_type: dto.event_type,
@@ -464,6 +530,28 @@ export class BookingsService {
         discount_total: pricing.discount_total,
         travel_fee: pricing.travel_fee,
         total: pricing.total,
+        pricing_snapshot: {
+          hourly_rate: pricing.hourly_rate,
+          hourly_total: pricing.hourly_total,
+          duration_hours: pricing.duration_hours,
+          free_frames_limit: pricing.free_frames_limit,
+          extra_frames_count: pricing.extra_frames_count,
+          extra_frame_price: pricing.extra_frame_price,
+          extra_frames_total: pricing.extra_frames_total,
+          early_bird_applied: pricing.early_bird_applied,
+          early_bird_days: pricing.early_bird_days,
+          early_bird_discount_pct: pricing.early_bird_discount_pct,
+          early_bird_discount_amount: pricing.early_bird_discount_amount,
+          vip_tier: pricing.vip_tier,
+          vip_discount_amount: pricing.vip_discount_amount || 0,
+          travel_zone_code: pricing.travel_zone_code || null,
+          travel_zone_name: pricing.travel_zone_name || null,
+          travel_fee: pricing.travel_fee,
+          setup_buffer_minutes: pricingConfig.setup_buffer_minutes,
+          cleanup_buffer_minutes: pricingConfig.cleanup_buffer_minutes,
+          hold_duration_minutes: pricingConfig.hold_duration_minutes,
+          pricing_updated_at: pricing.pricing_updated_at,
+        },
         status: BookingStatus.PENDING_PAYMENT,
         expires_at: expiresAt,
       });
@@ -671,7 +759,8 @@ export class BookingsService {
         await this.bookingRepo.save(booking);
         throw new ConflictException('Đơn đã quá hạn và khung giờ này đã có khách khác đặt. Vui lòng tạo đơn mới.');
       }
-      booking.expires_at = new Date(Date.now() + this.HOLD_DURATION_MINUTES * 60 * 1000);
+      const pricingConfig = await this.getBookingPricingConfig();
+      booking.expires_at = new Date(Date.now() + pricingConfig.hold_duration_minutes * 60 * 1000);
       await this.bookingRepo.save(booking);
     }
 
@@ -2142,47 +2231,18 @@ export class BookingsService {
   }
 
   /**
-   * Helper: Tính phí di chuyển theo tỉnh/thành & quận/huyện (khớp 100% với Frontend)
+   * Helper: Tính phí di chuyển động theo vùng cấu hình trong bảng `addon` (category = travel_fee)
    */
-  private computeTravelFee(district?: string, city?: string): number {
-    if (!district && !city) return 0;
-
-    const normalizedCity = (city || '').toLowerCase();
-    const normalizedDistrict = (district || '').toLowerCase();
-
-    // 1. Trụ sở chính TP. Hồ Chí Minh (nội thành miễn phí, huyện ngoại thành xa +200.000đ)
-    if (normalizedCity.includes('hồ chí minh') || normalizedCity.includes('hcm')) {
-      const outerHcmDistricts = ['củ chi', 'cần giờ', 'hóc môn', 'bình chánh', 'nhà bè'];
-      if (outerHcmDistricts.some((d) => normalizedDistrict.includes(d))) {
-        return 200000;
-      }
-      return 0;
+  private resolveTravelFee(
+    config: BookingPricingConfig,
+    district?: string,
+    city?: string,
+  ): { fee: number; zone: TravelFeeZoneConfig | null } {
+    if (this.addonsService) {
+      return this.addonsService.resolveTravelZone(config.travel_zones, district, city);
     }
 
-    // 2. Các tỉnh lân cận miền Nam (Bình Dương, Đồng Nai, Long An, Bà Rịa - Vũng Tàu, Tây Ninh, Tiền Giang)
-    const nearby = [
-      'bình dương', 'đồng nai', 'long an', 'bà rịa', 'vũng tàu', 'tây ninh', 'tiền giang',
-    ];
-    if (nearby.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
-      return 500000;
-    }
-
-    // 3. Hà Nội và các tỉnh Miền Bắc / Bắc Trung Bộ
-    const north = [
-      'hà nội', 'hải phòng', 'quảng ninh', 'bắc ninh', 'hà nam', 'hải dương', 'hưng yên',
-      'nam định', 'ninh bình', 'thái bình', 'vĩnh phúc', 'thanh hóa', 'nghệ an', 'hà tĩnh',
-      'hà giang', 'cao bằng', 'bắc kạn', 'tuyên quang', 'lào cai', 'yên bái', 'thái nguyên',
-      'lạng sơn', 'bắc giang', 'phú thọ', 'điện biên', 'lai châu', 'sơn la', 'hòa bình',
-    ];
-    if (north.some((k) => normalizedCity.includes(k) || normalizedDistrict.includes(k))) {
-      return 1500000;
-    }
-
-    // 4. Các tỉnh miền Trung, Tây Nguyên & Miền Tây còn lại
-    if (normalizedCity) {
-      return 1000000;
-    }
-
-    return 0;
+    if (!district && !city) return { fee: 0, zone: null };
+    return { fee: 0, zone: null };
   }
 }

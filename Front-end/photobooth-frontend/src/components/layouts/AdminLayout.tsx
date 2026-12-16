@@ -213,9 +213,9 @@ const AdminLayout = () => {
             key: 'addons',
             code: '08',
             icon: PackagePlus,
-            label: 'Dịch vụ Add-ons',
+            label: 'Bảng giá & Add-ons',
             path: '/admin/addons',
-            keywords: 'addon dich vu phu kien',
+            keywords: 'addon dich vu phu kien bang gia pricing travel fee',
           },
           {
             key: 'transactions',

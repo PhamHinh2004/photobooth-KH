@@ -96,6 +96,10 @@ export class Booking {
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0, transformer: decimalTransformer })
   total: number;
 
+  /** Snapshot cấu hình bảng giá tại thời điểm tạo đơn (đơn giá giờ, vùng phí di chuyển, ưu đãi...) */
+  @Column({ type: 'jsonb', nullable: true })
+  pricing_snapshot: Record<string, any> | null;
+
   @Column({ type: 'enum', enum: BookingStatus, default: BookingStatus.PENDING_PAYMENT })
   status: BookingStatus;
 
