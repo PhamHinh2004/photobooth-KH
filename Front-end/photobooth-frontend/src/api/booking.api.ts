@@ -4,6 +4,41 @@ import { isEnglishLang } from '@/i18n/backend-i18n'
 import type { Frame, GifRecord, PhotoRecord, RecordingRecord } from '@/types/capture.types'
 import type { AdminDriveExportItem, DriveShareMode } from './driveExports.admin.api'
 
+export type TravelZoneMatchType = 'city_and_district' | 'city_only' | 'fallback'
+
+export interface TravelFeeZoneConfig {
+  id: string
+  code: string | null
+  name: string
+  name_en: string
+  description: string | null
+  fee: number
+  is_free: boolean
+  match_type: TravelZoneMatchType
+  provinces: string[]
+  districts: string[]
+  priority: number
+  is_active: boolean
+  sort_order: number
+}
+
+export interface BookingPricingConfig {
+  hourly_rate: number
+  hourly_rate_addon_id: string | null
+  extra_frame_price: number
+  extra_frame_addon_id: string | null
+  free_frames_limit: number
+  early_bird_enabled: boolean
+  early_bird_days: number
+  early_bird_discount_pct: number
+  min_duration_hours: number
+  setup_buffer_minutes: number
+  cleanup_buffer_minutes: number
+  hold_duration_minutes: number
+  travel_zones: TravelFeeZoneConfig[]
+  updated_at: string
+}
+
 export interface CalculatePricePayload {
   start_at: string
   end_at: string
@@ -15,14 +50,27 @@ export interface CalculatePricePayload {
 
 export interface PriceBreakdownResponse {
   subtotal: number
+  hourly_rate?: number
+  hourly_total?: number
   addons_total?: number
+  extra_frames_count?: number
+  extra_frame_price?: number
+  extra_frames_total?: number
   discount_total: number
+  early_bird_applied?: boolean
+  early_bird_days?: number
+  early_bird_discount_pct?: number
+  early_bird_discount_amount?: number
   vip_discount_amount?: number
   vip_tier?: string
   free_frames_limit?: number
   travel_fee: number
+  travel_zone_code?: string | null
+  travel_zone_name?: string | null
+  travel_zone_name_en?: string | null
   total: number
   duration_hours: number
+  pricing_updated_at?: string
 }
 
 export interface CreateBookingPayload {
@@ -243,6 +291,12 @@ export interface QueryBookingParams {
 }
 
 export const bookingApi = {
+  // Lấy cấu hình bảng giá Booking động từ bảng addon
+  getPricingConfig: async (): Promise<BookingPricingConfig> => {
+    const res = await axiosInstance.get('/bookings/pricing-config')
+    return res.data
+  },
+
   // Tính toán bảng giá
   calculatePrice: async (payload: CalculatePricePayload): Promise<PriceBreakdownResponse> => {
     const res = await axiosInstance.post('/bookings/calculate-price', payload)

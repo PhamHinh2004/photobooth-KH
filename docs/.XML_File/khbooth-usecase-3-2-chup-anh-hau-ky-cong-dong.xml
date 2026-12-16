@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_UseCase_3_2_ChupAnh_HauKy_CongDong" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Stereotype Abstract="false" BaseType="Actor" Id="st_system" Leaf="false" Name="system" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+    <Package Abstract="false" Id="pkg_d_uc32" Leaf="false" Name="Hinh 3-2 - Phan he Chup anh, Hau ky va Cong dong" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+      <ModelChildren>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a32_guest" Leaf="false" Name="Khách truy cập (Guest)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a32_cust" Leaf="false" Name="Khách hàng (Customer)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a32_host" Leaf="false" Name="Chủ phòng (Host)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public"/>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a32_lk" Leaf="false" Name="LiveKit Server (WebRTC)" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_system" Name="system"/></Stereotypes>
+        </Actor>
+        <Actor Abstract="false" BusinessModel="false" Id="m_a32_gd" Leaf="false" Name="Google Drive API" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+          <Stereotypes><Stereotype Idref="st_system" Name="system"/></Stereotypes>
+        </Actor>
+        <System Abstract="false" Id="m_sys_32" Leaf="false" Name="Phân hệ Chụp ảnh, Hậu kỳ &amp; Cộng đồng (KH BOOTH)" QualityScore="-1" Root="false" UserIDLastNumericValue="0">
+          <ModelChildren>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_frame" Leaf="false" Name="Chọn bố cục &amp; Frame theo Type Style" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_solo" Leaf="false" Name="Chụp ảnh đơn (Solo Photobooth)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_create" Leaf="false" Name="Tạo phòng chụp nhóm &amp; Chọn Frame" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_finalize" Leaf="false" Name="Chỉnh sửa chung &amp; Hoàn tất kết quả nhóm" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_group" Leaf="false" Name="Tham gia phòng &amp; Chụp nhóm đồng bộ (Socket.IO)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_edit" Leaf="false" Name="Chỉnh sửa ảnh, Ghép khung &amp; Lưu kết quả (R2)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_beauty" Leaf="false" Name="Làm đẹp da mặt (MediaPipe + Canvas)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_gif" Leaf="false" Name="Quay Video &amp; Tạo GIF từ phiên chụp" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_bg" Leaf="false" Name="Tách nền &amp; Thay nền (@imgly Web Worker)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_sticker" Leaf="false" Name="Tạo Sticker / Icon có viền từ ảnh tách nền" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_album" Leaf="false" Name="Xem lại &amp; Quản lý Album cá nhân" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_drive" Leaf="false" Name="Xuất &amp; Đồng bộ kết quả lên Google Drive" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_feed" Leaf="false" Name="Xem bảng tin công khai &amp; BXH Trending" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_post" Leaf="false" Name="Đăng bài viết chia sẻ &amp; Đánh giá sao" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_interact" Leaf="false" Name="Tương tác (Thích, Bình luận, Repost)" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_save" Leaf="false" Name="Lưu bài viết &amp; Tạo bộ sưu tập" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_noti" Leaf="false" Name="Nhận thông báo Realtime &amp; Huy hiệu Trending" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+            <UseCase Abstract="false" BusinessModel="false" Id="m_u32_report" Leaf="false" Name="Báo cáo bài viết / bình luận vi phạm" QualityScore="-1" Root="false" UserIDLastNumericValue="0"/>
+          </ModelChildren>
+        </System>
+      </ModelChildren>
+    </Package>
+    <ModelRelationshipContainer Id="rc_assoc" Name="Association" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_guest" EndRelationshipToMetaModelElement="m_u32_frame" Id="m_as_003" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_guest" Id="m_as_003_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_frame" Id="m_as_003_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_guest" EndRelationshipToMetaModelElement="m_u32_feed" Id="m_as_005" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_guest" Id="m_as_005_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_feed" Id="m_as_005_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_solo" Id="m_as_007" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_007_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_solo" Id="m_as_007_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_group" Id="m_as_009" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_009_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_group" Id="m_as_009_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_edit" Id="m_as_011" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_011_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_edit" Id="m_as_011_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_album" Id="m_as_013" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_013_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_album" Id="m_as_013_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_feed" Id="m_as_015" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_015_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_feed" Id="m_as_015_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_post" Id="m_as_017" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_017_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_post" Id="m_as_017_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_interact" Id="m_as_019" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_019_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_interact" Id="m_as_019_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_cust" EndRelationshipToMetaModelElement="m_u32_report" Id="m_as_021" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_cust" Id="m_as_021_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_report" Id="m_as_021_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_host" EndRelationshipToMetaModelElement="m_u32_create" Id="m_as_023" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_host" Id="m_as_023_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_create" Id="m_as_023_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_a32_host" EndRelationshipToMetaModelElement="m_u32_finalize" Id="m_as_025" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_host" Id="m_as_025_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_finalize" Id="m_as_025_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_u32_group" EndRelationshipToMetaModelElement="m_a32_lk" Id="m_as_027" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_group" Id="m_as_027_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_lk" Id="m_as_027_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+        <Association Abstract="false" Derived="false" Direction="From To" EndRelationshipFromMetaModelElement="m_u32_drive" EndRelationshipToMetaModelElement="m_a32_gd" Id="m_as_029" Leaf="false" Name="" QualityScore="-1" UserIDLastNumericValue="0" Visibility="Unspecified"><FromEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_u32_drive" Id="m_as_029_f" Multiplicity="Unspecified" Name="" Navigable="Unspecified" QualityScore="-1" UserIDLastNumericValue="0"/></FromEnd><ToEnd><AssociationEnd AggregationKind="None" ConnectToCodeModel="1" EndModelElement="m_a32_gd" Id="m_as_029_t" Multiplicity="Unspecified" Name="" Navigable="Navigable" QualityScore="-1" UserIDLastNumericValue="0"/></ToEnd></Association>
+    </ModelChildren></ModelRelationshipContainer>
+    <ModelRelationshipContainer Id="rc_gen" Name="Generalization" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Generalization ConnectToCodeModel="1" From="m_a32_cust" Id="m_gen_001" Name="" QualityScore="-1" Substitutable="false" To="m_a32_host" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+    </ModelChildren></ModelRelationshipContainer>
+    <ModelRelationshipContainer Id="rc_inc" Name="Include" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Include From="m_u32_solo" Id="m_inc_031" Name="«include»" QualityScore="-1" To="m_u32_frame" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Include From="m_u32_create" Id="m_inc_033" Name="«include»" QualityScore="-1" To="m_u32_frame" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Include From="m_u32_solo" Id="m_inc_035" Name="«include»" QualityScore="-1" To="m_u32_edit" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Include From="m_u32_sticker" Id="m_inc_037" Name="«include»" QualityScore="-1" To="m_u32_bg" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+    </ModelChildren></ModelRelationshipContainer>
+    <ModelRelationshipContainer Id="rc_ext" Name="Extend" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Extend From="m_u32_group" Id="m_ext_039" Name="«extend»" QualityScore="-1" To="m_u32_finalize" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_edit" Id="m_ext_041" Name="«extend»" QualityScore="-1" To="m_u32_beauty" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_edit" Id="m_ext_043" Name="«extend»" QualityScore="-1" To="m_u32_gif" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_edit" Id="m_ext_045" Name="«extend»" QualityScore="-1" To="m_u32_bg" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_album" Id="m_ext_047" Name="«extend»" QualityScore="-1" To="m_u32_drive" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_album" Id="m_ext_049" Name="«extend»" QualityScore="-1" To="m_u32_post" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_interact" Id="m_ext_051" Name="«extend»" QualityScore="-1" To="m_u32_save" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+        <Extend From="m_u32_interact" Id="m_ext_053" Name="«extend»" QualityScore="-1" To="m_u32_noti" UserIDLastNumericValue="0" Visibility="Unspecified"/>
+    </ModelChildren></ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <UseCaseDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="d_uc32" Name="Hinh 3-2 - Phan he Chup anh, Hau ky va Cong dong" QualityScore="-1" ShowConnectorName="0" ShowExtendCondition="false" ShowPackageNameStyle="0" ShowStereotypes="true" ShowUseCaseExtensionPoint="false" ShowUseCaseId="false">
+      <Shapes>
+        <System Background="rgb(255, 255, 255)" CaptionAlignment="0" ConnectToPoint="true" Foreground="rgb(30, 41, 59)" Height="1230" Id="s_sys_32" MetaModelElement="m_sys_32" Model="m_sys_32" ModelElementNameAlignment="1" Name="Phân hệ Chụp ảnh, Hậu kỳ &amp; Cộng đồng (KH BOOTH)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="920" X="240" Y="30" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="13" Style="1"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="24" Side="InsideNorth" Visible="true" Width="920" X="240" Y="36"/>
+          <FillColor Color="rgb(255, 255, 255)" Color2="rgb(248, 250, 252)" Style="1" Transparency="0" Type="1"/>
+          <DiagramElementChildren>
+            <UseCase Background="rgb(240, 253, 250)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_frame" MetaModelElement="m_u32_frame" Model="m_u32_frame" ModelElementNameAlignment="9" Name="Chọn bố cục &amp; Frame theo Type Style" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="86" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(240, 253, 250)" Color2="rgb(204, 251, 241)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_solo" MetaModelElement="m_u32_solo" Model="m_u32_solo" ModelElementNameAlignment="9" Name="Chụp ảnh đơn (Solo Photobooth)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="178" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(240, 253, 250)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_create" MetaModelElement="m_u32_create" Model="m_u32_create" ModelElementNameAlignment="9" Name="Tạo phòng chụp nhóm &amp; Chọn Frame" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="270" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(240, 253, 250)" Color2="rgb(204, 251, 241)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(236, 253, 245)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_finalize" MetaModelElement="m_u32_finalize" Model="m_u32_finalize" ModelElementNameAlignment="9" Name="Chỉnh sửa chung &amp; Hoàn tất kết quả nhóm" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="270" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(236, 253, 245)" Color2="rgb(209, 250, 229)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(240, 253, 250)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_group" MetaModelElement="m_u32_group" Model="m_u32_group" ModelElementNameAlignment="9" Name="Tham gia phòng &amp; Chụp nhóm đồng bộ (Socket.IO)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="362" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(240, 253, 250)" Color2="rgb(204, 251, 241)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="58" Id="s_u32_edit" MetaModelElement="m_u32_edit" Model="m_u32_edit" ModelElementNameAlignment="9" Name="Chỉnh sửa ảnh, Ghép khung &amp; Lưu kết quả (R2)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="532" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="58" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(219, 234, 254)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u32_beauty" MetaModelElement="m_u32_beauty" Model="m_u32_beauty" ModelElementNameAlignment="9" Name="Làm đẹp da mặt (MediaPipe + Canvas)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="456" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(219, 234, 254)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u32_gif" MetaModelElement="m_u32_gif" Model="m_u32_gif" ModelElementNameAlignment="9" Name="Quay Video &amp; Tạo GIF từ phiên chụp" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="534" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(219, 234, 254)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u32_bg" MetaModelElement="m_u32_bg" Model="m_u32_bg" ModelElementNameAlignment="9" Name="Tách nền &amp; Thay nền (@imgly Web Worker)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="612" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(219, 234, 254)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_sticker" MetaModelElement="m_u32_sticker" Model="m_u32_sticker" ModelElementNameAlignment="9" Name="Tạo Sticker / Icon có viền từ ảnh tách nền" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="698" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(239, 246, 255)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_album" MetaModelElement="m_u32_album" Model="m_u32_album" ModelElementNameAlignment="9" Name="Xem lại &amp; Quản lý Album cá nhân" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="792" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(239, 246, 255)" Color2="rgb(219, 234, 254)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(255, 247, 237)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_drive" MetaModelElement="m_u32_drive" Model="m_u32_drive" ModelElementNameAlignment="9" Name="Xuất &amp; Đồng bộ kết quả lên Google Drive" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="792" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(255, 247, 237)" Color2="rgb(255, 237, 213)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(253, 242, 248)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_feed" MetaModelElement="m_u32_feed" Model="m_u32_feed" ModelElementNameAlignment="9" Name="Xem bảng tin công khai &amp; BXH Trending" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="904" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(190, 24, 93)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(253, 242, 248)" Color2="rgb(252, 231, 243)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(253, 242, 248)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_post" MetaModelElement="m_u32_post" Model="m_u32_post" ModelElementNameAlignment="9" Name="Đăng bài viết chia sẻ &amp; Đánh giá sao" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="994" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(190, 24, 93)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(253, 242, 248)" Color2="rgb(252, 231, 243)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(253, 242, 248)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_interact" MetaModelElement="m_u32_interact" Model="m_u32_interact" ModelElementNameAlignment="9" Name="Tương tác (Thích, Bình luận, Repost)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="1084" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(190, 24, 93)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(253, 242, 248)" Color2="rgb(252, 231, 243)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(236, 253, 245)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="54" Id="s_u32_save" MetaModelElement="m_u32_save" Model="m_u32_save" ModelElementNameAlignment="9" Name="Lưu bài viết &amp; Tạo bộ sưu tập" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="1038" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="54" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(236, 253, 245)" Color2="rgb(209, 250, 229)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(236, 253, 245)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_noti" MetaModelElement="m_u32_noti" Model="m_u32_noti" ModelElementNameAlignment="9" Name="Nhận thông báo Realtime &amp; Huy hiệu Trending" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="330" X="775" Y="1120" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="330" X="0" Y="0"/>
+              <FillColor Color="rgb(236, 253, 245)" Color2="rgb(209, 250, 229)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+            <UseCase Background="rgb(253, 242, 248)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="56" Id="s_u32_report" MetaModelElement="m_u32_report" Model="m_u32_report" ModelElementNameAlignment="9" Name="Báo cáo bài viết / bình luận vi phạm" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" ShowExtensionPoint="false" Width="325" X="295" Y="1174" ZOrder="-1">
+              <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+              <Line Cap="0" Color="rgb(190, 24, 93)" Transparency="0" Weight="1.3"><Stroke/></Line>
+              <Caption Height="56" Side="Center" Visible="true" Width="325" X="0" Y="0"/>
+              <FillColor Color="rgb(253, 242, 248)" Color2="rgb(252, 231, 243)" Style="1" Transparency="0" Type="2"/>
+            </UseCase>
+          </DiagramElementChildren>
+        </System>
+        <Actor Background="rgb(248, 250, 252)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a32_guest" MetaModelElement="m_a32_guest" Model="m_a32_guest" ModelElementNameAlignment="9" Name="Khách truy cập (Guest)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="75" Y="110" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(71, 85, 105)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="28" Side="South" Visible="true" Width="170" X="5" Y="173"/>
+          <FillColor Color="rgb(248, 250, 252)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+        <Actor Background="rgb(219, 234, 254)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a32_cust" MetaModelElement="m_a32_cust" Model="m_a32_cust" ModelElementNameAlignment="9" Name="Khách hàng (Customer)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="75" Y="540" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="28" Side="South" Visible="true" Width="163" X="8" Y="603"/>
+          <FillColor Color="rgb(219, 234, 254)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+        <Actor Background="rgb(204, 251, 241)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a32_host" MetaModelElement="m_a32_host" Model="m_a32_host" ModelElementNameAlignment="9" Name="Chủ phòng (Host)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="75" Y="785" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="28" Side="South" Visible="true" Width="136" X="22" Y="848"/>
+          <FillColor Color="rgb(204, 251, 241)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+        <Actor Background="rgb(254, 243, 199)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a32_lk" MetaModelElement="m_a32_lk" Model="m_a32_lk" ModelElementNameAlignment="9" Name="LiveKit Server (WebRTC)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="1255" Y="360" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="South" Visible="true" Width="177" X="1181" Y="423"/>
+          <FillColor Color="rgb(254, 243, 199)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+        <Actor Background="rgb(254, 243, 199)" ConnectToPoint="true" DisplayOption="3" Foreground="rgb(15, 23, 42)" Height="60" Id="s_a32_gd" MetaModelElement="m_a32_gd" Model="m_a32_gd" ModelElementNameAlignment="9" Name="Google Drive API" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="30" X="1255" Y="790" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="34" Side="South" Visible="true" Width="136" X="1202" Y="853"/>
+          <FillColor Color="rgb(254, 243, 199)" Color2="rgb(255, 255, 255)" Style="1" Transparency="0" Type="2"/>
+        </Actor>
+      </Shapes>
+      <Connectors>
+        <Generalization ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_a32_cust" Id="c_gen_002" MetaModelElement="m_gen_001" Model="m_gen_001" Name="" Selectable="true" ShowConnectorName="0" To="s_a32_host">
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="90.0" Y="600.0"/><Point X="90.0" Y="785.0"/></Points>
+        </Generalization>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_guest" Id="c_as_004" MetaModelElement="m_as_003" Model="m_as_003" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_frame">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="140.0"/><Point X="295.0" Y="114.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_guest" Id="c_as_006" MetaModelElement="m_as_005" Model="m_as_005" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_feed">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="140.0"/><Point X="156.0" Y="140.0"/><Point X="156.0" Y="922.0"/><Point X="295.0" Y="922.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_008" MetaModelElement="m_as_007" Model="m_as_007" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_solo">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="206.0"/><Point X="295.0" Y="206.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_010" MetaModelElement="m_as_009" Model="m_as_009" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_group">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="390.0"/><Point X="295.0" Y="390.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_012" MetaModelElement="m_as_011" Model="m_as_011" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_edit">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="295.0" Y="561.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_014" MetaModelElement="m_as_013" Model="m_as_013" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_album">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="812.0"/><Point X="295.0" Y="812.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_016" MetaModelElement="m_as_015" Model="m_as_015" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_feed">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="942.0"/><Point X="295.0" Y="942.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_018" MetaModelElement="m_as_017" Model="m_as_017" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_post">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="1022.0"/><Point X="295.0" Y="1022.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_020" MetaModelElement="m_as_019" Model="m_as_019" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_interact">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="1112.0"/><Point X="295.0" Y="1112.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(51, 65, 85)" From="s_a32_cust" Id="c_as_022" MetaModelElement="m_as_021" Model="m_as_021" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_report">
+          <Line Cap="0" Color="rgb(51, 65, 85)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="570.0"/><Point X="195.0" Y="570.0"/><Point X="195.0" Y="1202.0"/><Point X="295.0" Y="1202.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_a32_host" Id="c_as_024" MetaModelElement="m_as_023" Model="m_as_023" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_create">
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="815.0"/><Point X="220.0" Y="815.0"/><Point X="220.0" Y="298.0"/><Point X="295.0" Y="298.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_a32_host" Id="c_as_026" MetaModelElement="m_as_025" Model="m_as_025" Name="" Selectable="true" ShowConnectorName="0" To="s_u32_finalize">
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="105.0" Y="815.0"/><Point X="220.0" Y="815.0"/><Point X="220.0" Y="250.0"/><Point X="745.0" Y="250.0"/><Point X="775.0" Y="286.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_group" Id="c_as_028" MetaModelElement="m_as_027" Model="m_as_027" Name="" Selectable="true" ShowConnectorName="0" To="s_a32_lk">
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="620.0" Y="390.0"/><Point X="1255.0" Y="390.0"/></Points>
+        </Association>
+        <Association ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_drive" Id="c_as_030" MetaModelElement="m_as_029" Model="m_as_029" Name="" Selectable="true" ShowConnectorName="0" To="s_a32_gd">
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="1105.0" Y="820.0"/><Point X="1255.0" Y="820.0"/></Points>
+        </Association>
+        <Include ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_solo" Id="c_inc_032" MetaModelElement="m_inc_031" Model="m_inc_031" Name="«include»" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u32_frame">
+          <ElementFont Color="rgb(180, 83, 9)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="64" X="465" Y="152"/>
+          <Points><Point X="457.5" Y="178.0"/><Point X="457.5" Y="142.0"/></Points>
+        </Include>
+        <Include ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_create" Id="c_inc_034" MetaModelElement="m_inc_033" Model="m_inc_033" Name="«include»" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u32_frame">
+          <ElementFont Color="rgb(180, 83, 9)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="64" X="634" Y="194"/>
+          <Points><Point X="620.0" Y="290.0"/><Point X="668.0" Y="290.0"/><Point X="668.0" Y="114.0"/><Point X="620.0" Y="114.0"/></Points>
+        </Include>
+        <Include ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_solo" Id="c_inc_036" MetaModelElement="m_inc_035" Model="m_inc_035" Name="«include»" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u32_edit">
+          <ElementFont Color="rgb(180, 83, 9)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="64" X="664" Y="422"/>
+          <Points><Point X="620.0" Y="206.0"/><Point X="696.0" Y="206.0"/><Point X="696.0" Y="546.0"/><Point X="620.0" Y="546.0"/></Points>
+        </Include>
+        <Include ConnectorStyle="Oblique" Foreground="rgb(180, 83, 9)" From="s_u32_sticker" Id="c_inc_038" MetaModelElement="m_inc_037" Model="m_inc_037" Name="«include»" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u32_bg">
+          <ElementFont Color="rgb(180, 83, 9)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(180, 83, 9)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="64" X="948" Y="674"/>
+          <Points><Point X="940.0" Y="698.0"/><Point X="940.0" Y="666.0"/></Points>
+        </Include>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_group" Id="c_ext_040" MetaModelElement="m_ext_039" Model="m_ext_039" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_finalize">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="650" Y="336"/>
+          <Points><Point X="620.0" Y="376.0"/><Point X="735.0" Y="376.0"/><Point X="735.0" Y="312.0"/><Point X="775.0" Y="312.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_edit" Id="c_ext_042" MetaModelElement="m_ext_041" Model="m_ext_041" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_beauty">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="502"/>
+          <Points><Point X="620.0" Y="554.0"/><Point X="775.0" Y="483.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_edit" Id="c_ext_044" MetaModelElement="m_ext_043" Model="m_ext_043" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_gif">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="542"/>
+          <Points><Point X="620.0" Y="561.0"/><Point X="775.0" Y="561.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_edit" Id="c_ext_046" MetaModelElement="m_ext_045" Model="m_ext_045" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_bg">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="594"/>
+          <Points><Point X="620.0" Y="568.0"/><Point X="775.0" Y="639.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_album" Id="c_ext_048" MetaModelElement="m_ext_047" Model="m_ext_047" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_drive">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="801"/>
+          <Points><Point X="620.0" Y="820.0"/><Point X="775.0" Y="820.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_album" Id="c_ext_050" MetaModelElement="m_ext_049" Model="m_ext_049" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_post">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="676" Y="916"/>
+          <Points><Point X="620.0" Y="834.0"/><Point X="710.0" Y="834.0"/><Point X="710.0" Y="1014.0"/><Point X="620.0" Y="1014.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_interact" Id="c_ext_052" MetaModelElement="m_ext_051" Model="m_ext_051" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_save">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="1065"/>
+          <Points><Point X="620.0" Y="1104.0"/><Point X="775.0" Y="1065.0"/></Points>
+        </Extend>
+        <Extend ConnectorStyle="Oblique" Foreground="rgb(21, 128, 61)" From="s_u32_interact" Id="c_ext_054" MetaModelElement="m_ext_053" Model="m_ext_053" Name="«extend»" RequestResetCaption="false" Selectable="true" ShowCondition="0" ShowConnectorName="0" To="s_u32_noti">
+          <ElementFont Color="rgb(21, 128, 61)" Name="Arial" Size="10" Style="2"/>
+          <Line Cap="0" Color="rgb(21, 128, 61)" Transparency="0" Weight="1.3"><Stroke/></Line>
+          <Caption Height="16" Side="None" Visible="true" Width="60" X="665" Y="1124"/>
+          <Points><Point X="620.0" Y="1120.0"/><Point X="775.0" Y="1148.0"/></Points>
+        </Extend>
+      </Connectors>
+    </UseCaseDiagram>
+  </Diagrams>
+</Project>

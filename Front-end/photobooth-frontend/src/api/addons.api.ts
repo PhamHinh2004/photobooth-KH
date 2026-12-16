@@ -1,15 +1,24 @@
 import axiosInstance from './axios'
 
-export type AddonCategory = 'equipment' | 'design' | 'props' | 'digital' | 'premium'
+export type AddonCategory =
+  | 'equipment'
+  | 'design'
+  | 'props'
+  | 'digital'
+  | 'premium'
+  | 'base_pricing'
+  | 'travel_fee'
 
 export interface AddonItem {
   id: string
+  code?: string | null
   name: string
   description: string | null
   price: number
   category: AddonCategory | string
   tag: string | null
   icon_url: string | null
+  metadata?: Record<string, any> | null
   is_active: boolean
   is_free: boolean
   sort_order: number
@@ -18,12 +27,14 @@ export interface AddonItem {
 }
 
 export interface CreateAddonPayload {
+  code?: string
   name: string
   description?: string
   price?: number
   category?: AddonCategory | string
   tag?: string
   icon_url?: string
+  metadata?: Record<string, any>
   is_active?: boolean
   is_free?: boolean
   sort_order?: number

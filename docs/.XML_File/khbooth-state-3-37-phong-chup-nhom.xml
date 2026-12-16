@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_State_3_37_PhongChupNhom" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <Package Abstract="false" Id="pkg_sd_337" Leaf="false" Name="Hinh 3-37 - Bieu do trang thai Phong chup nhom" QualityScore="-1" Root="false" UserIDLastNumericValue="0" Visibility="public">
+      <ModelChildren>
+        <InitialPseudoState Id="m_init" Name="Khởi tạo" QualityScore="-1" UserIDLastNumericValue="0"/>
+        <State2 Id="m_setup" Name="Thiết lập phòng (SETUP)&#xa;entry / Tạo phòng, sinh room_code, Host = JOINED&#xa;do / Chọn Frame, đặt lobby_expires_at, chờ READY" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_setup_en" Name="Tạo phòng, sinh room_code, Host = JOINED" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_setup_do" Name="Chọn Frame, đặt hạn chờ lobby_expires_at" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_waiting" Name="Chờ vào Studio (WAITING)&#xa;entry / Chủ phòng gọi open-studio&#xa;do / Phát room:studio_opened &amp; cấp token LiveKit" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_waiting_en" Name="Chủ phòng gọi open-studio (tất cả READY)" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_waiting_do" Name="Phát room:studio_opened &amp; cấp token LiveKit WebRTC" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_countdown" Name="Đếm ngược lượt chụp (COUNTDOWN)&#xa;entry / Khởi tạo bộ đếm lượt i (in-memory)&#xa;do / Đồng bộ room:countdown_started tới thành viên" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_countdown_en" Name="Khởi tạo bộ đếm lượt i trong bộ nhớ Backend" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_countdown_do" Name="Đồng bộ room:countdown_started tới thành viên" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_capturing" Name="Đang chụp lượt i / N (CAPTURING)&#xa;entry / Phát lệnh đồng bộ room:capture_trigger&#xa;do / Thành viên gửi ảnh tạm lưu trên Redis" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_capturing_en" Name="Phát lệnh chụp đồng bộ room:capture_trigger" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_capturing_do" Name="Thành viên gửi ảnh tạm lưu trên Redis" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_postprod" Name="Hậu kỳ — Khai báo Enum (POST_PRODUCTION)&#xa;note / Có khai báo trong enum RoomStatus&#xa;thực tế / Luồng chính dùng SharedDocument (Redis)" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_postprod_en" Name="Khai báo trong enum RoomStatus (chưa chuyển trực tiếp)" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_postprod_do" Name="Hậu kỳ thực tế xử lý qua SharedDocumentStatus trên Redis" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_shared_edit" Name="Chỉnh sửa cộng tác (SharedDocument: EDITING)&#xa;entry / Đủ N lượt chụp (room:all_captured)&#xa;do / Đồng bộ thao tác sticker/text trên Redis" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_shared_edit_en" Name="Hoàn tất đủ N lượt chụp (room:all_captured)" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_shared_edit_do" Name="Đồng bộ thao tác chỉnh sửa cộng tác qua Socket.IO &amp; Redis" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_completed" Name="Hoàn tất phiên chụp (COMPLETED)&#xa;entry / Chủ phòng chốt lưu (finalize / finalize-photo)&#xa;do / Lưu ảnh ghép, GIF, SessionResult lên R2 &amp; DB" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_completed_en" Name="Chủ phòng chốt lưu kết quả (finalize / finalize-photo)" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_completed_do" Name="Lưu ảnh ghép, ảnh gốc, GIF và SessionResult lên R2 &amp; DB" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <State2 Id="m_expired" Name="Hết hạn / Đóng phòng (EXPIRED)&#xa;entry / Quá hạn lobby_expires_at hoặc dọn dữ liệu&#xa;do / Phát room:expired, đóng voice LiveKit (thay CLOSED)" QualityScore="-1" UserIDLastNumericValue="0">
+          <Entry><Activity Id="m_expired_en" Name="Quá hạn lobby_expires_at hoặc hết hạn lưu dữ liệu" QualityScore="-1" UserIDLastNumericValue="0"/></Entry>
+          <DoActivity><Activity Id="m_expired_do" Name="Phát room:expired, đóng voice LiveKit (không có CLOSED riêng)" QualityScore="-1" UserIDLastNumericValue="0"/></DoActivity>
+        </State2>
+        <FinalState2 Id="m_fin_exp" Name="Kết thúc" QualityScore="-1" UserIDLastNumericValue="0"/>
+        <FinalState2 Id="m_fin_ok" Name="Kết thúc" QualityScore="-1" UserIDLastNumericValue="0"/>
+      </ModelChildren>
+    </Package>
+    <ModelRelationshipContainer Id="rc_tr_st37" Name="Transition2" QualityScore="-1" UserIDLastNumericValue="0"><ModelChildren>
+        <Transition2 From="m_init" Id="m_r0" Kind="0" Name="Tạo phòng&#xa;(Chủ phòng)" QualityScore="-1" To="m_setup" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_setup" Id="m_r1" Kind="0" Name="open-studio [tất cả READY]&#xa;(Chủ phòng)" QualityScore="-1" To="m_waiting" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_waiting" Id="m_r2" Kind="0" Name="start-countdown [đủ READY]&#xa;(Chủ phòng)" QualityScore="-1" To="m_countdown" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_setup" Id="m_r2b" Kind="0" Name="start-countdown trực tiếp [tất cả READY] (Chủ phòng)" QualityScore="-1" To="m_countdown" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_countdown" Id="m_r3" Kind="0" Name="Hết đếm ngược / emit room:capture_trigger&#xa;(Hệ thống)" QualityScore="-1" To="m_capturing" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_capturing" Id="m_r4" Kind="0" Name="Còn lượt [i &lt; N] / emit room:break_started&#xa;→ lượt i+1 (Hệ thống)" QualityScore="-1" To="m_countdown" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_capturing" Id="m_r5" Kind="0" Name="Đủ N lượt [i == N] / emit room:all_captured&#xa;(Hệ thống / Chủ phòng)" QualityScore="-1" To="m_shared_edit" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_shared_edit" Id="m_r5b" Kind="0" Name="Thao tác chỉnh sửa [chưa hết editEndsAt] / emit room:shared_edit_op (Thành viên)" QualityScore="-1" To="m_shared_edit" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_shared_edit" Id="m_r6" Kind="0" Name="finalize / chốt lưu&#xa;(Chủ phòng)" QualityScore="-1" To="m_completed" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_capturing" Id="m_r6b" Kind="0" Name="finalize-photo trực tiếp&#xa;[không dùng Shared Edit] (Chủ phòng)" QualityScore="-1" To="m_completed" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_setup" Id="m_r7" Kind="0" Name="Quá hạn lobby_expires_at&#xa;/ emit room:expired (Hệ thống)" QualityScore="-1" To="m_expired" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_waiting" Id="m_r8" Kind="0" Name="Quá hạn lobby_expires_at / dọn phòng&#xa;/ đóng voice LiveKit (Hệ thống)" QualityScore="-1" To="m_expired" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_expired" Id="m_rf1" Kind="0" Name="" QualityScore="-1" To="m_fin_exp" UserIDLastNumericValue="0"/>
+        <Transition2 From="m_completed" Id="m_rf2" Kind="0" Name="" QualityScore="-1" To="m_fin_ok" UserIDLastNumericValue="0"/>
+    </ModelChildren></ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <StateDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="sd_337" Name="Hinh 3-37 - Bieu do trang thai Phong chup nhom" ProtocolStateMachine="false" QualityScore="-1" ShowConnectorName="0" ShowStereotypes="true">
+      <Shapes>
+        <InitialPseudoState Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="26" Id="s_init" MetaModelElement="m_init" Model="m_init" Name="Khởi tạo" RequestResetCaption="false" Selectable="true" Width="26" X="45" Y="227" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="76" X="20" Y="257"/>
+        </InitialPseudoState>
+        <State2 Background="rgb(219, 234, 254)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_setup" MetaModelElement="m_setup" Model="m_setup" Name="Thiết lập phòng (SETUP)&#xa;entry / Tạo phòng, sinh room_code, Host = JOINED&#xa;do / Chọn Frame, đặt lobby_expires_at, chờ READY" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="335" X="215" Y="175" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(37, 99, 235)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="323" X="221" Y="181"/>
+          <FillColor Color="rgb(219, 234, 254)" Color2="rgb(191, 219, 254)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(224, 242, 254)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_waiting" MetaModelElement="m_waiting" Model="m_waiting" Name="Chờ vào Studio (WAITING)&#xa;entry / Chủ phòng gọi open-studio&#xa;do / Phát room:studio_opened &amp; cấp token LiveKit" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="335" X="725" Y="175" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="323" X="731" Y="181"/>
+          <FillColor Color="rgb(224, 242, 254)" Color2="rgb(186, 230, 253)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(254, 249, 195)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_countdown" MetaModelElement="m_countdown" Model="m_countdown" Name="Đếm ngược lượt chụp (COUNTDOWN)&#xa;entry / Khởi tạo bộ đếm lượt i (in-memory)&#xa;do / Đồng bộ room:countdown_started tới thành viên" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="345" X="1245" Y="175" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="333" X="1251" Y="181"/>
+          <FillColor Color="rgb(254, 249, 195)" Color2="rgb(254, 240, 138)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(255, 237, 213)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_capturing" MetaModelElement="m_capturing" Model="m_capturing" Name="Đang chụp lượt i / N (CAPTURING)&#xa;entry / Phát lệnh đồng bộ room:capture_trigger&#xa;do / Thành viên gửi ảnh tạm lưu trên Redis" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="345" X="1245" Y="430" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="333" X="1251" Y="436"/>
+          <FillColor Color="rgb(255, 237, 213)" Color2="rgb(254, 215, 170)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(241, 245, 249)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_postprod" MetaModelElement="m_postprod" Model="m_postprod" Name="Hậu kỳ — Khai báo Enum (POST_PRODUCTION)&#xa;note / Có khai báo trong enum RoomStatus&#xa;thực tế / Luồng chính dùng SharedDocument (Redis)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="355" X="655" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(100, 116, 139)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="343" X="661" Y="721"/>
+          <FillColor Color="rgb(241, 245, 249)" Color2="rgb(226, 232, 240)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(204, 251, 241)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_shared_edit" MetaModelElement="m_shared_edit" Model="m_shared_edit" Name="Chỉnh sửa cộng tác (SharedDocument: EDITING)&#xa;entry / Đủ N lượt chụp (room:all_captured)&#xa;do / Đồng bộ thao tác sticker/text trên Redis" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="365" X="1070" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="353" X="1076" Y="721"/>
+          <FillColor Color="rgb(204, 251, 241)" Color2="rgb(153, 246, 228)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(220, 252, 231)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_completed" MetaModelElement="m_completed" Model="m_completed" Name="Hoàn tất phiên chụp (COMPLETED)&#xa;entry / Chủ phòng chốt lưu (finalize / finalize-photo)&#xa;do / Lưu ảnh ghép, GIF, SessionResult lên R2 &amp; DB" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="355" X="1615" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="343" X="1621" Y="721"/>
+          <FillColor Color="rgb(220, 252, 231)" Color2="rgb(187, 247, 208)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <State2 Background="rgb(254, 226, 226)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="118" Id="s_expired" MetaModelElement="m_expired" Model="m_expired" Name="Hết hạn / Đóng phòng (EXPIRED)&#xa;entry / Quá hạn lobby_expires_at hoặc dọn dữ liệu&#xa;do / Phát room:expired, đóng voice LiveKit (thay CLOSED)" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="350" X="215" Y="495" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.5"><Stroke/></Line>
+          <Caption Height="108" Side="InsideNorth" Visible="true" Width="338" X="221" Y="501"/>
+          <FillColor Color="rgb(254, 226, 226)" Color2="rgb(254, 202, 202)" Style="1" Transparency="0" Type="2"/>
+        </State2>
+        <FinalState2 Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="28" Id="s_fin_exp" MetaModelElement="m_fin_exp" Model="m_fin_exp" Name="Kết thúc" RequestResetCaption="false" Selectable="true" Width="28" X="376" Y="715" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="80" X="350" Y="747"/>
+        </FinalState2>
+        <FinalState2 Background="rgb(15, 23, 42)" ConnectToPoint="true" Foreground="rgb(15, 23, 42)" Height="28" Id="s_fin_ok" MetaModelElement="m_fin_ok" Model="m_fin_ok" Name="Kết thúc" RequestResetCaption="false" Selectable="true" Width="28" X="1778" Y="935" ZOrder="-1">
+          <ElementFont Color="rgb(15, 23, 42)" Name="Arial" Size="11" Style="1"/>
+          <Caption Height="18" Side="South" Visible="true" Width="80" X="1752" Y="967"/>
+        </FinalState2>
+      </Shapes>
+      <Connectors>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_init" Id="c_r0" MetaModelElement="m_r0" Model="m_r0" Name="Tạo phòng&#xa;(Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_setup">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="115" X="86" Y="200"/>
+          <Points><Point X="71.0" Y="240.0"/><Point X="215.0" Y="240.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(2, 132, 199)" From="s_setup" Id="c_r1" MetaModelElement="m_r1" Model="m_r1" Name="open-studio [tất cả READY]&#xa;(Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_waiting">
+          <ElementFont Color="rgb(2, 132, 199)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(2, 132, 199)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="166" X="556" Y="192"/>
+          <Points><Point X="550.0" Y="234.0"/><Point X="725.0" Y="234.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(202, 138, 4)" From="s_waiting" Id="c_r2" MetaModelElement="m_r2" Model="m_r2" Name="start-countdown [đủ READY]&#xa;(Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_countdown">
+          <ElementFont Color="rgb(202, 138, 4)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="176" X="1064" Y="192"/>
+          <Points><Point X="1060.0" Y="234.0"/><Point X="1245.0" Y="234.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(202, 138, 4)" From="s_setup" Id="c_r2b" MetaModelElement="m_r2b" Model="m_r2b" Name="start-countdown trực tiếp [tất cả READY] (Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_countdown">
+          <ElementFont Color="rgb(202, 138, 4)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="24" Side="None" Visible="true" Width="360" X="720" Y="66"/>
+          <Points><Point X="382.0" Y="175.0"/><Point X="382.0" Y="95.0"/><Point X="1417.0" Y="95.0"/><Point X="1417.0" Y="175.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(234, 88, 12)" From="s_countdown" Id="c_r3" MetaModelElement="m_r3" Model="m_r3" Name="Hết đếm ngược / emit room:capture_trigger&#xa;(Hệ thống)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_capturing">
+          <ElementFont Color="rgb(234, 88, 12)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(234, 88, 12)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="272" X="1095" Y="344"/>
+          <Points><Point X="1375.0" Y="293.0"/><Point X="1375.0" Y="430.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(202, 138, 4)" From="s_capturing" Id="c_r4" MetaModelElement="m_r4" Model="m_r4" Name="Còn lượt [i &lt; N] / emit room:break_started&#xa;→ lượt i+1 (Hệ thống)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_countdown">
+          <ElementFont Color="rgb(202, 138, 4)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(202, 138, 4)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="265" X="1725" Y="334"/>
+          <Points><Point X="1590.0" Y="470.0"/><Point X="1715.0" Y="470.0"/><Point X="1715.0" Y="234.0"/><Point X="1590.0" Y="234.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_capturing" Id="c_r5" MetaModelElement="m_r5" Model="m_r5" Name="Đủ N lượt [i == N] / emit room:all_captured&#xa;(Hệ thống / Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_shared_edit">
+          <ElementFont Color="rgb(13, 148, 136)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="272" X="1070" Y="612"/>
+          <Points><Point X="1350.0" Y="548.0"/><Point X="1350.0" Y="715.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(13, 148, 136)" From="s_shared_edit" Id="c_r5b" MetaModelElement="m_r5b" Model="m_r5b" Name="Thao tác chỉnh sửa [chưa hết editEndsAt] / emit room:shared_edit_op (Thành viên)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_shared_edit">
+          <ElementFont Color="rgb(13, 148, 136)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(13, 148, 136)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="24" Side="None" Visible="true" Width="520" X="995" Y="912"/>
+          <Points><Point X="1180.0" Y="833.0"/><Point X="1180.0" Y="905.0"/><Point X="1330.0" Y="905.0"/><Point X="1330.0" Y="833.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(22, 163, 74)" From="s_shared_edit" Id="c_r6" MetaModelElement="m_r6" Model="m_r6" Name="finalize / chốt lưu&#xa;(Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_completed">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="34" Side="None" Visible="true" Width="160" X="1445" Y="732"/>
+          <Points><Point X="1435.0" Y="774.0"/><Point X="1615.0" Y="774.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(22, 163, 74)" From="s_capturing" Id="c_r6b" MetaModelElement="m_r6b" Model="m_r6b" Name="finalize-photo trực tiếp&#xa;[không dùng Shared Edit] (Chủ phòng)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_completed">
+          <ElementFont Color="rgb(22, 163, 74)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(22, 163, 74)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="245" X="1615" Y="588"/>
+          <Points><Point X="1590.0" Y="515.0"/><Point X="1792.0" Y="515.0"/><Point X="1792.0" Y="715.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(220, 38, 38)" From="s_setup" Id="c_r7" MetaModelElement="m_r7" Model="m_r7" Name="Quá hạn lobby_expires_at&#xa;/ emit room:expired (Hệ thống)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_expired">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="230" X="100" Y="374"/>
+          <Points><Point X="340.0" Y="293.0"/><Point X="340.0" Y="495.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(220, 38, 38)" From="s_waiting" Id="c_r8" MetaModelElement="m_r8" Model="m_r8" Name="Quá hạn lobby_expires_at / dọn phòng&#xa;/ đóng voice LiveKit (Hệ thống)" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_expired">
+          <ElementFont Color="rgb(220, 38, 38)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(220, 38, 38)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="265" X="605" Y="510"/>
+          <Points><Point X="892.0" Y="293.0"/><Point X="892.0" Y="554.0"/><Point X="565.0" Y="554.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_expired" Id="c_rf1" MetaModelElement="m_rf1" Model="m_rf1" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_exp">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="390.0" Y="613.0"/><Point X="390.0" Y="715.0"/></Points>
+        </Transition2>
+        <Transition2 ConnectorStyle="Oblique" Foreground="rgb(30, 41, 59)" From="s_completed" Id="c_rf2" MetaModelElement="m_rf2" Model="m_rf2" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_fin_ok">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(30, 41, 59)" Transparency="0" Weight="1.4"><Stroke/></Line>
+          <Caption Height="0" Side="None" Visible="false" Width="0" X="0" Y="0"/>
+          <Points><Point X="1792.0" Y="833.0"/><Point X="1792.0" Y="935.0"/></Points>
+        </Transition2>
+      </Connectors>
+    </StateDiagram>
+  </Diagrams>
+</Project>

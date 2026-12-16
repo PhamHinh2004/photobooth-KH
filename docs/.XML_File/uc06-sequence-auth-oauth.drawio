@@ -1,0 +1,328 @@
+<mxfile host="app.diagrams.net" modified="2026-12-03T00:45:00.000Z" agent="MSW Agent" version="24.7.17" type="device">
+  <diagram id="uc06-seq-bce" name="Sequence UC-06: Đăng ký OTP, Đăng nhập &amp; OAuth (UML BCE)">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1530" pageHeight="1678" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="BIỂU ĐỒ TUẦN TỰ CHI TIẾT (UML BCE) — UC-06: ĐĂNG KÝ (EMAIL/OTP), ĐĂNG NHẬP &amp; XÁC THỰC OAUTH 2.0" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=15;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="30" y="14" width="1470" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="line-user" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#1d4ed8;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="178" as="sourcePoint" />
+            <mxPoint x="105" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-ui" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#15803d;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="360" y="178" as="sourcePoint" />
+            <mxPoint x="360" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-asvc" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#ca8a04;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="615" y="178" as="sourcePoint" />
+            <mxPoint x="615" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-mail" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#ca8a04;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="870" y="178" as="sourcePoint" />
+            <mxPoint x="870" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-db" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#0284c7;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1125" y="178" as="sourcePoint" />
+            <mxPoint x="1125" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="line-oauth" value="" style="endArrow=none;dashed=1;dashPattern=6 6;html=1;strokeColor=#475569;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1380" y="178" as="sourcePoint" />
+            <mxPoint x="1380" y="1566" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="lf-user" value="Khách truy cập /&#xa;Khách hàng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;outlineConnect=0;fillColor=#dbeafe;strokeColor=#1d4ed8;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#1e3a8a;" vertex="1" parent="1">
+          <mxGeometry x="88" y="66" width="34" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-ui" value=":AuthUI&#xa;(Login / Register / OTP)" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#14532d;" vertex="1" parent="1">
+          <mxGeometry x="321" y="66" width="78" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-asvc" value=":AuthService&#xa;(Passport / JWT)" style="shape=umlControl;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#713f12;" vertex="1" parent="1">
+          <mxGeometry x="583" y="66" width="64" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-mail" value=":MailService&#xa;(Gửi mã OTP)" style="shape=umlControl;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#713f12;" vertex="1" parent="1">
+          <mxGeometry x="838" y="66" width="64" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-db" value=":Account &amp; OTP&#xa;(PostgreSQL)" style="shape=umlEntity;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#0c4a6e;" vertex="1" parent="1">
+          <mxGeometry x="1093" y="66" width="64" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="lf-oauth" value=":Google / Facebook&#xa;OAuth 2.0" style="shape=umlBoundary;whiteSpace=wrap;html=1;verticalLabelPosition=bottom;verticalAlign=top;align=center;labelPosition=center;fillColor=#f1f5f9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="1341" y="66" width="78" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=54;height=22;fillColor=none;strokeColor=#059669;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#059669;" vertex="1" parent="1">
+          <mxGeometry x="298" y="814" width="889" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0-g" value="[Thông tin đúng &amp; isActive = true]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#059669;" vertex="1" parent="1">
+          <mxGeometry x="358" y="815" width="819" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-0-d-0" value="" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#059669;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="298" y="894" as="sourcePoint" />
+            <mxPoint x="1187" y="894" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-0-dg-0" value="[Sai mật khẩu hoặc tài khoản bị khóa (isActive = false)]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#059669;" vertex="1" parent="1">
+          <mxGeometry x="308" y="896" width="869" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=54;height=22;fillColor=none;strokeColor=#7c3aed;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#7c3aed;" vertex="1" parent="1">
+          <mxGeometry x="298" y="1106" width="1144" height="298" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1-g" value="[Người dùng chấp nhận cấp quyền]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#7c3aed;" vertex="1" parent="1">
+          <mxGeometry x="358" y="1107" width="1074" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-1-d-0" value="" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#7c3aed;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="298" y="1324" as="sourcePoint" />
+            <mxPoint x="1442" y="1324" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-1-dg-0" value="[Người dùng hủy xác thực OAuth]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#7c3aed;" vertex="1" parent="1">
+          <mxGeometry x="308" y="1326" width="1124" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-2" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=54;height=22;fillColor=none;strokeColor=#0284c7;strokeWidth=1.5;fontStyle=1;fontSize=11;fontColor=#0284c7;" vertex="1" parent="1">
+          <mxGeometry x="43" y="204" width="1399" height="1222" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-2-g" value="[Nhánh 1: Đăng ký tài khoản mới bằng Email &amp; OTP]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#0284c7;" vertex="1" parent="1">
+          <mxGeometry x="103" y="205" width="1329" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-2-d-0" value="" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#0284c7;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="43" y="652" as="sourcePoint" />
+            <mxPoint x="1442" y="652" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-2-dg-0" value="[Nhánh 2: Đăng nhập bằng Email &amp; Mật khẩu]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#0284c7;" vertex="1" parent="1">
+          <mxGeometry x="53" y="654" width="1379" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="frm-2-d-1" value="" style="endArrow=none;dashed=1;dashPattern=6 4;html=1;strokeColor=#0284c7;strokeWidth=1.2;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="43" y="990" as="sourcePoint" />
+            <mxPoint x="1442" y="990" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="frm-2-dg-1" value="[Nhánh 3: Đăng nhập qua Google / Facebook OAuth 2.0]" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#0284c7;" vertex="1" parent="1">
+          <mxGeometry x="53" y="992" width="1379" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="act-1" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="354" y="240" width="12" height="1274" as="geometry" />
+        </mxCell>
+        <mxCell id="act-2" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="609" y="286" width="12" height="1228" as="geometry" />
+        </mxCell>
+        <mxCell id="act-3" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1119" y="332" width="12" height="926" as="geometry" />
+        </mxCell>
+        <mxCell id="act-4" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="864" y="378" width="12" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="act-5" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="1374" y="1066" width="12" height="312" as="geometry" />
+        </mxCell>
+        <mxCell id="m-1" value="1a. Nhập Email, Mật khẩu, Họ tên &amp; nhấn Đăng ký" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="250" as="sourcePoint" />
+            <mxPoint x="354" y="250" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-2" value="2a. POST /auth/register (email, password, fullName)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="296" as="sourcePoint" />
+            <mxPoint x="609" y="296" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-3" value="3a. Kiểm tra trùng Email &amp; lưu RegistrationOtp (có thời hạn)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="342" as="sourcePoint" />
+            <mxPoint x="1119" y="342" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-4" value="4a. Gửi email mã xác thực 6 số OTP" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="388" as="sourcePoint" />
+            <mxPoint x="864" y="388" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-5" value="5a. 200 OK { requiresOtp: true }" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="434" as="sourcePoint" />
+            <mxPoint x="366" y="434" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-6" value="6a. Nhập mã OTP &amp; gửi xác nhận" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="480" as="sourcePoint" />
+            <mxPoint x="354" y="480" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-7" value="7a. POST /auth/verify-registration-otp (email, otp)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="526" as="sourcePoint" />
+            <mxPoint x="609" y="526" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-8" value="8a. Đối chiếu OTP, băm bcrypt mật khẩu, tạo Account &amp; Customer" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="572" as="sourcePoint" />
+            <mxPoint x="1119" y="572" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-9" value="9a. 201 Created { accessToken (JWT), user }" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="618" as="sourcePoint" />
+            <mxPoint x="366" y="618" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-10" value="1b. Nhập Email &amp; Mật khẩu" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="692" as="sourcePoint" />
+            <mxPoint x="354" y="692" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-11" value="2b. POST /auth/login (email, password)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="738" as="sourcePoint" />
+            <mxPoint x="609" y="738" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-12" value="3b. findByEmail() &amp; so sánh bcrypt + kiểm tra isActive" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="784" as="sourcePoint" />
+            <mxPoint x="1119" y="784" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-13" value="4b1. 200 OK { accessToken (JWT), role, user }" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="860" as="sourcePoint" />
+            <mxPoint x="366" y="860" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-14" value="4b2. 401 Unauthorized — Từ chối đăng nhập" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeWidth=1.3;strokeColor=#dc2626;fontColor=#dc2626;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="934" as="sourcePoint" />
+            <mxPoint x="366" y="934" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-15" value="1c. Chọn &apos;Đăng nhập bằng Google / Facebook&apos;" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="105" y="1030" as="sourcePoint" />
+            <mxPoint x="354" y="1030" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-16" value="2c. Chuyển hướng GET /auth/google hoặc /auth/facebook" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="1076" as="sourcePoint" />
+            <mxPoint x="1374" y="1076" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-17" value="3c1. Callback /auth/{provider}/callback (Authorization Code)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1374" y="1152" as="sourcePoint" />
+            <mxPoint x="621" y="1152" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-18" value="4c1. Đổi Code lấy hồ sơ (Email, Tên, Avatar)" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="1198" as="sourcePoint" />
+            <mxPoint x="1374" y="1198" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-19" value="5c1. Tìm hoặc tạo/liên kết Account + kiểm tra isActive" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="1244" as="sourcePoint" />
+            <mxPoint x="1119" y="1244" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-20" value="6c1. Cấp JWT &amp; redirect về Frontend kèm phiên đăng nhập" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="1290" as="sourcePoint" />
+            <mxPoint x="366" y="1290" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-21" value="3c2. Redirect về trang Login kèm thông báo hủy" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeWidth=1.3;strokeColor=#dc2626;fontColor=#dc2626;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1374" y="1364" as="sourcePoint" />
+            <mxPoint x="366" y="1364" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-22" value="10. Lưu JWT, gọi GET /auth/me xác thực phiên" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#1e293b;fontColor=#1e293b;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="366" y="1454" as="sourcePoint" />
+            <mxPoint x="609" y="1454" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m-23" value="11. 200 OK { profile, role } → Chuyển vào trang chủ / Admin" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;rounded=0;fontSize=11;spacingBottom=2;strokeColor=#475569;fontColor=#475569;labelBackgroundColor=#ffffff;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="609" y="1500" as="sourcePoint" />
+            <mxPoint x="366" y="1500" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg-box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#94a3b8;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1586" width="1470" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-title" value="CHÚ GIẢI UML BCE:" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=11;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="46" y="1603" width="130" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-a" value="" style="shape=umlActor;html=1;outlineConnect=0;fillColor=#dbeafe;strokeColor=#1d4ed8;" vertex="1" parent="1">
+          <mxGeometry x="185" y="1598" width="18" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-al" value="Actor" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="210" y="1603" width="50" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-b" value="" style="shape=umlBoundary;html=1;fillColor=#dcfce7;strokeColor=#15803d;" vertex="1" parent="1">
+          <mxGeometry x="268" y="1600" width="38" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-bl" value="Boundary (UI/API)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="312" y="1603" width="115" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-c" value="" style="shape=umlControl;html=1;fillColor=#fef9c3;strokeColor=#ca8a04;" vertex="1" parent="1">
+          <mxGeometry x="432" y="1600" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-cl" value="Control (Service)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="470" y="1603" width="110" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-e" value="" style="shape=umlEntity;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;" vertex="1" parent="1">
+          <mxGeometry x="586" y="1600" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-el" value="Entity (DB/R2/Redis)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="624" y="1603" width="130" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-act" value="" style="rounded=0;fillColor=#fef9c3;strokeColor=#ca8a04;" vertex="1" parent="1">
+          <mxGeometry x="760" y="1600" width="12" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-actl" value="Activation" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="778" y="1603" width="68" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-ms" value="Gọi đồng bộ" style="html=1;verticalAlign=bottom;endArrow=block;endFill=1;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="855" y="1620" as="sourcePoint" />
+            <mxPoint x="955" y="1620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg-mr" value="Trả về" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;dashed=1;dashPattern=6 4;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="975" y="1620" as="sourcePoint" />
+            <mxPoint x="1065" y="1620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="leg-ma" value="Bất đồng bộ / WS" style="html=1;verticalAlign=bottom;endArrow=open;endFill=0;strokeColor=#7c3aed;fontColor=#7c3aed;fontSize=10;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1085" y="1620" as="sourcePoint" />
+            <mxPoint x="1195" y="1620" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,204 @@
+<mxfile host="app.diagrams.net" modified="2026-12-05T09:52:00.000Z" agent="MSW Agent" version="24.7.17" type="device">
+  <diagram id="khbooth-state-3-14" name="State 3-14: Phòng chụp nhóm (RoomStatus)">
+    <mxGraphModel dx="2100" dy="1280" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1980" pageHeight="1255" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="BIỂU ĐỒ TRẠNG THÁI (UML STATE MACHINE) — VÒNG ĐỜI PHÒNG CHỤP NHÓM ĐỒNG BỘ (ROOMSTATUS)" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=19;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="30" y="16" width="1920" height="34" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="RoomStatus (DB): setup, waiting, countdown, capturing, post_production, completed, expired  |  Redis: ảnh tạm, chính sách chỉnh sửa &amp; media  |  Bộ đếm lượt: bộ nhớ Backend" style="text;html=1;align=center;verticalAlign=middle;fontSize=12;fontColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="30" y="52" width="1920" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-lobby" value="Giai đoạn 1: Phòng chờ &amp; Sẵn sàng (Lobby — lobby_expires_at)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=13;fillColor=#eff6ff;strokeColor=#3b82f6;strokeWidth=1.8;dashed=1;dashPattern=6 4;spacingLeft=14;spacingTop=10;fontColor=#1d4ed8;" vertex="1" parent="1">
+          <mxGeometry x="180" y="158" width="820" height="232" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-capture" value="Giai đoạn 2: Đồng bộ chụp nhiều lượt (Socket.IO + LiveKit WebRTC + Redis)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=13;fillColor=#f5f3ff;strokeColor=#7c3aed;strokeWidth=1.8;dashed=1;dashPattern=6 4;spacingLeft=14;spacingTop=10;fontColor=#5b21b6;" vertex="1" parent="1">
+          <mxGeometry x="1150" y="158" width="795" height="476" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-post" value="Giai đoạn 3: Hậu kỳ &amp; Chỉnh sửa cộng tác (SharedDocumentStatus + Redis)" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fontStyle=1;fontSize=13;fillColor=#f0fdfa;strokeColor=#0d9488;strokeWidth=1.8;dashed=1;dashPattern=6 4;spacingLeft=14;spacingTop=10;fontColor=#115e59;" vertex="1" parent="1">
+          <mxGeometry x="640" y="710" width="790" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="st-init" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="50" y="272" width="30" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="st-init-lbl" value="Khởi tạo" style="text;html=1;align=center;verticalAlign=top;fontSize=11.5;fontStyle=1;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="25" y="305" width="80" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="st-setup" value="&lt;div style=&quot;border-bottom:1.5px solid #2563eb;background:#dbeafe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#1e3a8a;&quot;&gt;Thiết lập phòng&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.SETUP — setup)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Tạo phòng, sinh &lt;code&gt;room_code&lt;/code&gt;, Host = JOINED&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Chọn Frame, đặt hạn chờ &lt;code&gt;lobby_expires_at&lt;/code&gt;&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Thành viên tham gia (&lt;code&gt;JOINED → READY&lt;/code&gt;)&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#2563eb;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="210" y="210" width="300" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="st-waiting" value="&lt;div style=&quot;border-bottom:1.5px solid #0284c7;background:#e0f2fe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#0c4a6e;&quot;&gt;Chờ vào Studio&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.WAITING — waiting)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Chủ phòng gọi &lt;code&gt;open-studio&lt;/code&gt;&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Phát &lt;code&gt;room:studio_opened&lt;/code&gt; &amp;amp; cấp token LiveKit&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Thành viên bật camera / voice chờ đếm ngược&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#0284c7;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="680" y="210" width="290" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="st-countdown" value="&lt;div style=&quot;border-bottom:1.5px solid #7c3aed;background:#ede9fe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#4c1d95;&quot;&gt;Đếm ngược lượt chụp&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.COUNTDOWN — countdown)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Khởi tạo bộ đếm lượt &lt;code&gt;i&lt;/code&gt; trong bộ nhớ Backend&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Đồng bộ &lt;code&gt;room:countdown_started&lt;/code&gt; qua Socket.IO&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Thành viên căn góc trên luồng LiveKit WebRTC&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#7c3aed;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="210" width="315" height="154" as="geometry" />
+        </mxCell>
+        <mxCell id="st-capturing" value="&lt;div style=&quot;border-bottom:1.5px solid #6d28d9;background:#ddd6fe;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#4c1d95;&quot;&gt;Đang chụp lượt i / N&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.CAPTURING — capturing)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Phát lệnh đồng bộ &lt;code&gt;room:capture_trigger&lt;/code&gt;&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Thành viên gửi ảnh tạm lưu Redis (&lt;code&gt;room:{code}:...&lt;/code&gt;)&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Chuyển &lt;code&gt;ParticipantStatus → CAPTURED&lt;/code&gt;&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#6d28d9;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1190" y="460" width="315" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="st-postprod" value="&lt;div style=&quot;border-bottom:1.5px solid #64748b;background:#e2e8f0;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#334155;&quot;&gt;Hậu kỳ (Khai báo Enum)&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.POST_PRODUCTION — post_production)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;note:&lt;/b&gt; Có khai báo trong &lt;code&gt;enum RoomStatus&lt;/code&gt;&lt;br/&gt;• &lt;b&gt;thực tế code:&lt;/b&gt; Không có lệnh chuyển sang trạng thái này trong luồng chính hiện tại&lt;br/&gt;• &lt;b&gt;thay thế:&lt;/b&gt; Hậu kỳ vận hành qua &lt;code&gt;SharedDocument&lt;/code&gt; + Redis&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f8fafc;strokeColor=#64748b;strokeWidth=1.8;dashed=1;dashPattern=6 4;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="670" y="765" width="320" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="st-shared-edit" value="&lt;div style=&quot;border-bottom:1.5px solid #0d9488;background:#ccfbf1;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#115e59;&quot;&gt;Chỉnh sửa cộng tác (Hậu kỳ)&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(SharedDocumentStatus.EDITING — Redis)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Đủ N lượt chụp (&lt;code&gt;room:all_captured&lt;/code&gt;)&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Lưu chính sách sửa &lt;code&gt;room:{code}:edit-policy&lt;/code&gt;&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Đồng bộ bộ lọc, sticker, vẽ tay theo &lt;code&gt;version&lt;/code&gt;&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ffffff;strokeColor=#0d9488;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="765" width="345" height="162" as="geometry" />
+        </mxCell>
+        <mxCell id="st-completed" value="&lt;div style=&quot;border-bottom:1.5px solid #16a34a;background:#dcfce7;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#14532d;&quot;&gt;Hoàn tất phiên chụp&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.COMPLETED — completed)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Chủ phòng chốt lưu (&lt;code&gt;finalize&lt;/code&gt; / &lt;code&gt;finalize-photo&lt;/code&gt;)&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Lưu ảnh ghép, ảnh gốc, GIF, video lên R2 &amp;amp; DB&lt;br/&gt;• &lt;b&gt;exit:&lt;/b&gt; Trạng thái kết thúc thành công (cho xuất Drive)&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#f0fdf4;strokeColor=#16a34a;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="1605" y="760" width="335" height="166" as="geometry" />
+        </mxCell>
+        <mxCell id="st-expired" value="&lt;div style=&quot;border-bottom:1.5px solid #e11d48;background:#ffe4e6;padding:6px 10px;border-radius:10px 10px 0 0;&quot;&gt;&lt;b style=&quot;font-size:13.5px;color:#881337;&quot;&gt;Hết hạn / Đóng phòng&lt;/b&gt;&lt;br/&gt;&lt;span style=&quot;font-size:11px;color:#475569;font-family:monospace;&quot;&gt;(RoomStatus.EXPIRED — expired)&lt;/span&gt;&lt;/div&gt;&lt;div style=&quot;padding:7px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.4;&quot;&gt;• &lt;b&gt;entry:&lt;/b&gt; Quá hạn &lt;code&gt;lobby_expires_at&lt;/code&gt; hoặc dọn dữ liệu&lt;br/&gt;• &lt;b&gt;do:&lt;/b&gt; Phát &lt;code&gt;room:expired&lt;/code&gt;, đóng voice LiveKit &amp;amp; xóa tạm Redis&lt;br/&gt;• &lt;b&gt;exit:&lt;/b&gt; Trạng thái cuối thay thế (code không có &lt;code&gt;CLOSED&lt;/code&gt; riêng)&lt;/div&gt;" style="rounded=1;arcSize=14;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#fff1f2;strokeColor=#e11d48;strokeWidth=1.8;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="210" y="520" width="310" height="144" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-exp" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="349" y="732" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-exp-inner" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="st-fin-exp">
+          <mxGeometry x="6" y="6" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-exp-lbl" value="Kết thúc" style="text;html=1;align=center;verticalAlign=top;fontSize=11.5;fontStyle=1;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="323" y="767" width="84" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1756" y="1012" width="32" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok-inner" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="st-fin-ok">
+          <mxGeometry x="6" y="6" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="st-fin-ok-lbl" value="Kết thúc" style="text;html=1;align=center;verticalAlign=top;fontSize=11.5;fontStyle=1;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="1047" width="84" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="note-room" value="&lt;div style=&quot;border-bottom:1.5px solid #d97706;background:#fef3c7;padding:6px 10px;border-radius:8px 8px 0 0;text-align:left;&quot;&gt;&lt;b style=&quot;font-size:12.5px;color:#78350f;&quot;&gt;Ghi chú kiến trúc &amp;amp; Ràng buộc thực tế (rooms.service.ts)&lt;/b&gt;&lt;/div&gt;&lt;div style=&quot;padding:8px 10px;text-align:left;font-size:11.5px;color:#1e293b;line-height:1.45;&quot;&gt;• &lt;b&gt;Luồng chính:&lt;/b&gt; &lt;code&gt;SETUP / WAITING → COUNTDOWN ↔ CAPTURING → COMPLETED&lt;/code&gt;.&lt;br/&gt;• &lt;b&gt;ParticipantStatus:&lt;/b&gt; &lt;code&gt;JOINED → READY → CAPTURED&lt;/code&gt; (hoặc &lt;code&gt;LEFT&lt;/code&gt; khi rời phòng).&lt;br/&gt;• &lt;b&gt;Phân tách lưu trữ:&lt;/b&gt; PostgreSQL giữ trạng thái &lt;code&gt;RoomStatus&lt;/code&gt;; &lt;b&gt;Redis&lt;/b&gt; lưu ảnh tạm (&lt;code&gt;room:{code}:{user}:{slot}&lt;/code&gt;), chính sách sửa &amp;amp; media; tiến trình đếm lượt nằm trong &lt;b&gt;bộ nhớ Backend&lt;/b&gt;.&lt;br/&gt;• &lt;b&gt;Không có trạng thái CLOSED riêng:&lt;/b&gt; Hệ thống dùng &lt;code&gt;EXPIRED&lt;/code&gt; khi lobby hết hạn / dọn dữ liệu và &lt;code&gt;COMPLETED&lt;/code&gt; khi hoàn tất.&lt;/div&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;verticalAlign=top;align=left;fillColor=#fffbeb;strokeColor=#d97706;strokeWidth=1.5;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="35" y="828" width="560" height="282" as="geometry" />
+        </mxCell>
+        <mxCell id="tr-0" value="Tạo phòng&#xa;(Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#1e293b;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-init" target="st-setup">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-24" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-1" value="open-studio&#xa;[tất cả READY]&#xa;(Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#1d4ed8;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-setup" target="st-waiting">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-2" value="start-countdown&#xa;[đủ người READY]&#xa;(Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#6d28d9;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-waiting" target="st-countdown">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-2b" value="start-countdown trực tiếp [tất cả READY] (Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#6d28d9;strokeWidth=1.8;dashed=1;dashPattern=6 4;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-setup" target="st-countdown">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="122" />
+              <mxPoint x="1348" y="122" />
+            </Array>
+            <mxPoint x="0" y="-16" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-3" value="Hết đếm ngược&#xa;/ emit room:capture_trigger&#xa;(Hệ thống)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#6d28d9;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.36;exitY=1;exitDx=0;exitDy=0;entryX=0.36;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-countdown" target="st-capturing">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-112" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-4" value="Còn lượt [i &lt; N]&#xa;/ emit room:break_started&#xa;→ lượt i+1 (Hệ thống)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#7c3aed;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-capturing" target="st-countdown">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1715" y="535" />
+              <mxPoint x="1715" y="287" />
+            </Array>
+            <mxPoint x="105" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-5" value="Đủ N lượt chụp [i == N]&#xa;/ emit room:all_captured&#xa;(Hệ thống / Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#0d9488;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.28;exitY=1;exitDx=0;exitDy=0;entryX=0.66;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-capturing" target="st-shared-edit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1278" y="665" />
+              <mxPoint x="1278" y="665" />
+            </Array>
+            <mxPoint x="-110" y="-4" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-5b" value="Thao tác chỉnh sửa [chưa hết editEndsAt]&#xa;/ emit room:shared_edit_op (Thành viên)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#0d9488;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.32;exitY=1;exitDx=0;exitDy=0;entryX=0.72;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-shared-edit" target="st-shared-edit">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1160" y="1005" />
+              <mxPoint x="1298" y="1005" />
+            </Array>
+            <mxPoint x="0" y="32" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-6" value="finalize&#xa;/ chốt lưu kết quả&#xa;(Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-shared-edit" target="st-completed">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="0" y="-30" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-6b" value="finalize-photo trực tiếp&#xa;[không dùng Shared Edit]&#xa;(Chủ phòng)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.82;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-capturing" target="st-completed">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1448" y="675" />
+              <mxPoint x="1772" y="675" />
+            </Array>
+            <mxPoint x="25" y="-28" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-7" value="Quá hạn lobby_expires_at&#xa;/ emit room:expired&#xa;(Hệ thống)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-setup" target="st-expired">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-108" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-8" value="Quá hạn lobby_expires_at / dọn phòng&#xa;/ đóng voice LiveKit (Hệ thống)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-waiting" target="st-expired">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="825" y="592" />
+            </Array>
+            <mxPoint x="-10" y="-24" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#be123c;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-expired" target="st-fin-exp">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="tr-f2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=open;endFill=0;endSize=11;strokeColor=#15803d;strokeWidth=1.8;fontSize=11.5;fontColor=#0f172a;labelBackgroundColor=#ffffff;labelBorderColor=#cbd5e1;spacing=4;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="st-completed" target="st-fin-ok">
+          <mxGeometry relative="1" as="geometry"></mxGeometry>
+        </mxCell>
+        <mxCell id="leg-box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#cbd5e1;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="30" y="1152" width="1920" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-title" value="CHÚ GIẢI UML STATE MACHINE:" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=12;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="50" y="1172" width="215" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-init" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="275" y="1176" width="20" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-init-t" value="Khởi tạo" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="303" y="1172" width="72" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-fin" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#ffffff;strokeColor=#0f172a;strokeWidth=1.8;" vertex="1" parent="1">
+          <mxGeometry x="385" y="1175" width="22" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-fin-i" value="" style="ellipse;whiteSpace=wrap;html=1;aspect=fixed;fillColor=#0f172a;strokeColor=#0f172a;" vertex="1" parent="leg-fin">
+          <mxGeometry x="5" y="5" width="12" height="12" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-fin-t" value="Kết thúc" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="415" y="1172" width="75" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-st" value="Trạng thái" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="500" y="1172" width="92" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-st-t" value="Trạng thái luồng chính" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="600" y="1172" width="150" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-un" value="Enum dự phòng" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#64748b;dashed=1;dashPattern=6 4;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="760" y="1172" width="110" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-un-t" value="Khai báo Enum chưa chuyển trong luồng chính" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="878" y="1172" width="275" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-err" value="Hết hạn" style="rounded=1;arcSize=20;whiteSpace=wrap;html=1;fillColor=#fff1f2;strokeColor=#e11d48;fontSize=11;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1162" y="1172" width="78" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-tr-t" value="Cú pháp nhãn:  Sự kiện [Điều kiện] / Hành động (Tác nhân kích hoạt)" style="text;html=1;align=left;verticalAlign=middle;fontSize=11.5;fontStyle=2;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="1260" y="1172" width="660" height="28" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
