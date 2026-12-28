@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_Activity_UC01_ChatBox" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <ActivitySwimlane2 BacklogActivityId="0" Id="m_sw" Name="" QualityScore="-1" UserIDLastNumericValue="0">
+      <VerticalPartitions>
+        <ActivityPartition Idref="m_p1" Name="Người dùng / Quản trị viên"/>
+        <ActivityPartition Idref="m_p2" Name="Hệ thống"/>
+      </VerticalPartitions>
+      <ModelChildren>
+        <ActivityPartition BacklogActivityId="0" Id="m_p1" Name="Người dùng / Quản trị viên" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <InitialNode Idref="m_st"/>
+            <ActivityAction Idref="m_u1" Name="Mở ChatBox, nhập và gửi tin nhắn"/>
+            <DecisionNode Idref="m_d2" Name="Cần chuyển cho&#xa;quản trị viên?"/>
+            <ActivityAction Idref="m_u2" Name="Chọn chuyển hội thoại&#xa;cho quản trị viên"/>
+            <ActivityAction Idref="m_u3" Name="Quản trị viên xem phiên chat&#xa;và nhập tin nhắn trả lời"/>
+            <ActivityFinalNode Idref="m_en"/>
+          </ContainedElements>
+        </ActivityPartition>
+        <ActivityPartition BacklogActivityId="0" Id="m_p2" Name="Hệ thống" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <ActivityAction Idref="m_s1" Name="Lưu tin nhắn và gọi mô hình LLM&#xa;kèm ngữ cảnh hội thoại"/>
+            <DecisionNode Idref="m_d1" Name="Model AI phản hồi&#xa;hợp lệ?"/>
+            <ActivityAction Idref="m_s2" Name="Chuyển sang model AI dự phòng"/>
+            <ActivityAction Idref="m_s3" Name="Lưu phản hồi AI và hiển thị gợi ý&#xa;(tư thế, frame, caption)"/>
+            <ActivityAction Idref="m_s4" Name="Đánh dấu phiên chat&#xa;cần Admin xử lý"/>
+            <DecisionNode Idref="m_d3" Name="Có Admin đang&#xa;trực tuyến?"/>
+            <ActivityAction Idref="m_s5" Name="Lưu vào hộp thư chờ&#xa;Admin xem khi kết nối sau"/>
+            <ActivityAction Idref="m_s6" Name="Lưu tin nhắn Admin&#xa;và chuyển tới khách hàng"/>
+          </ContainedElements>
+        </ActivityPartition>
+      </ModelChildren>
+    </ActivitySwimlane2>
+    <InitialNode BacklogActivityId="0" Id="m_st" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u1" Name="Mở ChatBox, nhập và gửi tin nhắn" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s1" Name="Lưu tin nhắn và gọi mô hình LLM&#xa;kèm ngữ cảnh hội thoại" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d1" Name="Model AI phản hồi&#xa;hợp lệ?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s2" Name="Chuyển sang model AI dự phòng" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s3" Name="Lưu phản hồi AI và hiển thị gợi ý&#xa;(tư thế, frame, caption)" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d2" Name="Cần chuyển cho&#xa;quản trị viên?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u2" Name="Chọn chuyển hội thoại&#xa;cho quản trị viên" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s4" Name="Đánh dấu phiên chat&#xa;cần Admin xử lý" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d3" Name="Có Admin đang&#xa;trực tuyến?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s5" Name="Lưu vào hộp thư chờ&#xa;Admin xem khi kết nối sau" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u3" Name="Quản trị viên xem phiên chat&#xa;và nhập tin nhắn trả lời" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s6" Name="Lưu tin nhắn Admin&#xa;và chuyển tới khách hàng" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityFinalNode BacklogActivityId="0" Id="m_en" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ModelRelationshipContainer BacklogActivityId="0" Id="rc_cf" Name="ControlFlow" QualityScore="-1" UserIDLastNumericValue="0">
+      <ModelChildren>
+        <ControlFlow BacklogActivityId="0" From="m_st" Id="m_f1" Name="" QualityScore="-1" To="m_u1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u1" Id="m_f2" Name="" QualityScore="-1" To="m_s1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s1" Id="m_f3" Name="" QualityScore="-1" To="m_d1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f4" Name="[Không]" QualityScore="-1" To="m_s2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f5" Name="[Có]" QualityScore="-1" To="m_s3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s2" Id="m_f6" Name="" QualityScore="-1" To="m_s3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s3" Id="m_f7" Name="" QualityScore="-1" To="m_d2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d2" Id="m_f8" Name="[Có]" QualityScore="-1" To="m_u2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d2" Id="m_f9" Name="[Không]" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u2" Id="m_f10" Name="" QualityScore="-1" To="m_s4" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s4" Id="m_f11" Name="" QualityScore="-1" To="m_d3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d3" Id="m_f12" Name="[Không]" QualityScore="-1" To="m_s5" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d3" Id="m_f13" Name="[Có]" QualityScore="-1" To="m_u3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u3" Id="m_f14" Name="" QualityScore="-1" To="m_s6" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s5" Id="m_f15" Name="" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s6" Id="m_f16" Name="" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+      </ModelChildren>
+    </ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <ActivityDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="1" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="act_uc01" Name="Hinh 3-5 - Activity UC-01 Tro chuyen AI ChatBox va chuyen Quan tri vien" QualityScore="-1" ShowConnectorName="0">
+      <Shapes>
+        <ActivitySwimlane2 Background="rgb(255, 255, 255)" CompartmentIds="s_c1,s_c2" Foreground="rgb(51, 51, 51)" Height="1042" Id="s_sw" MetaModelElement="m_sw" Model="m_sw" Name="" Selectable="true" VerticalPartitionIds="s_h1,s_h2" Width="780" X="40" Y="40" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+          <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+          <DiagramElementChildren>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h1" MetaModelElement="m_p1" Model="m_p1" Name="Người dùng / Quản trị viên" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="40" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h2" MetaModelElement="m_p2" Model="m_p2" Name="Hệ thống" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="430" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="1006" Id="s_c1" Name="" Selectable="true" VerticalPartitionId="s_h1" Width="390" X="40" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="1006" Id="s_c2" Name="" Selectable="true" VerticalPartitionId="s_h2" Width="390" X="430" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+          </DiagramElementChildren>
+        </ActivitySwimlane2>
+        <InitialNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="24" Id="s_st" MetaModelElement="m_st" Model="m_st" Name="" Selectable="true" Width="24" X="223" Y="96" ZOrder="-1"/>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="44" Id="s_u1" MetaModelElement="m_u1" Model="m_u1" Name="Mở ChatBox, nhập và gửi tin nhắn" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="150" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s1" MetaModelElement="m_s1" Model="m_s1" Name="Lưu tin nhắn và gọi mô hình LLM&#xa;kèm ngữ cảnh hội thoại" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="224" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d1" MetaModelElement="m_d1" Model="m_d1" Name="Model AI phản hồi&#xa;hợp lệ?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="520" Y="310" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="546" Y="330"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="44" Id="s_s2" MetaModelElement="m_s2" Model="m_s2" Name="Chuyển sang model AI dự phòng" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="240" X="505" Y="422" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s3" MetaModelElement="m_s3" Model="m_s3" Name="Lưu phản hồi AI và hiển thị gợi ý&#xa;(tư thế, frame, caption)" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="502" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d2" MetaModelElement="m_d2" Model="m_d2" Name="Cần chuyển cho&#xa;quản trị viên?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="130" Y="588" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="156" Y="608"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_u2" MetaModelElement="m_u2" Model="m_u2" Name="Chọn chuyển hội thoại&#xa;cho quản trị viên" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="700" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s4" MetaModelElement="m_s4" Model="m_s4" Name="Đánh dấu phiên chat&#xa;cần Admin xử lý" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="700" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d3" MetaModelElement="m_d3" Model="m_d3" Name="Có Admin đang&#xa;trực tuyến?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="520" Y="788" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="546" Y="808"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s5" MetaModelElement="m_s5" Model="m_s5" Name="Lưu vào hộp thư chờ&#xa;Admin xem khi kết nối sau" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="900" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_u3" MetaModelElement="m_u3" Model="m_u3" Name="Quản trị viên xem phiên chat&#xa;và nhập tin nhắn trả lời" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="896" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s6" MetaModelElement="m_s6" Model="m_s6" Name="Lưu tin nhắn Admin&#xa;và chuyển tới khách hàng" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="988" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityFinalNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="26" Id="s_en" MetaModelElement="m_en" Model="m_en" Name="" Selectable="true" Width="26" X="222" Y="1002" ZOrder="-1"/>
+      </Shapes>
+      <Connectors>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_st" Id="c_f1" MetaModelElement="m_f1" Model="m_f1" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="235.0" Y="120.0"/><Point X="235.0" Y="150.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u1" Id="c_f2" MetaModelElement="m_f2" Model="m_f2" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="363.0" Y="172.0"/><Point X="625.0" Y="172.0"/><Point X="625.0" Y="224.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s1" Id="c_f3" MetaModelElement="m_f3" Model="m_f3" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="276.0"/><Point X="625.0" Y="310.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f4" MetaModelElement="m_f4" Model="m_f4" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s2">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="632" Y="392"/>
+          <Points><Point X="625.0" Y="386.0"/><Point X="625.0" Y="422.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f5" MetaModelElement="m_f5" Model="m_f5" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s3">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="736" Y="326"/>
+          <Points><Point X="730.0" Y="348.0"/><Point X="796.0" Y="348.0"/><Point X="796.0" Y="528.0"/><Point X="753.0" Y="528.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s2" Id="c_f6" MetaModelElement="m_f6" Model="m_f6" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s3">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="466.0"/><Point X="625.0" Y="502.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s3" Id="c_f7" MetaModelElement="m_f7" Model="m_f7" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d2">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="528.0"/><Point X="235.0" Y="528.0"/><Point X="235.0" Y="588.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d2" Id="c_f8" MetaModelElement="m_f8" Model="m_f8" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u2">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="242" Y="670"/>
+          <Points><Point X="235.0" Y="664.0"/><Point X="235.0" Y="700.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d2" Id="c_f9" MetaModelElement="m_f9" Model="m_f9" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="72" Y="604"/>
+          <Points><Point X="130.0" Y="626.0"/><Point X="64.0" Y="626.0"/><Point X="64.0" Y="1015.0"/><Point X="222.0" Y="1015.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u2" Id="c_f10" MetaModelElement="m_f10" Model="m_f10" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s4">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="363.0" Y="726.0"/><Point X="497.0" Y="726.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s4" Id="c_f11" MetaModelElement="m_f11" Model="m_f11" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d3">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="752.0"/><Point X="625.0" Y="788.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d3" Id="c_f12" MetaModelElement="m_f12" Model="m_f12" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s5">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="632" Y="870"/>
+          <Points><Point X="625.0" Y="864.0"/><Point X="625.0" Y="900.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d3" Id="c_f13" MetaModelElement="m_f13" Model="m_f13" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u3">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="375" Y="804"/>
+          <Points><Point X="520.0" Y="826.0"/><Point X="235.0" Y="826.0"/><Point X="235.0" Y="896.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u3" Id="c_f14" MetaModelElement="m_f14" Model="m_f14" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s6">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="363.0" Y="922.0"/><Point X="445.0" Y="922.0"/><Point X="445.0" Y="1014.0"/><Point X="497.0" Y="1014.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s5" Id="c_f15" MetaModelElement="m_f15" Model="m_f15" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="753.0" Y="926.0"/><Point X="796.0" Y="926.0"/><Point X="796.0" Y="1054.0"/><Point X="235.0" Y="1054.0"/><Point X="235.0" Y="1028.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s6" Id="c_f16" MetaModelElement="m_f16" Model="m_f16" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="1014.0"/><Point X="372.0" Y="1014.0"/><Point X="372.0" Y="1015.0"/><Point X="248.0" Y="1015.0"/></Points>
+        </ControlFlow>
+      </Connectors>
+    </ActivityDiagram>
+  </Diagrams>
+</Project>

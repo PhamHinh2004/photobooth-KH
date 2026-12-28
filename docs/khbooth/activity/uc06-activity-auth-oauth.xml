@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_Activity_UC06_AuthOAuth" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <ActivitySwimlane2 BacklogActivityId="0" Id="m_sw" Name="" QualityScore="-1" UserIDLastNumericValue="0">
+      <VerticalPartitions>
+        <ActivityPartition Idref="m_p1" Name="Người dùng"/>
+        <ActivityPartition Idref="m_p2" Name="Hệ thống"/>
+      </VerticalPartitions>
+      <ModelChildren>
+        <ActivityPartition BacklogActivityId="0" Id="m_p1" Name="Người dùng" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <InitialNode Idref="m_st"/>
+            <ActivityAction Idref="m_u1" Name="Chọn chức năng Đăng nhập / Đăng ký"/>
+            <DecisionNode Idref="m_d1" Name="Chọn đăng nhập&#xa;Google / Facebook?"/>
+            <ActivityAction Idref="m_u2" Name="Nhập Email / Mật khẩu&#xa;và gửi yêu cầu"/>
+            <DecisionNode Idref="m_d3" Name="Người dùng xác nhận&#xa;OAuth thành công?"/>
+            <ActivityFinalNode Idref="m_en"/>
+          </ContainedElements>
+        </ActivityPartition>
+        <ActivityPartition BacklogActivityId="0" Id="m_p2" Name="Hệ thống" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <ActivityAction Idref="m_s1" Name="Kiểm tra thông tin,&#xa;đối chiếu mật khẩu &amp; trạng thái"/>
+            <DecisionNode Idref="m_d2" Name="Thông tin hợp lệ &amp;&#xa;tài khoản hoạt động?"/>
+            <ActivityAction Idref="m_s_err" Name="Trả về lỗi xác thực&#xa;và thông báo trên giao diện"/>
+            <ActivityAction Idref="m_s_oa1" Name="Chuyển hướng tới&#xa;Google / Facebook OAuth"/>
+            <ActivityAction Idref="m_s_oa_c" Name="Hủy xác thực,&#xa;quay lại trang đăng nhập"/>
+            <ActivityAction Idref="m_s_oa2" Name="Lấy hồ sơ (Email, Tên, Avatar),&#xa;tìm hoặc tạo tài khoản mới"/>
+            <ActivityAction Idref="m_s_ok" Name="Tạo phiên đăng nhập hợp lệ&#xa;và chuyển vào trang chủ"/>
+          </ContainedElements>
+        </ActivityPartition>
+      </ModelChildren>
+    </ActivitySwimlane2>
+    <InitialNode BacklogActivityId="0" Id="m_st" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u1" Name="Chọn chức năng Đăng nhập / Đăng ký" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d1" Name="Chọn đăng nhập&#xa;Google / Facebook?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u2" Name="Nhập Email / Mật khẩu&#xa;và gửi yêu cầu" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s1" Name="Kiểm tra thông tin,&#xa;đối chiếu mật khẩu &amp; trạng thái" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d2" Name="Thông tin hợp lệ &amp;&#xa;tài khoản hoạt động?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_err" Name="Trả về lỗi xác thực&#xa;và thông báo trên giao diện" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_oa1" Name="Chuyển hướng tới&#xa;Google / Facebook OAuth" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d3" Name="Người dùng xác nhận&#xa;OAuth thành công?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_oa_c" Name="Hủy xác thực,&#xa;quay lại trang đăng nhập" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_oa2" Name="Lấy hồ sơ (Email, Tên, Avatar),&#xa;tìm hoặc tạo tài khoản mới" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_ok" Name="Tạo phiên đăng nhập hợp lệ&#xa;và chuyển vào trang chủ" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityFinalNode BacklogActivityId="0" Id="m_en" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ModelRelationshipContainer BacklogActivityId="0" Id="rc_cf" Name="ControlFlow" QualityScore="-1" UserIDLastNumericValue="0">
+      <ModelChildren>
+        <ControlFlow BacklogActivityId="0" From="m_st" Id="m_f1" Name="" QualityScore="-1" To="m_u1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u1" Id="m_f2" Name="" QualityScore="-1" To="m_d1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f3" Name="[Không]" QualityScore="-1" To="m_u2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f4" Name="[Có]" QualityScore="-1" To="m_s_oa1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u2" Id="m_f5" Name="" QualityScore="-1" To="m_s1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s1" Id="m_f6" Name="" QualityScore="-1" To="m_d2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d2" Id="m_f7" Name="[Không]" QualityScore="-1" To="m_s_err" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_err" Id="m_f8" Name="" QualityScore="-1" To="m_u2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d2" Id="m_f9" Name="[Có]" QualityScore="-1" To="m_s_ok" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_oa1" Id="m_f10" Name="" QualityScore="-1" To="m_d3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d3" Id="m_f11" Name="[Không]" QualityScore="-1" To="m_s_oa_c" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_oa_c" Id="m_f12" Name="" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d3" Id="m_f13" Name="[Có]" QualityScore="-1" To="m_s_oa2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_oa2" Id="m_f14" Name="" QualityScore="-1" To="m_s_ok" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_ok" Id="m_f15" Name="" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+      </ModelChildren>
+    </ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <ActivityDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="1" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="act_uc06" Name="Hinh 3-15 - Activity UC-06 Dang nhap Dang ky va xac thuc OAuth" QualityScore="-1" ShowConnectorName="0">
+      <Shapes>
+        <ActivitySwimlane2 Background="rgb(255, 255, 255)" CompartmentIds="s_c1,s_c2" Foreground="rgb(51, 51, 51)" Height="876" Id="s_sw" MetaModelElement="m_sw" Model="m_sw" Name="" Selectable="true" VerticalPartitionIds="s_h1,s_h2" Width="780" X="40" Y="40" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+          <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+          <DiagramElementChildren>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h1" MetaModelElement="m_p1" Model="m_p1" Name="Người dùng" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="40" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h2" MetaModelElement="m_p2" Model="m_p2" Name="Hệ thống" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="430" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="840" Id="s_c1" Name="" Selectable="true" VerticalPartitionId="s_h1" Width="390" X="40" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="840" Id="s_c2" Name="" Selectable="true" VerticalPartitionId="s_h2" Width="390" X="430" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+          </DiagramElementChildren>
+        </ActivitySwimlane2>
+        <InitialNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="24" Id="s_st" MetaModelElement="m_st" Model="m_st" Name="" Selectable="true" Width="24" X="223" Y="96" ZOrder="-1"/>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="44" Id="s_u1" MetaModelElement="m_u1" Model="m_u1" Name="Chọn chức năng Đăng nhập / Đăng ký" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="150" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d1" MetaModelElement="m_d1" Model="m_d1" Name="Chọn đăng nhập&#xa;Google / Facebook?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="130" Y="226" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="156" Y="246"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_u2" MetaModelElement="m_u2" Model="m_u2" Name="Nhập Email / Mật khẩu&#xa;và gửi yêu cầu" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="338" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s1" MetaModelElement="m_s1" Model="m_s1" Name="Kiểm tra thông tin,&#xa;đối chiếu mật khẩu &amp; trạng thái" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="338" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d2" MetaModelElement="m_d2" Model="m_d2" Name="Thông tin hợp lệ &amp;&#xa;tài khoản hoạt động?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="520" Y="424" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="546" Y="444"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_err" MetaModelElement="m_s_err" Model="m_s_err" Name="Trả về lỗi xác thực&#xa;và thông báo trên giao diện" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="534" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_oa1" MetaModelElement="m_s_oa1" Model="m_s_oa1" Name="Chuyển hướng tới&#xa;Google / Facebook OAuth" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="240" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d3" MetaModelElement="m_d3" Model="m_d3" Name="Người dùng xác nhận&#xa;OAuth thành công?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="130" Y="622" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="156" Y="642"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_oa_c" MetaModelElement="m_s_oa_c" Model="m_s_oa_c" Name="Hủy xác thực,&#xa;quay lại trang đăng nhập" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="634" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_oa2" MetaModelElement="m_s_oa2" Model="m_s_oa2" Name="Lấy hồ sơ (Email, Tên, Avatar),&#xa;tìm hoặc tạo tài khoản mới" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="728" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_ok" MetaModelElement="m_s_ok" Model="m_s_ok" Name="Tạo phiên đăng nhập hợp lệ&#xa;và chuyển vào trang chủ" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="822" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityFinalNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="26" Id="s_en" MetaModelElement="m_en" Model="m_en" Name="" Selectable="true" Width="26" X="222" Y="835" ZOrder="-1"/>
+      </Shapes>
+      <Connectors>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_st" Id="c_f1" MetaModelElement="m_f1" Model="m_f1" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="235.0" Y="120.0"/><Point X="235.0" Y="150.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u1" Id="c_f2" MetaModelElement="m_f2" Model="m_f2" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="235.0" Y="194.0"/><Point X="235.0" Y="226.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f3" MetaModelElement="m_f3" Model="m_f3" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u2">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="242" Y="310"/>
+          <Points><Point X="235.0" Y="302.0"/><Point X="235.0" Y="338.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f4" MetaModelElement="m_f4" Model="m_f4" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_oa1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="410" Y="244"/>
+          <Points><Point X="340.0" Y="264.0"/><Point X="418.0" Y="264.0"/><Point X="418.0" Y="266.0"/><Point X="497.0" Y="266.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u2" Id="c_f5" MetaModelElement="m_f5" Model="m_f5" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="363.0" Y="364.0"/><Point X="497.0" Y="364.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s1" Id="c_f6" MetaModelElement="m_f6" Model="m_f6" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d2">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="390.0"/><Point X="625.0" Y="424.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d2" Id="c_f7" MetaModelElement="m_f7" Model="m_f7" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_err">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="632" Y="508"/>
+          <Points><Point X="625.0" Y="500.0"/><Point X="625.0" Y="534.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_err" Id="c_f8" MetaModelElement="m_f8" Model="m_f8" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u2">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="560.0"/><Point X="445.0" Y="560.0"/><Point X="445.0" Y="412.0"/><Point X="235.0" Y="412.0"/><Point X="235.0" Y="390.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d2" Id="c_f9" MetaModelElement="m_f9" Model="m_f9" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_ok">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="736" Y="440"/>
+          <Points><Point X="730.0" Y="462.0"/><Point X="776.0" Y="462.0"/><Point X="776.0" Y="848.0"/><Point X="753.0" Y="848.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_oa1" Id="c_f10" MetaModelElement="m_f10" Model="m_f10" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d3">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="753.0" Y="266.0"/><Point X="796.0" Y="266.0"/><Point X="796.0" Y="600.0"/><Point X="64.0" Y="600.0"/><Point X="64.0" Y="660.0"/><Point X="130.0" Y="660.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d3" Id="c_f11" MetaModelElement="m_f11" Model="m_f11" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_oa_c">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="410" Y="638"/>
+          <Points><Point X="340.0" Y="660.0"/><Point X="497.0" Y="660.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_oa_c" Id="c_f12" MetaModelElement="m_f12" Model="m_f12" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="753.0" Y="660.0"/><Point X="796.0" Y="660.0"/><Point X="796.0" Y="896.0"/><Point X="235.0" Y="896.0"/><Point X="235.0" Y="861.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d3" Id="c_f13" MetaModelElement="m_f13" Model="m_f13" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_oa2">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="242" Y="718"/>
+          <Points><Point X="235.0" Y="698.0"/><Point X="235.0" Y="754.0"/><Point X="497.0" Y="754.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_oa2" Id="c_f14" MetaModelElement="m_f14" Model="m_f14" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_ok">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="780.0"/><Point X="625.0" Y="822.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_ok" Id="c_f15" MetaModelElement="m_f15" Model="m_f15" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="848.0"/><Point X="248.0" Y="848.0"/></Points>
+        </ControlFlow>
+      </Connectors>
+    </ActivityDiagram>
+  </Diagrams>
+</Project>
