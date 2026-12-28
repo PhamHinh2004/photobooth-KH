@@ -55,13 +55,14 @@ export async function loadFramePixels(file: File): Promise<{
   width: number;
   height: number;
 }> {
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.drawImage(bitmap, 0, 0);
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  // canvas sẽ sử dụng để giải mã bảng màu 
+const bitmap = await createImageBitmap(file);          // 1. Giải mã file ảnh
+const canvas = document.createElement('canvas');       // 2. Tạo 1 Canvas ẩn trong bộ nhớ
+canvas.width = bitmap.width;
+canvas.height = bitmap.height;
+const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+ctx.drawImage(bitmap, 0, 0);                           // 3. Vẽ ảnh lên Canvas
+const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height); // 4. Lấy mảng màu từng pixel
   return { canvas, ctx, imageData, width: bitmap.width, height: bitmap.height };
 }
 
