@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project Author="KH BOOTH" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="KH_BOOTH_Activity_UC09_DriveExport" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+  <Models>
+    <ActivitySwimlane2 BacklogActivityId="0" Id="m_sw" Name="" QualityScore="-1" UserIDLastNumericValue="0">
+      <VerticalPartitions>
+        <ActivityPartition Idref="m_p1" Name="Khách hàng"/>
+        <ActivityPartition Idref="m_p2" Name="Hệ thống"/>
+      </VerticalPartitions>
+      <ModelChildren>
+        <ActivityPartition BacklogActivityId="0" Id="m_p1" Name="Khách hàng" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <InitialNode Idref="m_st"/>
+            <ActivityAction Idref="m_u1" Name="Xem kết quả phiên chụp,&#xa;nhấn &quot;Xuất Google Drive&quot;"/>
+            <ActivityAction Idref="m_u2" Name="Nhận liên kết lưu trữ (7 ngày)&#xa;và chia sẻ thư mục Drive"/>
+            <ActivityFinalNode Idref="m_en"/>
+          </ContainedElements>
+        </ActivityPartition>
+        <ActivityPartition BacklogActivityId="0" Id="m_p2" Name="Hệ thống" QualityScore="-1" UserIDLastNumericValue="0">
+          <ContainedElements>
+            <ActivityAction Idref="m_s1" Name="Lấy danh sách tệp ảnh/video/GIF&#xa;của phiên chụp"/>
+            <ActivityAction Idref="m_s2" Name="Gọi Google Drive API tạo thư mục&#xa;và tải tệp lên"/>
+            <DecisionNode Idref="m_d1" Name="Kết nối Drive &amp;&#xa;tải lên thành công?"/>
+            <ActivityAction Idref="m_s_err" Name="Thông báo lỗi (mất kết nối /&#xa;hết dung lượng) để thử lại"/>
+            <ActivityAction Idref="m_s3" Name="Nhận folderUrl từ Google Drive,&#xa;lưu lịch sử và trả liên kết"/>
+          </ContainedElements>
+        </ActivityPartition>
+      </ModelChildren>
+    </ActivitySwimlane2>
+    <InitialNode BacklogActivityId="0" Id="m_st" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u1" Name="Xem kết quả phiên chụp,&#xa;nhấn &quot;Xuất Google Drive&quot;" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s1" Name="Lấy danh sách tệp ảnh/video/GIF&#xa;của phiên chụp" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s2" Name="Gọi Google Drive API tạo thư mục&#xa;và tải tệp lên" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <DecisionNode BacklogActivityId="0" Id="m_d1" Name="Kết nối Drive &amp;&#xa;tải lên thành công?" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s_err" Name="Thông báo lỗi (mất kết nối /&#xa;hết dung lượng) để thử lại" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_s3" Name="Nhận folderUrl từ Google Drive,&#xa;lưu lịch sử và trả liên kết" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityAction BacklogActivityId="0" Id="m_u2" Name="Nhận liên kết lưu trữ (7 ngày)&#xa;và chia sẻ thư mục Drive" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ActivityFinalNode BacklogActivityId="0" Id="m_en" Name="" QualityScore="-1" UserIDLastNumericValue="0"/>
+    <ModelRelationshipContainer BacklogActivityId="0" Id="rc_cf" Name="ControlFlow" QualityScore="-1" UserIDLastNumericValue="0">
+      <ModelChildren>
+        <ControlFlow BacklogActivityId="0" From="m_st" Id="m_f1" Name="" QualityScore="-1" To="m_u1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u1" Id="m_f2" Name="" QualityScore="-1" To="m_s1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s1" Id="m_f3" Name="" QualityScore="-1" To="m_s2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s2" Id="m_f4" Name="" QualityScore="-1" To="m_d1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f5" Name="[Không]" QualityScore="-1" To="m_s_err" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s_err" Id="m_f6" Name="" QualityScore="-1" To="m_u1" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_d1" Id="m_f7" Name="[Có]" QualityScore="-1" To="m_s3" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_s3" Id="m_f8" Name="" QualityScore="-1" To="m_u2" UserIDLastNumericValue="0"/>
+        <ControlFlow BacklogActivityId="0" From="m_u2" Id="m_f9" Name="" QualityScore="-1" To="m_en" UserIDLastNumericValue="0"/>
+      </ModelChildren>
+    </ModelRelationshipContainer>
+  </Models>
+  <Diagrams>
+    <ActivityDiagram AlignToGrid="true" AutoFitShapesSize="false" ConnectorStyle="1" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridHeight="10" GridVisible="false" GridWidth="10" Id="act_uc09" Name="Hinh 3-21 - Activity UC-09 Xuat anh video gif len Google Drive" QualityScore="-1" ShowConnectorName="0">
+      <Shapes>
+        <ActivitySwimlane2 Background="rgb(255, 255, 255)" CompartmentIds="s_c1,s_c2" Foreground="rgb(51, 51, 51)" Height="638" Id="s_sw" MetaModelElement="m_sw" Model="m_sw" Name="" Selectable="true" VerticalPartitionIds="s_h1,s_h2" Width="780" X="40" Y="40" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+          <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+          <DiagramElementChildren>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h1" MetaModelElement="m_p1" Model="m_p1" Name="Khách hàng" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="40" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivityPartitionHeader Background="rgb(240, 240, 240)" Foreground="rgb(30, 41, 59)" Height="36" Id="s_h2" MetaModelElement="m_p2" Model="m_p2" Name="Hệ thống" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="390" X="430" Y="40" ZOrder="-1">
+              <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="12" Style="1"/>
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(240, 240, 240)" Style="1" Transparency="0" Type="1"/>
+            </ActivityPartitionHeader>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="602" Id="s_c1" Name="" Selectable="true" VerticalPartitionId="s_h1" Width="390" X="40" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+            <ActivitySwimlane2Compartment Background="rgb(255, 255, 255)" Foreground="rgb(51, 51, 51)" Height="602" Id="s_c2" Name="" Selectable="true" VerticalPartitionId="s_h2" Width="390" X="430" Y="76" ZOrder="-1">
+              <Line Cap="0" Color="rgb(153, 153, 153)" Transparency="0" Weight="1.0"><Stroke/></Line>
+              <FillColor Color="rgb(255, 255, 255)" Style="1" Transparency="0" Type="1"/>
+            </ActivitySwimlane2Compartment>
+          </DiagramElementChildren>
+        </ActivitySwimlane2>
+        <InitialNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="24" Id="s_st" MetaModelElement="m_st" Model="m_st" Name="" Selectable="true" Width="24" X="223" Y="96" ZOrder="-1"/>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_u1" MetaModelElement="m_u1" Model="m_u1" Name="Xem kết quả phiên chụp,&#xa;nhấn &quot;Xuất Google Drive&quot;" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="150" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s1" MetaModelElement="m_s1" Model="m_s1" Name="Lấy danh sách tệp ảnh/video/GIF&#xa;của phiên chụp" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="150" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s2" MetaModelElement="m_s2" Model="m_s2" Name="Gọi Google Drive API tạo thư mục&#xa;và tải tệp lên" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="234" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <DecisionNode Background="rgb(255, 242, 204)" Foreground="rgb(30, 41, 59)" Height="76" Id="s_d1" MetaModelElement="m_d1" Model="m_d1" Name="Kết nối Drive &amp;&#xa;tải lên thành công?" RequestResetCaption="false" RequestResetCaptionSize="false" Selectable="true" Width="210" X="520" Y="320" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(214, 182, 86)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="36" Side="None" Visible="true" Width="158" X="546" Y="340"/>
+          <FillColor Color="rgb(255, 242, 204)" Style="1" Transparency="0" Type="1"/>
+        </DecisionNode>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s_err" MetaModelElement="m_s_err" Model="m_s_err" Name="Thông báo lỗi (mất kết nối /&#xa;hết dung lượng) để thử lại" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="430" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_s3" MetaModelElement="m_s3" Model="m_s3" Name="Nhận folderUrl từ Google Drive,&#xa;lưu lịch sử và trả liên kết" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="497" Y="518" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityAction Background="rgb(218, 232, 252)" Foreground="rgb(30, 41, 59)" Height="52" Id="s_u2" MetaModelElement="m_u2" Model="m_u2" Name="Nhận liên kết lưu trữ (7 ngày)&#xa;và chia sẻ thư mục Drive" RequestResetCaption="true" RequestResetCaptionSize="true" Selectable="true" Width="256" X="107" Y="518" ZOrder="-1">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="11" Style="0"/>
+          <Line Cap="0" Color="rgb(108, 142, 191)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <FillColor Color="rgb(218, 232, 252)" Style="1" Transparency="0" Type="1"/>
+        </ActivityAction>
+        <ActivityFinalNode Background="rgb(0, 0, 0)" Foreground="rgb(0, 0, 0)" Height="26" Id="s_en" MetaModelElement="m_en" Model="m_en" Name="" Selectable="true" Width="26" X="222" Y="610" ZOrder="-1"/>
+      </Shapes>
+      <Connectors>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_st" Id="c_f1" MetaModelElement="m_f1" Model="m_f1" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="235.0" Y="120.0"/><Point X="235.0" Y="150.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u1" Id="c_f2" MetaModelElement="m_f2" Model="m_f2" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="363.0" Y="176.0"/><Point X="497.0" Y="176.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s1" Id="c_f3" MetaModelElement="m_f3" Model="m_f3" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s2">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="202.0"/><Point X="625.0" Y="234.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s2" Id="c_f4" MetaModelElement="m_f4" Model="m_f4" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_d1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="625.0" Y="286.0"/><Point X="625.0" Y="320.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f5" MetaModelElement="m_f5" Model="m_f5" Name="[Không]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s_err">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="63" X="632" Y="404"/>
+          <Points><Point X="625.0" Y="396.0"/><Point X="625.0" Y="430.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s_err" Id="c_f6" MetaModelElement="m_f6" Model="m_f6" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u1">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="456.0"/><Point X="235.0" Y="456.0"/><Point X="235.0" Y="202.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_d1" Id="c_f7" MetaModelElement="m_f7" Model="m_f7" Name="[Có]" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_s3">
+          <ElementFont Color="rgb(30, 41, 59)" Name="Arial" Size="10" Style="0"/>
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Caption Height="18" Side="None" Visible="true" Width="46" X="738" Y="336"/>
+          <Points><Point X="730.0" Y="358.0"/><Point X="796.0" Y="358.0"/><Point X="796.0" Y="544.0"/><Point X="753.0" Y="544.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_s3" Id="c_f8" MetaModelElement="m_f8" Model="m_f8" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_u2">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="497.0" Y="544.0"/><Point X="363.0" Y="544.0"/></Points>
+        </ControlFlow>
+        <ControlFlow ConnectorStyle="Rectilinear" Foreground="rgb(102, 102, 102)" From="s_u2" Id="c_f9" MetaModelElement="m_f9" Model="m_f9" Name="" RequestResetCaption="false" Selectable="true" ShowConnectorName="0" To="s_en">
+          <Line Cap="0" Color="rgb(102, 102, 102)" Transparency="0" Weight="1.2"><Stroke/></Line>
+          <Points><Point X="235.0" Y="570.0"/><Point X="235.0" Y="610.0"/></Points>
+        </ControlFlow>
+      </Connectors>
+    </ActivityDiagram>
+  </Diagrams>
+</Project>

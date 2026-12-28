@@ -1,10 +1,10 @@
 <mxfile host="app.diagrams.net" agent="MSW Agent">
   <diagram id="khbooth-erd-3-11" name="ERD 1: Tài khoản, Frame, Media, Phòng nhóm &amp; Cộng đồng">
-    <mxGraphModel dx="1030" dy="562" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1820" pageHeight="1220" math="0" shadow="0">
+    <mxGraphModel dx="1776" dy="969" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1820" pageHeight="1220" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=16;fontColor=#0f172a;" value="BIỂU ĐỒ QUAN HỆ THỰC THỂ (ERD 1) — TÀI KHOẢN, KHUNG ẢNH, MEDIA, PHÒNG CHỤP NHÓM &amp; CỘNG ĐỒNG" vertex="1">
+        <mxCell id="title" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=16;fontColor=#0f172a;" value="BIỂU ĐỒ CSDL&amp;nbsp; — TÀI KHOẢN, KHUNG ẢNH, MEDIA, PHÒNG CHỤP NHÓM &amp;amp; CỘNG ĐỒNG" vertex="1">
           <mxGeometry height="32" width="1760" x="30" y="14" as="geometry" />
         </mxCell>
         <mxCell id="subtitle" parent="1" style="text;html=1;align=center;verticalAlign=middle;fontSize=16;fontColor=#475569;" value="Đối chiếu trực tiếp TypeORM Entities trong Back-end/photobooth-backend/src/modules/* (ký hiệu Crow&#39;s Foot chuẩn IE)" vertex="1">

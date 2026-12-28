@@ -1,0 +1,583 @@
+[P237|Normal] Quản lý bài viết và đánh giá cộng đồng: xem danh sách, chi tiết và số liệu; xuất bài viết, đánh giá ra tệp CSV; xem phân tích bài viết; thay đổi trạng thái hiển thị, ghim hoặc xóa bài; xem danh sách bài viết đang thịnh hành.
+[P238|Normal] Kiểm duyệt nội dung: xem hàng đợi cần kiểm duyệt, xem bình luận cùng thông tin và bằng chứng báo cáo liên quan đến bài viết; đánh giá nội dung có vi phạm hay không và cập nhật trạng thái hiển thị.
+[P239|Normal] Đặt lịch và hoàn tiền: xem yêu cầu hoàn tiền và xử lý duyệt hoặc từ chối.
+[P240|Normal] Thông báo hệ thống: máy chủ có API để quản trị viên gửi thông báo broadcast.
+[P241|Heading 1] CƠ SỞ LÝ THUYẾT
+[P242|Heading 2] Các công nghệ phát triển ứng dụng web
+[P243|Heading 3] TypeScript
+[P244|Normal] TypeScript là ngôn ngữ phát triển trên nền JavaScript, đóng vai trò công cụ kiểm tra kiểu tĩnh: chương trình được kiểm tra kiểu dữ liệu trước khi chạy [17]. Mã JavaScript hợp lệ có thể đặt vào tệp TypeScript mà không cần sửa, và TypeScript không làm thay đổi hành vi khi chạy của JavaScript [17]. Sau khi kiểm tra xong, trình biên dịch xóa thông tin kiểu để sinh ra mã JavaScript thông thường [17]. Nhờ vậy, lỗi về kiểu dữ liệu được phát hiện sớm ngay khi viết mã. Trong đề tài, TypeScript được dùng ở cả phần giao diện và phần máy chủ.
+[P245|Heading 3] React
+[P246|Normal] React là thư viện JavaScript dùng để dựng giao diện người dùng. Giao diện được chia thành các thành phần (component) nhỏ, có thể tái sử dụng và lồng vào nhau [11]. Mỗi component là một hàm JavaScript có thể chứa phần mô tả giao diện bằng cú pháp JSX, và các component truyền thông tin cho nhau qua props [11]. Trong đề tài, React được dùng để dựng giao diện web của hệ thống.
+[P247|Heading 3] Vite
+[P248|Normal] Vite là công cụ build cho phần giao diện. Ở môi trường phát triển, Vite phục vụ mã nguồn qua ES modules gốc của trình duyệt, chỉ xử lý và gửi mã khi trình duyệt yêu cầu thay vì gộp toàn bộ ứng dụng trước [18]. Với bản chạy thực tế, việc gộp mã (bundle) vẫn cần thiết để tối ưu kết quả [18]. Trong đề tài, Vite là công cụ build của phần giao diện React.
+[P249|Heading 3] NestJS
+[P250|Normal] NestJS là framework Node.js dùng để xây dựng ứng dụng phía máy chủ và hỗ trợ TypeScript [8]. Trong đề tài, NestJS là nền tảng của phần máy chủ, nơi xử lý các nghiệp vụ như xác thực, đặt lịch, thanh toán và quản lý dữ liệu.
+[P251|Heading 2] Lưu trữ và quản lý dữ liệu
+[P252|Heading 3] PostgreSQL và Neon
+[P253|Normal] PostgreSQL là hệ quản trị cơ sở dữ liệu quan hệ–đối tượng mã nguồn mở, sử dụng và mở rộng ngôn ngữ truy vấn có cấu trúc (SQL) [10]. Hệ quản trị này tuân thủ các tính chất ACID từ năm 2001 [10]; các tính chất này quan trọng với dữ liệu nghiệp vụ như tài khoản và đơn đặt lịch.
+[P254|Normal] Neon là dịch vụ PostgreSQL dạng serverless, tương thích với các driver, ORM và framework dành cho Postgres, và có kiến trúc tách riêng lưu trữ với tính toán [7]. Trong đề tài, cơ sở dữ liệu PostgreSQL được đặt trên Neon.
+[P255|Heading 3] TypeORM
+[P256|Normal] ORM (object-relational mapping – ánh xạ đối tượng–quan hệ) là kỹ thuật tạo lớp trung gian giữa mô hình đối tượng trong ứng dụng và mô hình quan hệ trong cơ sở dữ liệu. TypeORM thực hiện việc này theo hướng khai báo: một entity là một lớp ánh xạ tới một bảng, các thuộc tính gắn @Column tương ứng với các cột của bảng [16]. Nhờ đó, ứng dụng thao tác dữ liệu thông qua đối tượng thay vì viết toàn bộ truy vấn thủ công. Trong đề tài, TypeORM là lớp truy cập dữ liệu PostgreSQL.
+[P257|Heading 3] Redis
+[P258|Normal] Redis là kho dữ liệu cấu trúc đặt trong bộ nhớ, mã nguồn mở, được dùng làm cơ sở dữ liệu, bộ nhớ đệm và message broker [12]. Dữ liệu có thể được lưu bền xuống đĩa theo chu kỳ hoặc bằng cách ghi lại từng lệnh [12]. Trong đề tài, Redis hỗ trợ một số dữ liệu tạm và dữ liệu thời gian thực.
+[P259|Heading 3] Cloudflare R2
+[P260|Normal] Ảnh và khung ảnh là các tệp nhị phân, thường được lưu ở dịch vụ lưu trữ tệp riêng thay vì trong bảng dữ liệu. Cloudflare R2 là dịch vụ lưu trữ đối tượng có API tương thích S3 (Simple Storage Service), nên có thể dùng các công cụ S3 sẵn có mà không phải viết lại [3]. Trong đề tài, R2 lưu các tệp như ảnh chụp và khung ảnh, truy cập qua giao tiếp tương thích S3.
+[P261|Heading 2] Giao tiếp thời gian thực và video trực tuyến
+[P262|Heading 3] Socket.IO
+[P263|Normal] Socket.IO là thư viện cho phép giao tiếp hai chiều, theo sự kiện và có độ trễ thấp giữa client và server [15]. Thư viện có cơ chế heartbeat để kiểm tra trạng thái kết nối, và tự động đệm gói tin khi client mất kết nối rồi gửi lại khi kết nối trở lại [15]. Phía server có thể gửi sự kiện tới mọi client hoặc chỉ tới các client trong một nhóm (room) [15]. Trong đề tài, Socket.IO dùng để đồng bộ thao tác trong phòng chụp nhóm và cập nhật tương tác trên bảng tin.
+[P264|Heading 3] WebRTC và LiveKit
+[P265|Normal] WebRTC (Web Real-Time Communication) là bộ API được W3C chuẩn hóa, cho phép gửi và nhận dữ liệu media từ một trình duyệt hoặc thiết bị khác thông qua các giao thức thời gian thực phù hợp [19]. LiveKit là nền tảng xây dựng trên WebRTC [6]. Trong đề tài, LiveKit cung cấp video trực tuyến cho phòng chụp nhóm.
+[P266|Heading 2] Tích hợp dịch vụ bên ngoài
+[P267|Heading 3] Đăng nhập bằng Google và Facebook
+[P268|Normal] Hệ thống hỗ trợ người dùng đăng ký và đăng nhập nhanh thông qua giao thức OAuth 2.0 với hai nhà cung cấp phổ biến là Google và Facebook. Khi người dùng chọn đăng nhập qua mạng xã hội, trình duyệt sẽ chuyển hướng đến trang xác thực của nhà cung cấp; sau khi người dùng cấp quyền, nhà cung cấp trả về mã xác thực về Backend. Backend thực hiện trao đổi mã để lấy thông tin hồ sơ cơ bản (email, họ tên, ảnh đại diện), tự động liên kết hoặc tạo mới tài khoản trong cơ sở dữ liệu và cấp phát JWT Token cho phiên làm việc của người dùng.
+[P269|Heading 3] Cổng thanh toán trực tuyến Sepay
+[P270|Normal] Đề tài tích hợp SePay làm cổng thanh toán chính cho chức năng đặt lịch chụp (Booking) và đăng ký gói thành viên. Khi khách hàng tạo yêu cầu thanh toán, hệ thống sinh mã VietQR kèm nội dung chuyển khoản chứa mã đơn hàng. Ngay sau khi khách hàng chuyển khoản thành công qua ứng dụng ngân hàng, SePay sẽ gửi thông báo giao dịch về Backend. Backend kiểm tra tính hợp lệ (API Key, mã đơn hàng, số tiền khớp với giao dịch) để tự động cập nhật trạng thái thanh toán và kích hoạt dịch vụ theo thời gian thực.
+[P271|Heading 2] Tổng hợp công nghệ sử dụng
+[P272|Normal] Bảng  2‑1 Tổng hợp công nghệ và vai trò trong đề tài
+--- TABLE 0 (9x3) ---
+  R0: Công nghệ | Nhóm | Vai trò trong KH BOOTH
+  R1: React, TypeScript, Vite | Giao diện người dùng | Xây dựng và đóng gói giao diện web
+  R2: NestJS, TypeScript | Máy chủ | Xử lý nghiệp vụ phía máy chủ
+  R3: PostgreSQL (Neon), TypeORM | Dữ liệu quan hệ | Lưu thông tin nghiệp vụ, truy cập qua ORM
+  R4: Cloudflare R2 | Lưu trữ tệp | Lưu ảnh chụp và khung ảnh
+  R5: Socket.IO, Redis | Thời gian thực | Đồng bộ phòng chụp nhóm, cập nhật bảng tin, dữ liệu tạm
+  R6: LiveKit | Video trực tuyến | Video trong phòng chụp nhóm
+  R7: Sepay | Thanh toán | Thanh toán booking
+  R8: Google, Facebook | Đăng nhập bên thứ ba | Phương thức đăng nhập bổ sung
+[P274|Normal] Các công nghệ trên là cơ sở để phân tích và thiết kế hệ thống ở Chương 3.
+[P275|Heading 1] PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG
+[P276|Heading 2] Khảo sát bài toán và xác định yêu cầu
+[P277|Heading 3] Bài toán và đối tượng sử dụng
+[P278|Normal] KH BOOTH là nền tảng web photobooth kết hợp trải nghiệm chụp ảnh trực tuyến và nghiệp vụ đặt dịch vụ photobooth cho sự kiện. Hệ thống được chia thành bốn nhóm vấn đề chính:
+[P279|Normal] Chụp, lưu và chia sẻ ảnh: người dùng cần chọn frame, chụp ảnh, ghép vào frame, lưu kết quả và chia sẻ lên cộng đồng.
+[P280|Normal] Chụp nhóm trực tuyến: nhiều người ở các vị trí khác nhau cần cùng tham gia một phiên chụp, nhìn thấy nhau qua video và thực hiện thao tác chụp đồng bộ.
+[P281|Normal] Hỗ trợ bằng AI và xử lý ảnh:
+[P282|Normal] Trợ lý AI ChatBox tư vấn về trải nghiệm photobooth, gợi ý tư thế chụp, frame và caption.
+[P283|Normal] Các công cụ hậu kỳ ảnh chạy trên trình duyệt gồm tách nền, tạo sticker/icon và làm đẹp da.
+[P284|Normal] Hỗ trợ quản trị viên cấu hình frame bằng cách tự động nhận diện vùng slot ảnh.
+[P285|Normal] Xác định những vi phạm ngôn ngữ cộng đồng của người dùng, tránh trường hợp thô tục trong các đoạn bình luận.
+[P286|Normal] Đặt dịch vụ photobooth sự kiện: khách hàng đặt lịch, thanh toán và theo dõi đơn; quản trị viên tiếp nhận, cập nhật trạng thái và xử lý hoàn tiền.
+[P287|Normal] Việc khảo sát hiện trạng chỉ dựa trên một số sản phẩm photobooth trực tuyến cụ thể đã nêu trong phần Lời mở đầu, không khái quát toàn bộ thị trường. Các yêu cầu được xác định từ việc phân tích những sản phẩm trên thị trường và nghiệp vụ của nhóm.
+[P288|Heading 3] Tác nhân và hệ thống bên ngoài
+[P289|Normal] Các tác nhân tương tác với hệ thống gồm ba vai trò người dùng và các hệ thống bên ngoài, được tóm tắt ở Bảng 3-1.
+[P290|Normal] Bảng 3-1 Các tác nhân của hệ thống
+--- TABLE 1 (9x3) ---
+  R0: Tác nhân | Loại | Mô tả
+  R1: Khách truy cập | Người dùng | Chưa đăng nhập; xem nội dung công khai, danh sách frame, thông tin dịch vụ; đăng ký và đăng nhập.
+  R2: Khách hàng | Người dùng | Đã đăng nhập; chụp ảnh, hậu kỳ ảnh, chụp nhóm, đăng bài và tương tác, trò chuyện với ChatBox, đặt lịch và thanh toán.
+  R3: Quản trị viên | Người dùng | Tài khoản vận hành; xem booking và cập nhật trạng thái sự kiện theo quyền được cấp; không có quyền hoàn tiền và các chức năng quản trị khác.
+  R4: Quản trị viên | Người dùng | Có toàn bộ chức năng đặt lịch và các chức năng quản trị: tài khoản, khách hàng, frame,  / type style, bài viết, kiểm duyệt, hoàn tiền, hỗ trợ qua chat.
+  R5: Nhà cung cấp thanh toán | Hệ thống ngoài | Hiện tại hệ thống áp dụng thanh toán qua cổng thanh toán Sepay, giúp cho việc thanh toán trở nên minh bạch và xử lý các bước tiếp theo sau khi thanh toán xong.
+  R6: Nhà cung cấp AI | Hệ thống ngoài | Hệ thống chụp photobooth gọi các nhà cung cấp token để tạo phản hồi cho ChatBox theo thứ tự dự phòng Groq → Google Gemini → OpenRouter. Nếu các dịch vụ bên ngoài không khả dụng hoặc chưa có API key, hệ thống sẽ báo lỗi chat box AI không khả dụng
+  R7: Nhà cung cấp đăng nhập | Hệ thống ngoài | Đăng nhập bên thứ ba qua Google và Facebook (OAuth).
+  R8: LiveKit | Hệ thống ngoài | Máy chủ media WebRTC phục vụ video trong phòng chụp nhóm. Để đồng bộ được giữa các người dùng trong các phiên chụp nhóm. Hệ thống đã xây dựng Socket.IO, để giải quyết được vấn đề này.
+[P292|Heading 3] Yêu cầu chức năng
+[P293|Normal] Yêu cầu chức năng được chia theo chín nhóm và liệt kê ở Bảng 3-2. Cột “Vai trò” cho biết đối tượng thực hiện hoặc hưởng lợi từ chức năng. Mô tả chi tiết hơn của từng vai trò nằm ở mục 1.4.
+[P294|Normal] Bảng 3-2 Yêu cầu chức năng của hệ thống
+--- TABLE 2 (54x3) ---
+  R0: Mã | Yêu cầu | Vai trò
+  R1: Nhóm TK – Tài khoản và xác thực | Nhóm TK – Tài khoản và xác thực | Nhóm TK – Tài khoản và xác thực
+  R2: TK-01 | Đăng ký tài khoản và xác thực email. | Khách truy cập
+  R3: TK-02 | Đăng nhập bằng tài khoản hệ thống. | Khách truy cập
+  R4: TK-03 | Đăng nhập bằng tài khoản Google hoặc Facebook (theo triển khai của dự án). | Khách truy cập
+  R5: TK-04 | Quản lý hồ sơ cá nhân. | Khách hàng
+  R6: Nhóm CA – Chụp ảnh | Nhóm CA – Chụp ảnh | Nhóm CA – Chụp ảnh
+  R7: CA-01 | Xem danh sách frame (có thể được lọc qua loại frame và type style) và chọn frame. | Khách truy cập (xem), khách hàng (chọn)
+  R8: CA-02 | Chụp ảnh đơn theo số slot của frame. | Khách hàng
+  R9: CA-03 | Ghép ảnh vào frame và xem trước kết quả. | Khách hàng
+  R10: CA-04 | Lưu kết quả và xem lại lịch sử ảnh. | Khách hàng
+  R11: Nhóm CN – Chụp nhóm đồng bộ | Nhóm CN – Chụp nhóm đồng bộ | Nhóm CN – Chụp nhóm đồng bộ
+  R12: CN-01 | Tạo phòng chụp nhóm, chọn frame, nhận mã tham gia. | Khách hàng (chủ phòng)
+  R13: CN-02 | Tham gia phòng bằng mã tham gia. | Khách hàng
+  R14: CN-03 | Truyền video giữa các thành viên trong phòng (LiveKit/WebRTC). | Khách hàng
+  R15: CN-04 | Đồng bộ thao tác và trạng thái phòng theo thời gian thực (Socket.IO). | Khách hàng
+  R16: CN-05 | Chủ phòng tùy chỉnh và hoàn tất kết quả chụp nhóm. | Khách hàng (chủ phòng)
+  R17: Nhóm CD – Cộng đồng | Nhóm CD – Cộng đồng | Nhóm CD – Cộng đồng
+  R18: CD-01 | Đăng bài từ ảnh đã chụp. | Khách hàng
+  R19: CD-02 | Xem bảng tin. | Khách hàng
+  R20: CD-03 | Thích, bình luận, lưu và chia sẻ lại bài viết. | Khách hàng
+  R21: CD-04 | Nhận thông báo cập nhật về lượng tương tác của bài đăng giá đã đăng theo thời gian thực  . | Khách hàng
+  R22: Nhóm AI – AI ChatBox | Nhóm AI – AI ChatBox | Nhóm AI – AI ChatBox
+  R23: AI-01 | Nhắn tin với trợ lý Photobooth. | Khách hàng
+  R24: AI-02 | Nhận gợi ý tư thế chụp, frame và caption. | Khách hàng
+  R25: AI-03 | Chuyển sang nhà cung cấp AI dự phòng khi nhà cung cấp đang dùng bị lỗi. | Hệ thống
+  R26: AI-04 | Yêu cầu chuyển hội thoại cho quản trị viên khi cần hỗ trợ. | Khách hàng
+  R27: AI-05 | Xem và trả lời tin nhắn của khách hàng. | Quản trị viên
+  R28: Nhóm XL – Xử lý ảnh phía khách hàng | Nhóm XL – Xử lý ảnh phía khách hàng | Nhóm XL – Xử lý ảnh phía khách hàng
+  R29: XL-01 | Tách nền ảnh ngay trên trình duyệt. | Khách hàng
+  R30: XL-02 | Thay nền bằng ảnh đã tách nền. | Khách hàng
+  R31: XL-03 | Tạo sticker/icon từ ảnh đã tách nền, có thể thêm viền. | Khách hàng
+  R32: XL-04 | Làm đẹp da trên trình duyệt (bằng MediaPipe và canvas). | Khách hàng
+  R33: Nhóm QF – Quản lý frame và Type Style | Nhóm QF – Quản lý frame và Type Style | Nhóm QF – Quản lý frame và Type Style
+  R34: QF-01 | Tạo frame, tải ảnh frame lên, xóa frame. | Quản trị viên
+  R35: QF-02 | Import ảnh frame và tự động nhận diện vùng slot ảnh. | Quản trị viên
+  R36: QF-03 | Rà soát, chỉnh kích thước và vị trí slot; dùng preset hoặc công cụ sửa mask. | Quản trị viên
+  R37: QF-04 | Lưu cấu hình bố cục frame (layout_config). | Quản trị viên
+  R38: QF-05 | Quản lý Type Style: tạo, sửa, xóa; gán hoặc gỡ frame; xem thống kê và danh sách frame chưa gán. | Quản trị viên
+  R39: Nhóm BK – Booking và thanh toán | Nhóm BK – Booking và thanh toán | Nhóm BK – Booking và thanh toán
+  R40: BK-01 | Xem khung giờ và kiểm tra lịch trống. | Khách hàng
+  R41: BK-02 | Ước tính chi phí; chọn dịch vụ và frame. | Khách hàng
+  R42: BK-03 | Gửi yêu cầu đặt lịch. | Khách hàng
+  R43: BK-04 | Thanh toán booking bằng mã QR hoặc đường dẫn thanh toán qua cổng Sepay. | Khách hàng
+  R44: BK-05 | Nhận webhook/callback, xác thực giao dịch và cập nhật trạng thái thanh toán, booking. | Hệ thống
+  R45: BK-06 | Xem, hủy và theo dõi trạng thái booking của mình. | Khách hàng
+  R46: BK-07 | Xem booking và cập nhật trạng thái sự kiện. | Quản trị viên
+  R47: BK-08 | Xem yêu cầu hoàn tiền; duyệt hoặc từ chối. | Quản trị viên
+  R48: Nhóm QT – Quản trị | Nhóm QT – Quản trị | Nhóm QT – Quản trị
+  R49: QT-01 | Quản lý tài khoản: danh sách, thống kê, chi tiết, khóa/mở khóa, đổi vai trò, xuất CSV. | Quản trị viên
+  R50: QT-02 | Quản lý khách hàng: thống kê, chi tiết, lịch sử chụp ảnh, xuất CSV. | Quản trị viên
+  R51: QT-03 | Quản lý bài viết và đánh giá: số liệu, phân tích, thay đổi hiển thị, ghim, xóa, bài thịnh hành, xuất CSV. | Quản trị viên
+  R52: QT-04 | Kiểm duyệt nội dung: hàng đợi, bình luận, bằng chứng báo cáo, kết luận vi phạm. | Quản trị viên
+  R53: QT-05 | Gửi thông báo broadcast. | Quản trị viên
+[P296|Heading 3] Yêu cầu phi chức năng
+[P297|Normal] Bảng 3-3 Yêu cầu phi chức năng
+--- TABLE 3 (8x2) ---
+  R0: Nhóm | Yêu cầu và cách thiết kế đáp ứng
+  R1: Bảo mật | Phân quyền những trang cho riêng từng tài khoản như admin và user.  / Thông tin bí mật của nhà cung cấp, không đưa vào mã nguồn của người dùng. / Thông báo giao dịch từ Sepay phải được xác thực trước khi, hệ thống thanh thanh toán trả về hệ thống chụp photobooth để cập nhật trạng thái thanh toán.
+  R2: Quyền riêng tư ảnh | Các xử lý ảnh của khách hàng (tách nền, tạo sticker/icon, làm đẹp da) chạy trên thiết bị người dùng. / Ảnh chỉ được tải lên lưu trữ khi người dùng thực hiện thao tác lưu hoặc đăng. / Hinh ảnh sau khi chụp của khách hàng sẽ được lưu ở trên Cloudflare R2, và luôn phải config cấu hình giới hạn quyền truy cập
+  R3: Hiệu năng | Thao tác tương tác (chụp, xem trước, nhắn tin, đồng bộ phòng) cần phản hồi đủ nhanh và mượt mà giúp tăng trải nghiệm người dùng. / Chất lượng và tốc độ xử lý ảnh phía người dùng phụ thuộc cấu hình thiết bị và trình duyệt.
+  R4: Khả dụng | Ứng dụng web chạy trên trình duyệt hiện đại có hỗ trợ camera. Cung cấp được những hình ảnh sắc nét cho người dùng.
+  R5: Độ tin cậy | Dữ liệu nghiệp vụ lưu trong database; bên cạnh đó cần sử dụng thêm cache để tăng tốc độ đọc dữ liệu . / ChatBox AI luôn phải phản hồi người dùng,   / Trạng thái thanh toán dựa trên thông báo từ hệ thống cổng thanh toán Sepay.
+  R6: Đồng bộ thời gian thực | Truyền sự kiện đồng bộ (vào phòng, bắt đầu chụp, cập nhật tương tác); và cả video/âm thanh.  / Hệ thống tự kết nối lại và người dùng tham gia lại kênh phòng, nhưng server không phát lại sự kiện đã bỏ lỡ.  / Thông tin phòng và thành viên được lưu trong cơ sở dữ liệu để tải lại.
+  R7: Bảo trì và mở rộng | Các mã nguồn code ở cả frontend và backend; backend tổ chức theo các nhóm chức năng; nhà cung cấp thanh toán chọn theo cấu hình để có thể thay đổi mà không đổi giao diện người dùng.
+[P299|Heading 3] Quy tắc nghiệp vụ, phân quyền và giới hạn hệ thống
+[P300|Normal] Phân quyền theo vai trò được tổng hợp ở Bảng 3-4, dựa trên mô tả yêu cầu ở mục 1.4. Dấu “✓” là chức năng thuộc phạm vi của vai trò; dấu “—” là chức năng không thuộc phạm vi vai trò đó.
+[P301|Normal] Bảng 3-4 Phân quyền theo vai trò
+--- TABLE 4 (14x4) ---
+  R0: Chức năng | Khách truy cập | Khách hàng | Quản trị viên
+  R1: Xem nội dung công khai, frame, thông tin dịch vụ |  |  | 
+  R2: Chụp ảnh, hậu kỳ ảnh, lưu và xem lịch sử ảnh | — |  | —
+  R3: Chụp nhóm trực tuyến | — |  | —
+  R4: Đăng bài và tương tác trên bảng tin | — |  | —
+  R5: Trò chuyện với AI ChatBox | — |  | —
+  R6: Trả lời phiên chat được chuyển cho admin | — | — | 
+  R7: Đặt lịch, thanh toán, xem/hủy đơn của mình | — |  | —
+  R8: Xem booking và cập nhật trạng thái sự kiện | — | — | 
+  R9: Duyệt hoặc từ chối hoàn tiền | — | — | 
+  R10: Quản lý frame, Type Style, import frame | — | — | 
+  R11: Quản lý tài khoản, khách hàng, xuất CSV | — | — | 
+  R12: Quản lý bài viết, đánh giá, kiểm duyệt | — | — | 
+  R13: Gửi thông báo broadcast (API) | — | — | 
+[P303|Normal] Bảng 3-4 mô tả các chức năng được gán cho từng vai trò, không mặc định quản trị viên kế thừa toàn bộ quyền của khách hàng. Quyền thực tế được xác định riêng theo từng API và bộ kiểm tra vai trò.
+[P304|Normal] Bảng 3-5 Quy tắc nghiệp vụ
+--- TABLE 5 (12x2) ---
+  R0: Mã | Quy tắc
+  R1: BR-01 | Chỉ khách hàng đã đăng nhập mới được lưu ảnh, đăng bài, tương tác và đặt lịch; khách truy cập chỉ xem nội dung công khai.
+  R2: BR-02 | Phòng chụp nhóm có một chủ phòng; thành viên khác tham gia bằng mã tham gia; chủ phòng là người hoàn tất kết quả chụp nhóm.
+  R3: BR-03 | Hệ thống chỉ chuyển booking sang trạng thái đã thanh toán sau khi nhận và xác thực thông báo giao dịch từ nhà cung cấp thanh toán. Giao diện client không tự xác nhận thanh toán.
+  R4: BR-04 | Nhà cung cấp thanh toán mặc định là SePay theo cấu hình hệ thống thanh toán.
+  R5: BR-05 | Hệ thống thanh toán có cấu hình ghi đè số tiền booking dùng cho thử nghiệm. Giá trị mặc định là 1.000 đồng để giúp cho việc kiểm thử trở nên dễ dàng hơn.
+  R6: BR-06 | Chỉ quản trị viên được duyệt hoặc từ chối hoàn tiền; xem đơn và cập nhật trạng thái sự kiện.
+  R7: BR-07 | Kết quả tự động nhận diện slot frame chỉ là đề xuất; layout config chỉ được lưu sau khi quản trị viên rà soát và xác nhận.
+  R8: BR-08 | Nhóm phân loại frame gồm các thuộc tính như tên, mô tả, trạng thái và thứ tự hiển thị; một frame có thể được gán vào hoặc gỡ khỏi.
+  R9: BR-09 | Nội dung phản hồi của ChatBox mang tính gợi ý, khi cần hỗ trợ, khách hàng có thể chuyển hội thoại cho quản trị viên.
+  R10: BR-10 | Các xử lý ảnh của khách hàng (tách nền, sticker/icon, làm đẹp da) chạy phía người dùng.
+  R11: BR-11 | Quản trị viên có thể khóa hoặc mở khóa tài khoản và đổi vai trò giữa quản trị viên và khách hàng.
+[P306|Normal] Giới hạn của hệ thống. Hệ thống là ứng dụng web, không phải ứng dụng di động trong apple store hay CH play. Hệ thống số hóa việc đặt lịch, thanh toán và theo dõi trạng thái booking nhưng không điều phối nhân sự, không sản xuất hay vận chuyển thiết bị photobooth và không thay thế các thao tác vật lý tại địa điểm sự kiện. Chức năng nhận diện slot frame dựa trên xử lý pixel nên phụ thuộc vào việc ảnh frame có vùng trong suốt (alpha) hoặc vùng được đánh dấu màu; các trường hợp khác cần quản trị viên chỉnh tay. Chất lượng tách nền và làm đẹp da phụ thuộc điều kiện ảnh và thiết bị, và báo cáo không đánh giá định lượng độ chính xác của các chức năng này.
+[P307|Heading 2] Mô hình hóa yêu cầu
+[P308|Heading 3] Biểu đồ Use Case tổng quát
+[P310|Normal] Hình 3-1 Biểu đồ Use Case tổng quát của hệ thống KH BOOTH
+[P311|Heading 3] Biểu đồ Use Case theo phân hệ
+[P312|Normal] Do biểu đồ tổng quát có nhiều use case, các biểu đồ theo phân hệ dưới đây làm rõ quan hệ include/extend. Phân hệ chụp ảnh, hậu kỳ và cộng đồng (Hình 3-2): các chức năng làm đẹp da, tách nền/thay nền là mở rộng (extend) của luồng chụp và chỉnh sửa ảnh; sticker/icon dựa trên kết quả tách nền; chủ phòng hoàn tất kết quả là mở rộng của chụp nhóm.
+[P314|Normal] Hình 3-2 Biểu đồ Use Case phân hệ chụp ảnh, hậu kỳ và cộng đồng
+[P315|Normal] Phân hệ AI ChatBox, booking và thanh toán (Hình 3-3): hiện tại hệ thống chatbox giúp cho người dùng sẽ có thể nhận được những lời gợi ý và các thông tin cần thiết từ AI, tuy nhiên nếu cần thiết thì hệ thống chatbox cũng sẽ kết nối với admin qua yêu cầu của người dùng ; thanh toán booking là bước bắt buộc sau khi gửi yêu cầu đặt lịch; quản trị viên cùng cập nhật trạng thái booking và hoàn tiền.
+[P317|Normal] Hình 3-3 Biểu đồ Use Case phân hệ AI ChatBox, booking và thanh toán
+[P318|Normal] Phân hệ quản trị (Hình 3-4) gồm các chức năng chỉ dành cho quản trị viên. Import frame và nhận diện slot tự động là phần mở rộng của quản lý frame.
+[P320|Normal] Hình 3-4 Biểu đồ Use Case phân hệ quản trị
+[P321|Heading 3] Đặc tả Use Case tiêu biểu
+[P322|Normal] Bảng 3-6 Đặc tả UC-01 – Trò chuyện với AI ChatBox và chuyển cho quản trị viên
+--- TABLE 6 (18x3) ---
+  R0: Use case: Trò chuyện với AI ChatBox và chuyển cho quản trị viên | Use case: Trò chuyện với AI ChatBox và chuyển cho quản trị viên | Use case: Trò chuyện với AI ChatBox và chuyển cho quản trị viên
+  R1: Mã use case | UC-01 | UC-01
+  R2: Mục đích | Hỗ trợ khách hàng bằng trợ lý AI và chuyển hội thoại cho quản trị viên khi cần hỗ trợ trực tiếp. | Hỗ trợ khách hàng bằng trợ lý AI và chuyển hội thoại cho quản trị viên khi cần hỗ trợ trực tiếp.
+  R3: Mô tả | Khách hàng nhắn tin với trợ lý Photobooth để được gợi ý tư thế chụp, frame, caption; khi cần hỗ trợ, khách hàng yêu cầu chuyển hội thoại cho quản trị viên. | Khách hàng nhắn tin với trợ lý Photobooth để được gợi ý tư thế chụp, frame, caption; khi cần hỗ trợ, khách hàng yêu cầu chuyển hội thoại cho quản trị viên.
+  R4: Tác nhân | Khách hàng (chính); quản trị viên; hệ thống AI (hệ thống ngoài). | Khách hàng (chính); quản trị viên; hệ thống AI (hệ thống ngoài).
+  R5: Điều kiện trước | Người dùng phải có tài khoản. | Người dùng phải có tài khoản.
+  R6: Điều kiện sau | Tin nhắn và phản hồi được lưu trong phiên chat. | Tin nhắn và phản hồi được lưu trong phiên chat.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Người dùng | Người dùng | Hệ thống
+  R9: 1. Khách hàng mở ChatBox, nhập và gửi tin nhắn. | 1. Khách hàng mở ChatBox, nhập và gửi tin nhắn. | 2. Lưu tin nhắn của khách hàng.
+  R10:  |  | 3. Gọi mô hình ngôn ngữ (LLM) của nhà cung cấp bên ngoài kèm ngữ cảnh hội thoại của người dùng.
+  R11:  |  | 4. Nhận nội dung AI trả về, lưu phản hồi và gửi về giao diện người dùng.
+  R12:  |  | 5. Hiển thị phản hồi (gợi ý tư thế, frame, caption).
+  R13: 6. Khi cần hỗ trợ, khách hàng chọn chuyển cho quản trị viên. | 6. Khi cần hỗ trợ, khách hàng chọn chuyển cho quản trị viên. | 7. Đánh dấu phiên chat cần admin xử lý.
+  R14: 8. Quản trị viên xem phiên chat và trả lời. | 8. Quản trị viên xem phiên chat và trả lời. | 9. Lưu tin nhắn và chuyển tới khách hàng.
+  R15: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R16: 3.1. API key của model AI đang dùng lỗi hoặc không phản hồi | 3.1. API key của model AI đang dùng lỗi hoặc không phản hồi | 3.2. Chuyển sang model AI dự phòng và tiếp tục từ bước 4.
+  R17: 7.1. Không có Admin trực tuyến | 7.1. Không có Admin trực tuyến | 7.2. Tin nhắn vẫn được lưu trong cơ sở dữ liệu và sự kiện được gửi vào hộp thư Admin; Admin có thể xem phiên khi kết nối sau.
+[P325|Normal] Hình 3-5 Sơ đồ Activity UC-01 – Trò chuyện với AI ChatBox và chuyển cho quản trị viên
+[P328|Normal] Hình 3-6 Sơ đồ Sequence UC-01 – Trò chuyện với AI ChatBox và chuyển cho quản trị viên
+[P331|Normal] Bảng 3-7 Đặc tả UC-02 – Chụp và chỉnh sửa ảnh
+--- TABLE 7 (20x3) ---
+  R0: Use case: Chụp và chỉnh sửa ảnh | Use case: Chụp và chỉnh sửa ảnh | Use case: Chụp và chỉnh sửa ảnh
+  R1: Mã use case | UC-02 | UC-02
+  R2: Mục đích | Cho phép khách hàng chụp ảnh, hậu kỳ trên trình duyệt, ghép vào frame và lưu kết quả. | Cho phép khách hàng chụp ảnh, hậu kỳ trên trình duyệt, ghép vào frame và lưu kết quả.
+  R3: Mô tả | Khách hàng chọn frame, chụp ảnh, hậu kỳ ảnh trên trình duyệt (làm đẹp da, tách nền, thay nền, sticker/icon), ghép với frame và lưu kết quả. | Khách hàng chọn frame, chụp ảnh, hậu kỳ ảnh trên trình duyệt (làm đẹp da, tách nền, thay nền, sticker/icon), ghép với frame và lưu kết quả.
+  R4: Tác nhân | Khách hàng. | Khách hàng.
+  R5: Điều kiện trước | Đã đăng nhập; trình duyệt cho phép truy cập camera; có frame khả dụng. | Đã đăng nhập; trình duyệt cho phép truy cập camera; có frame khả dụng.
+  R6: Điều kiện sau | Ảnh kết quả được lưu trong lưu trữ tệp và có bản ghi trong lịch sử của khách hàng. | Ảnh kết quả được lưu trong lưu trữ tệp và có bản ghi trong lịch sử của khách hàng.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Khách hàng | Khách hàng | Hệ thống
+  R9: 1. Chọn frame. | 1. Chọn frame. | 
+  R10: 2. Cấp quyền camera và chụp ảnh. | 2. Cấp quyền camera và chụp ảnh. | 
+  R11: 3. (Tùy chọn) Làm đẹp da. | 3. (Tùy chọn) Làm đẹp da. | 
+  R12: 4. (Tùy chọn) Tách nền; thay nền hoặc tạo sticker/icon từ ảnh đã tách nền, có thể thêm viền. | 4. (Tùy chọn) Tách nền; thay nền hoặc tạo sticker/icon từ ảnh đã tách nền, có thể thêm viền. | 5. Ghép ảnh vào các slot của frame.
+  R13: 6. Lưu kết quả. | 6. Lưu kết quả. | 7. Tải ảnh lên lưu trữ và ghi nhận vào lịch sử.
+  R14: 8. (Tùy chọn) Đăng ảnh lên cộng đồng. | 8. (Tùy chọn) Đăng ảnh lên cộng đồng. | 
+  R15: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R16: 2.1. Khách hàng từ chối quyền camera hoặc không có camera | 2.1. Khách hàng từ chối quyền camera hoặc không có camera | 2.2. Thông báo, không thể chụp.
+  R17: 3.1. Không phát hiện khuôn mặt | 3.1. Không phát hiện khuôn mặt | 3.2. Không chỉnh sửa pixel ảnh.
+  R18: 4.1. Tách nền lỗi hoặc thư viện không tải được | 4.1. Tách nền lỗi hoặc thư viện không tải được | 4.2. Giao diện ghi nhận và hiển thị lỗi cho ảnh tương ứng.
+  R19: 6.1. Tải lên lỗi | 6.1. Tải lên lỗi | 6.2. Kết quả chưa được lưu, khách hàng có thể thử lại.
+[P334|Normal] Hình 3-7 Sơ đồ Activity UC-02 – Chụp và chỉnh sửa ảnh
+[P337|Normal] Hình 3-8 Sơ đồ Sequence UC-02 – Chụp và chỉnh sửa ảnh
+[P339|Normal] Bảng 3-8 Đặc tả UC-03 – Import frame và nhận diện slot (quản trị viên)
+--- TABLE 8 (18x3) ---
+  R0: Use case: Import frame và nhận diện slot (quản trị viên) | Use case: Import frame và nhận diện slot (quản trị viên) | Use case: Import frame và nhận diện slot (quản trị viên)
+  R1: Mã use case | UC-03 | UC-03
+  R2: Mục đích | Giúp quản trị viên import frame và cấu hình bố cục các vùng slot ảnh. | Giúp quản trị viên import frame và cấu hình bố cục các vùng slot ảnh.
+  R3: Mô tả | Quản trị viên tải ảnh frame lên; trình duyệt tự động nhận diện vùng slot ảnh bằng xử lý ảnh; quản trị viên rà soát, chỉnh sửa và lưu cấu hình bố cục. | Quản trị viên tải ảnh frame lên; trình duyệt tự động nhận diện vùng slot ảnh bằng xử lý ảnh; quản trị viên rà soát, chỉnh sửa và lưu cấu hình bố cục.
+  R4: Tác nhân | Quản trị viên. | Quản trị viên.
+  R5: Điều kiện trước | Đăng nhập với vai trò quản trị viên; có ảnh frame với vùng slot trong suốt hoặc được đánh dấu bằng màu. | Đăng nhập với vai trò quản trị viên; có ảnh frame với vùng slot trong suốt hoặc được đánh dấu bằng màu.
+  R6: Điều kiện sau | Frame mới được lưu; có thể gán vào Type Style. | Frame mới được lưu; có thể gán vào Type Style.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Quản trị viên | Quản trị viên | Hệ thống
+  R9: 1. Chọn ảnh frame để import. | 1. Chọn ảnh frame để import. | 2. Trình duyệt đọc ảnh, phát hiện vùng trong suốt hoặc vùng màu đánh dấu.
+  R10:  |  | 3. Tìm các vùng liên thông, sắp xếp thứ tự slot và đề xuất tỷ lệ frame theo kích thước ảnh.
+  R11:  |  | 4. Hiển thị các slot đã nhận diện.
+  R12: 5. Kiểm tra, chỉnh kích thước/vị trí slot; có thể dùng preset. | 5. Kiểm tra, chỉnh kích thước/vị trí slot; có thể dùng preset. | 
+  R13: 6. Chọn Type Style (nếu cần) và lưu. | 6. Chọn Type Style (nếu cần) và lưu. | 7. Lưu frame; frame xuất hiện trong danh sách.
+  R14: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R15: 2.1. Tệp không hợp lệ | 2.1. Tệp không hợp lệ | 2.2. Thông báo lỗi và yêu cầu chọn lại.
+  R16: 3.1. Không phát hiện slot nào | 3.1. Không phát hiện slot nào | 3.2. Quản trị viên dùng preset hoặc sửa thủ công.
+  R17: 7.1. Lưu lỗi (mạng, lưu trữ) | 7.1. Lưu lỗi (mạng, lưu trữ) | 7.2. Thông báo lỗi; dữ liệu đang chỉnh còn trên giao diện để lưu lại.
+[P341|Normal] Hình 3-9 Sơ đồ Activity UC-03 – Import frame và nhận diện slot (quản trị viên)
+[P343|Normal] Hình 3-10 Sơ đồ Sequence UC-03 – Import frame và nhận diện slot (quản trị viên)
+[P345|Normal] Bảng 3-9 Đặc tả UC-04 – Chụp nhóm đồng bộ
+--- TABLE 9 (20x3) ---
+  R0: Use case: Chụp nhóm đồng bộ | Use case: Chụp nhóm đồng bộ | Use case: Chụp nhóm đồng bộ
+  R1: Mã use case | UC-04 | UC-04
+  R2: Mục đích | Cho phép nhiều khách hàng ở xa nhau cùng chụp ảnh nhóm theo thao tác đồng bộ. | Cho phép nhiều khách hàng ở xa nhau cùng chụp ảnh nhóm theo thao tác đồng bộ.
+  R3: Mô tả | Chủ phòng tạo phòng; các thành viên tham gia bằng mã; mọi người cùng chụp theo thao tác đồng bộ và chủ phòng hoàn tất kết quả. | Chủ phòng tạo phòng; các thành viên tham gia bằng mã; mọi người cùng chụp theo thao tác đồng bộ và chủ phòng hoàn tất kết quả.
+  R4: Tác nhân | Khách hàng (chủ phòng), khách hàng (thành viên), LiveKit (hệ thống ngoài). | Khách hàng (chủ phòng), khách hàng (thành viên), LiveKit (hệ thống ngoài).
+  R5: Điều kiện trước | Các thành viên đã đăng nhập; có frame để chọn; trình duyệt hỗ trợ camera. | Các thành viên đã đăng nhập; có frame để chọn; trình duyệt hỗ trợ camera.
+  R6: Điều kiện sau | Kết quả chụp nhóm được lưu; phòng chuyển sang trạng thái kết thúc. | Kết quả chụp nhóm được lưu; phòng chuyển sang trạng thái kết thúc.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Khách hàng | Khách hàng | Hệ thống
+  R9: 1. Chủ phòng tạo phòng và chọn frame. | 1. Chủ phòng tạo phòng và chọn frame. | 2. Tạo phòng và mã tham gia.
+  R10: 3. Thành viên nhập mã và tham gia. | 3. Thành viên nhập mã và tham gia. | 4. Thông báo thành viên mới cho cả phòng.
+  R11: 5. Mỗi người kết nối video (LiveKit). | 5. Mỗi người kết nối video (LiveKit). | 
+  R12: 6. Chủ phòng bắt đầu phiên chụp. | 6. Chủ phòng bắt đầu phiên chụp. | 7. Phát sự kiện đồng bộ tới các thành viên.
+  R13: 8. Mỗi thành viên gửi ảnh chụp theo lượt lên hệ thống. | 8. Mỗi thành viên gửi ảnh chụp theo lượt lên hệ thống. | 
+  R14: 9. Chủ phòng tùy chỉnh và hoàn tất kết quả. | 9. Chủ phòng tùy chỉnh và hoàn tất kết quả. | 10. Lưu kết quả chụp nhóm.
+  R15: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R16: 3.1. Mã tham gia sai hoặc phòng không còn khả dụng | 3.1. Mã tham gia sai hoặc phòng không còn khả dụng | 3.2. Từ chối tham gia.
+  R17: 5.1. Không kết nối được video | 5.1. Không kết nối được video | 5.2. Người dùng không thấy video của nhau; thông báo lỗi.
+  R18: 6.1. Mất kết nối | 6.1. Mất kết nối | 6.2. Người dùng tự kết nối lại. Tiến trình lượt chụp trong bộ nhớ hệ thống không được phục hồi sau khi khởi động lại.
+  R19: 9.1. Thành viên đang ở trạng thái READY | 9.1. Thành viên đang ở trạng thái READY | 9.2. Chuyển lại JOINED, không xóa thành viên hoặc tự đóng phòng.
+[P348|Normal] Hình 3-11 Sơ đồ Activity UC-04 – Chụp nhóm đồng bộ
+[P350|Normal] Hình 3-12 Sơ đồ Sequence UC-04 – Chụp nhóm đồng bộ
+[P352|Normal] Bảng 3-10 Đặc tả UC-05 – Đặt booking và thanh toán
+--- TABLE 10 (20x3) ---
+  R0: Use case: Đặt booking và thanh toán | Use case: Đặt booking và thanh toán | Use case: Đặt booking và thanh toán
+  R1: Mã use case | UC-05 | UC-05
+  R2: Mục đích | Cho phép khách hàng đặt lịch photobooth sự kiện và thanh toán qua SePay. | Cho phép khách hàng đặt lịch photobooth sự kiện và thanh toán qua SePay.
+  R3: Mô tả | Khách hàng chọn khung giờ, dịch vụ và frame, gửi yêu cầu đặt lịch và thanh toán; hệ thống xác nhận thanh toán dựa trên thông báo giao dịch từ cổng thanh toán SePay. | Khách hàng chọn khung giờ, dịch vụ và frame, gửi yêu cầu đặt lịch và thanh toán; hệ thống xác nhận thanh toán dựa trên thông báo giao dịch từ cổng thanh toán SePay.
+  R4: Tác nhân | Khách hàng; nhà cung cấp thanh toán SePay; quản trị viên (xử lý sau thanh toán). | Khách hàng; nhà cung cấp thanh toán SePay; quản trị viên (xử lý sau thanh toán).
+  R5: Điều kiện trước | Khách hàng đã đăng nhập; khung giờ còn trống. | Khách hàng đã đăng nhập; khung giờ còn trống.
+  R6: Điều kiện sau | Booking và thanh toán có trạng thái phản ánh kết quả giao dịch đã xác thực. | Booking và thanh toán có trạng thái phản ánh kết quả giao dịch đã xác thực.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Khách hàng | Khách hàng | Hệ thống
+  R9: 1. Xem khung giờ, kiểm tra lịch trống, xem ước tính chi phí, chọn dịch vụ và frame. | 1. Xem khung giờ, kiểm tra lịch trống, xem ước tính chi phí, chọn dịch vụ và frame. | 
+  R10: 2. Gửi yêu cầu đặt lịch. | 2. Gửi yêu cầu đặt lịch. | 3. Tạo booking và yêu cầu thanh toán ở trạng thái chờ thanh toán.
+  R11:  |  | 4. Trả về mã QR hoặc đường dẫn thanh toán cùng thông tin giao dịch.
+  R12: 5. Thanh toán theo hướng dẫn. | 5. Thanh toán theo hướng dẫn. | 6. Cổng thanh toán SePay gửi kết quả thanh toán về hệ thống.
+  R13:  |  | 7. Xác thực thông báo, đối chiếu với yêu cầu thanh toán và cập nhật trạng thái thanh toán, booking.
+  R14: 8. Xem trạng thái mới của booking. | 8. Xem trạng thái mới của booking. | 9. Quản trị viên xử lý booking.
+  R15: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R16: 1.1. Khung giờ không còn trống | 1.1. Khung giờ không còn trống | 1.2. Từ chối và yêu cầu chọn lại.
+  R17: 6.1. Không nhận được kết quả thanh toán | 6.1. Không nhận được kết quả thanh toán | 6.2. Booking tiếp tục chờ đến khi hết hạn giữ chỗ 15 phút.
+  R18: 7.1. Giao dịch không hợp lệ hoặc sai số tiền | 7.1. Giao dịch không hợp lệ hoặc sai số tiền | 7.2. Không cập nhật booking/payment và ghi log.
+  R19: 8.1. Khách hàng hủy booking | 8.1. Khách hàng hủy booking | 8.2. Với booking đã thanh toán có thể phát sinh yêu cầu hoàn tiền để quản trị viên duyệt hoặc từ chối.
+[P354|Normal] Hình 3-13 Sơ đồ Activity UC-05 – Đặt booking và thanh toán
+[P356|Normal] Hình 3-14 Sơ đồ Sequence UC-05 –Đặt booking và thanh toán
+[P358|Normal] Bảng 3-11 Đặc tả UC-06 – Đăng nhập / Đăng ký và xác thực OAuth
+--- TABLE 11 (17x3) ---
+  R0: Use case: Đăng nhập / Đăng ký và xác thực OAuth | Use case: Đăng nhập / Đăng ký và xác thực OAuth | Use case: Đăng nhập / Đăng ký và xác thực OAuth
+  R1: Mã use case | UC-06 | UC-06
+  R2: Mục đích | Xác thực người dùng để truy cập các chức năng theo vai trò. | Xác thực người dùng để truy cập các chức năng theo vai trò.
+  R3: Mô tả | Người dùng đăng ký tài khoản mới hoặc đăng nhập vào hệ thống bằng Email/Mật khẩu hoặc qua tài khoản Google/Facebook OAuth. | Người dùng đăng ký tài khoản mới hoặc đăng nhập vào hệ thống bằng Email/Mật khẩu hoặc qua tài khoản Google/Facebook OAuth.
+  R4: Tác nhân | Khách truy cập / Khách hàng (chính); Google / Facebook OAuth (hệ thống ngoài). | Khách truy cập / Khách hàng (chính); Google / Facebook OAuth (hệ thống ngoài).
+  R5: Điều kiện trước | Người dùng chưa đăng nhập; có kết nối mạng. | Người dùng chưa đăng nhập; có kết nối mạng.
+  R6: Điều kiện sau | Người dùng có phiên đăng nhập hợp lệ. | Người dùng có phiên đăng nhập hợp lệ.
+  R7: Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow) | Luồng sự kiện chính (Basic flow)
+  R8: Người dùng | Người dùng | Hệ thống
+  R9: 1. Chọn Đăng nhập/Đăng ký. | 1. Chọn Đăng nhập/Đăng ký. | 
+  R10: 2. Nhập Email/Mật khẩu và gửi yêu cầu đến hệ thống. | 2. Nhập Email/Mật khẩu và gửi yêu cầu đến hệ thống. | 3. Kiểm tra thông tin, đối chiếu mật khẩu.
+  R11:  |  | 4. Chuyển người dùng vào trang chủ.
+  R12: Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows) | Luồng sự kiện phụ (Alternative flows)
+  R13: 1.1. Chọn đăng nhập qua Google/Facebook OAuth | 1.1. Chọn đăng nhập qua Google/Facebook OAuth | 1.2. Chuyển hướng tới Google/Facebook OAuth; OAuth xác thực và trả về.
+  R14:  |  | 1.3. Lấy hồ sơ (Email, Tên, Avatar), tìm hoặc tạo tài khoản mới và tiếp tục từ bước 4.
+  R15: 1.4. Người dùng hủy xác thực OAuth | 1.4. Người dùng hủy xác thực OAuth | 1.5. Quay lại trang đăng nhập.
+  R16: 3.1. Sai Email/Mật khẩu hoặc tài khoản bị khóa | 3.1. Sai Email/Mật khẩu hoặc tài khoản bị khóa | 3.2. Trả về lỗi xác thực, giao diện thông báo.
+[P359|Normal] Hình 3-15 Sơ đồ Activity UC-06 – Đăng nhập / Đăng ký và xác thực OAuth
+[P360|Normal] Hình 3-16 Sơ đồ Sequence UC-06 – Đăng nhập / Đăng ký và xác thực OAuth
+[P361|Normal] Bảng 3-12 Đặc tả UC-07 – Đăng bài viết và tương tác trên cộng đồng
+[P362|Normal] Hình 3-17 Sơ đồ Activity UC-07 – Đăng bài viết và tương tác trên cộng đồng
+[P364|Normal] Hình 3-18 Sơ đồ Sequence UC-07 – Đăng bài viết và tương tác trên cộng đồng
+[P365|Normal] Bảng 3-13 Đặc tả UC-08 – Đăng ký gói Subscription và thanh toán
+[P366|Normal] Hình 3-19 Sơ đồ Activity UC-08 – Đăng ký gói Subscription và thanh toán
+[P367|Normal] Hình 3-20 Sơ đồ Sequence UC-08 – Đăng ký gói Subscription và thanh toán
+[P369|Normal] Bảng 3-14 Đặc tả UC-09 – Xuất ảnh/video/gif phiên chụp lên Google Drive
+[P370|Normal] Hình 3-21 Sơ đồ Activity UC-09 – Xuất ảnh/video/gif phiên chụp lên Google Drive
+[P371|Normal] Hình 3-22 Sơ đồ Sequence UC-09 – Xuất ảnh/video/gif phiên chụp lên Google Drive
+[P372|Normal] Bảng 3-15 Đặc tả UC-10 – Kiểm duyệt nội dung và xem thống kê Dashboard (Quản trị viên)
+[P373|Normal] Hình 3-23 Sơ đồ Activity UC-10 – Kiểm duyệt nội dung và xem thống kê Dashboard (Quản trị viên)
+
+Hình 3-24 Sơ đồ Sequence UC-10 – Kiểm duyệt nội dung và xem thống kê Dashboard (Quản trị viên)Bảng 3-16 Đặc tả UC-11 – Đăng bài đánh giá và bài viết đạt xu hướng (Trending)
+[P375|Normal] Hình 3-25 Sơ đồ Activity UC-11 – Đăng bài đánh giá và bài viết đạt xu hướng (Trending)
+[P377|Normal] Hình 3-26 Sơ đồ Sequence UC-11 – Đăng bài đánh giá và bài viết đạt xu hướng (Trending)
+[P379|Normal] Bảng 3-17 Đặc tả UC-12 – Lưu bài viết vào bộ sưu tập và tạo bộ sưu tập theo mục đích
+[P381|Normal] Hình 3-27 Sơ đồ Activity UC-12 – Lưu bài viết vào bộ sưu tập và tạo bộ sưu tập theo mục đích
+[P383|Normal] Hình 3-28 Sơ đồ Sequence UC-12 – Lưu bài viết vào bộ sưu tập và tạo bộ sưu tập theo mục đích
+[P385|Normal] Bảng 3-18 Đặc tả UC-13 – Xem lại và quản lý phiên chụp trong Album cá nhân
+[P387|Normal] Hình 3-29 Sơ đồ Activity UC-13 – Xem lại và quản lý phiên chụp trong Album cá nhân
+[P389|Normal] Hình 3-30 Sơ đồ Sequence UC-13 – Xem lại và quản lý phiên chụp trong Album cá nhân
+[P390|Normal] Bảng 3-19 Đặc tả UC-14 – Xem lại và đồng bộ kết quả phiên chụp trên Google Drive
+[P392|Normal] Hình 3-31 Sơ đồ Activity UC-14 – Xem lại và đồng bộ kết quả phiên chụp trên Google Drive
+[P394|Normal] Hình 3-32 Sơ đồ Sequence UC-14 – Xem lại và đồng bộ kết quả phiên chụp trên Google Drive
+[P395|Heading 2] Kiến trúc hệ thống
+[P396|Heading 3] Kiến trúc tổng thể
+[P397|Normal] Hệ thống KH BOOTH được xây dựng theo kiến trúc Monolith tách biệt giữa ứng dụng web phía client và hệ thống API/WebSocket phía server. Phía Frontend sử dụng React, TypeScript và Vite, kết hợp thư viện Ant Design, Zustand quản lý trạng thái và TanStack React Query để quản lý dữ liệu bất đồng bộ. Phía Backend sử dụng NestJS (TypeScript), kết hợp TypeORM kết nối cơ sở dữ liệu PostgreSQL (lưu trữ trên Neon), Redis cho dữ liệu tạm thời, Cloudflare R2 để lưu trữ tệp ảnh và khung hình, cùng Socket.IO và LiveKit cho giao tiếp thời gian thực.
+[P399|Normal] Hình 3-33 Kiến trúc tổng thể của hệ thống KH BOOTH
+[P401|Heading 3] Trách nhiệm của các thành phần
+[P402|Normal] Bảng 3-20 Trách nhiệm và ranh giới của các thành phần
+--- TABLE 12 (11x3) ---
+  R0: Thành phần | Công nghệ | Trách nhiệm và ranh giới
+  R1: Frontend | React, TypeScript, Vite | Hiển thị giao diện theo vai trò; điều khiển camera; thực hiện các xử lý ảnh phía client; gọi API và nhận sự kiện thời gian thực. Không giữ khóa bí mật và không tự xác nhận thanh toán.
+  R2: Backend API | NestJS, TypeScript | Xác thực, phân quyền, quy tắc nghiệp vụ, truy cập dữ liệu, tích hợp nhà cung cấp AI và thanh toán, nhận webhook. Là nơi duy nhất quyết định trạng thái booking và thanh toán.
+  R3: Giao tiếp thời gian thực | Socket.IO | Truyền sự kiện theo phòng (trạng thái phòng chụp, cập nhật tương tác). Chỉ đồng bộ sự kiện; không phải kho lưu lịch sử bền vững và không truyền video.
+  R4: Cơ sở dữ liệu | PostgreSQL (Neon), TypeORM | Lưu dữ liệu nghiệp vụ bền vững: tài khoản, frame, Type Style, phòng, ảnh, bài viết, chat, booking, thanh toán, hoàn tiền.
+  R5: Dữ liệu tạm thời | Redis | Redis lưu ảnh chụp tạm thời. Trạng thái Room và thành viên được lưu trong cơ sở dữ liệu; tiến trình đếm lượt đang chạy nằm trong bộ nhớ backend. Redis không phải nguồn dữ liệu nghiệp vụ duy nhất.
+  R6: Lưu trữ tệp | Cloudflare R2 | Lưu ảnh chụp, kết quả và ảnh frame; cơ sở dữ liệu chỉ giữ thông tin tham chiếu.
+  R7: Truyền tải video | LiveKit (WebRTC) | Truyền video/âm thanh giữa các thành viên trong phòng chụp nhóm. Không lưu dữ liệu nghiệp vụ.
+  R8: AI ChatBox | Backend + nhà cung cấp AI | Backend nhận tin nhắn, gọi mô hình ngôn ngữ của nhà cung cấp AI, dự phòng khi lỗi, lưu hội thoại và hỗ trợ chuyển cho quản trị viên.
+  R9: Thanh toán | SePay (mặc định) | Nhà cung cấp tạo giao dịch/thông báo giao dịch; backend tạo yêu cầu thanh toán, nhận webhook/callback và cập nhật trạng thái.
+  R10: Đăng nhập bên thứ ba | Google, Facebook (OAuth) | Xác thực danh tính người dùng; hệ thống nhận thông tin đăng nhập và tạo/liên kết tài khoản theo triển khai của dự án.
+[P405|Heading 3] Ranh giới xử lý giữa backend và client
+[P406|Normal] Hệ thống phân chia các tác vụ xử lý giữa phía máy chủ (backend) và trình duyệt (client) nhằm đảm bảo mỗi chức năng được thực hiện tại thành phần phù hợp. Trong đó, chức năng ChatBox sử dụng mô hình ngôn ngữ và được xử lý thông qua máy chủ. Các chức năng liên quan đến xử lý hình ảnh như tách nền, tạo sticker/icon, làm đẹp da, nhận diện vị trí khung ảnh và ghép ảnh được thực hiện trực tiếp trên trình duyệt. Riêng các thao tác lưu trữ dữ liệu, quản lý thông tin thiết kế và xác nhận thanh toán được thực hiện thông qua máy chủ.
+[P407|Normal] Bảng 3-21 Nơi xử lý của các chức năng AI và xử lý ảnh
+--- TABLE 13 (9x3) ---
+  R0: Chức năng | Nơi xử lý | Cách thực hiện
+  R1: AI ChatBox | Backend | Tiếp nhận yêu cầu từ người dùng, gửi nội dung đến mô hình ngôn ngữ, xử lý kết quả trả về và lưu trữ lịch sử hội thoại. Hệ thống cũng hỗ trợ chuyển tiếp cuộc hội thoại đến quản trị viên khi cần thiết.
+  R2: Tách nền ảnh | Trình duyệt | Sử dụng thư viện @imgly/background-removal để loại bỏ phông nền và tạo ảnh có nền trong suốt.
+  R3: Sticker/icon | Trình duyệt | Sử dụng ảnh đã tách nền để tạo sticker hoặc icon, đồng thời hỗ trợ thêm đường viền cho hình ảnh.
+  R4: Làm đẹp da | Trình duyệt | Sử dụng MediaPipe để xác định các điểm đặc trưng trên khuôn mặt. Dựa vào kết quả nhận diện, hệ thống xử lý hình ảnh trên canvas nhằm làm mịn da, giảm các khuyết điểm nhỏ và điều chỉnh độ sáng vùng da.
+  R5: Nhận diện slot frame | Trình duyệt | Phân tích dữ liệu pixel để xác định các vùng đánh dấu, tìm vùng liên thông, xác định tọa độ và kích thước từng slot, sau đó sắp xếp vị trí và đề xuất tỷ lệ khung hình.
+  R6: Ghép ảnh vào frame | Trình duyệt | Dựa trên cấu hình layout config, hệ thống thực hiện căn chỉnh và ghép các ảnh vào khung tương ứng trên canvas để tạo thành ảnh hoàn chỉnh.
+  R7: Lưu layout config và ảnh | Backend | Tiếp nhận thông tin thiết kế và các tệp ảnh từ trình duyệt thông qua API. Hệ thống lưu trữ tệp ảnh trên Cloudflare R2 và thông tin liên quan trong cơ sở dữ liệu PostgreSQL.
+  R8: Xác nhận thanh toán | Backend | Tiếp nhận thông báo kết quả thanh toán từ cổng thanh toán, kiểm tra tính hợp lệ của thông báo và cập nhật trạng thái giao dịch trong hệ thống.
+[P409|Heading 2] Thiết kế dữ liệu
+[P410|Heading 3] Nguyên tắc thiết kế và đối chiếu
+[P411|Normal] Trong quá trình thiết kế cơ sở dữ liệu, các thông tin phục vụ hoạt động của hệ thống được tổ chức và lưu trữ theo từng nhóm dữ liệu có liên quan. PostgreSQL được sử dụng để quản lý dữ liệu có cấu trúc, giúp đảm bảo tính nhất quán và hỗ trợ các thao tác truy vấn, cập nhật dữ liệu. Đối với các tệp có dung lượng lớn như hình ảnh, hệ thống sử dụng dịch vụ lưu trữ riêng nhằm giảm tải cho cơ sở dữ liệu. Khi đó, cơ sở dữ liệu chỉ cần lưu các thông tin tham chiếu đến tệp đã được lưu trữ.
+[P412|Normal] Bên cạnh dữ liệu được lưu trữ lâu dài, hệ thống có thể sử dụng Redis để quản lý các dữ liệu tạm thời, phục vụ những tác vụ cần truy xuất nhanh. Những dữ liệu này không thay thế cho dữ liệu nghiệp vụ được lưu trữ trong cơ sở dữ liệu chính.
+[P413|Normal] Về mặt tổ chức dữ liệu, các đối tượng có mối quan hệ với nhau được phân chia thành những thực thể riêng biệt. Chẳng hạn, một đơn đặt chỗ có thể bao gồm nhiều khung ảnh và các dịch vụ bổ sung. Vì vậy, thông tin về khung ảnh và dịch vụ đi kèm cần được quản lý riêng, trong khi những thông tin chung như thời gian, địa chỉ và chi phí được lưu cùng đơn đặt chỗ. Cách tổ chức này giúp hạn chế việc lặp lại dữ liệu, đồng thời thuận tiện hơn trong quá trình quản lý và cập nhật thông tin.
+[P414|Normal] Đối với dữ liệu khung ảnh, ngoài các thông tin cơ bản, hệ thống cần lưu cấu hình bố cục để xác định cách sắp xếp hình ảnh. Các khung ảnh cũng có thể được phân loại theo từng kiểu thiết kế (Type Style), giúp việc quản lý và lựa chọn bố cục trở nên thuận tiện hơn.
+[P415|Heading 3] Mô hình quan hệ thực thể
+[P417|Normal] Hình 3-34 ERD nhóm tài khoản, frame, ảnh, phòng chụp và cộng đồng
+[P420|Normal] Hình 3-35 ERD nhóm chat, booking, thanh toán và hoàn tiền
+[P422|Normal] Hình 3-36  Sơ đồ lớp ERD tổng quát của hệ thống
+[P423|Heading 3] Mô tả các thực thể chính
+[P424|Normal] Bảng 3-22 Mô tả các thực thể chính (tên logic)
+--- TABLE 14 (12x3) ---
+  R0: Thực thể | Mô tả | Quan hệ chính
+  R1: User | Tài khoản và vai trò (khách hàng, quản trị viên); trạng thái khóa/mở khóa. | Liên kết với ảnh, bài viết, phòng, chat, booking.
+  R2: TypeStyle | Nhóm/phân loại frame: tên, mô tả, trạng thái, thứ tự hiển thị. | 1–N Frame.
+  R3: Frame | Khung ảnh: tệp ảnh, cấu hình bố cục layout config (vị trí/kích thước slot), thuộc Type Style hoặc chưa gán. | N–1 TypeStyle; được dùng bởi ảnh, phòng, booking.
+  R4: Photo (kết quả chụp) | Ảnh kết quả của phiên chụp đơn hoặc nhóm; tham chiếu tệp trên R2. | N–1 User, N–1 Frame; có thể gắn Room.
+  R5: Room, RoomMember | Phòng chụp nhóm (chủ phòng, mã tham gia, frame, trạng thái) và thành viên. | Room 1–N RoomMember; RoomMember N–1 User.
+  R6: Post, Comment, Interaction | Bài đăng ảnh, bình luận, thích/lưu/chia sẻ lại. | Post N–1 User; Comment, Interaction N–1 Post.
+  R7: Report | Báo cáo nội dung và bằng chứng; kết quả kiểm duyệt. | Mỗi Post có thể có nhiều Comment; mỗi Comment thuộc một Post thông qua post_id (quan hệ 1–N).
+  R8: ChatSession, ChatMessage | Phiên chat và tin nhắn giữa khách hàng, AI và quản trị viên; trạng thái chuyển admin. | ChatSession N–1 User; ChatMessage N–1 ChatSession.
+  R9: Booking | Yêu cầu đặt lịch: khách hàng, dịch vụ, ngày/khung giờ, frame, giá, trạng thái. | N–1 User; 1–N Payment; 0..N Refund.
+  R10: Payment | Giao dịch thanh toán: nhà cung cấp, số tiền, mã giao dịch, trạng thái. | N–1 Booking.
+  R11: Refund | Yêu cầu hoàn tiền và kết quả duyệt/từ chối của quản trị viên. | N–1 Booking.
+[P426|Heading 2] Mô hình trạng thái
+[P427|Heading 3] Trạng thái booking và thanh toán
+[P428|Normal] Khi khách hàng tạo đơn đặt chỗ (Booking), đơn hàng ban đầu được ghi nhận ở trạng thái chờ thanh toán. Sau khi giao dịch được xác nhận hợp lệ, đơn đặt chỗ mới được chuyển sang trạng thái đã xác nhận. Trong quá trình sử dụng dịch vụ, trạng thái của đơn đặt chỗ tiếp tục được cập nhật tương ứng với tiến trình thực hiện, bao gồm đang thực hiện, đã hoàn thành, đã hủy hoặc hết hạn. Đối với thanh toán, giao dịch được quản lý thông qua các trạng thái như chờ thanh toán, đã thanh toán, thất bại, đã hủy và đã hoàn tiền. Khách hàng có thể chủ động hủy đơn đặt chỗ theo quy định của hệ thống. Trường hợp giao dịch đã được thanh toán và khách hàng có nhu cầu hoàn tiền, yêu cầu sẽ được chuyển đến quản trị viên xem xét. Sau khi kiểm tra, quản trị viên có thể chấp thuận hoặc từ chối yêu cầu. Kết quả xử lý được cập nhật tương ứng với trạng thái hoàn tiền, bao gồm đang chờ xử lý, đã xử lý hoặc bị từ chối.
+[P431|Normal] Hình 3-37 Biểu đồ trạng thái booking và thanh toán
+[P432|Normal] Bảng 3-23 Các trạng thái và chuyển trạng thái của booking
+--- TABLE 15 (7x3) ---
+  R0: Trạng thái | Ý nghĩa | Chuyển tiếp (tác nhân)
+  R1: Chờ thanh toán | Booking đã tạo, chưa có giao dịch hợp lệ. | → Đã thanh toán (webhook xác thực); → Đã hủy (khách hàng).
+  R2: Đã thanh toán | Backend đã xác thực giao dịch. | 
+  R3: Yêu cầu hoàn tiền | Có yêu cầu hoàn tiền chờ xử lý. | → Đã hoàn tiền / Từ chối hoàn tiền (quản trị viên).
+  R4: Đã hoàn tiền; Từ chối hoàn tiền | Kết quả xử lý hoàn tiền. | Trạng thái cuối.
+  R5: Đã hủy | Booking bị hủy trước khi thanh toán. | Trạng thái cuối.
+  R6: Hoàn thành | Sự kiện đã diễn ra theo cập nhật của quản trị viên. | Trạng thái cuối.
+[P434|Heading 3] Trạng thái phòng chụp nhóm
+[P435|Normal] Trong quá trình sử dụng phòng chụp (Room), trạng thái của phòng được cập nhật tương ứng với từng giai đoạn hoạt động, từ bước chuẩn bị, chờ người tham gia, đếm ngược, thực hiện chụp ảnh cho đến xử lý hậu kỳ và hoàn tất. Ngoài ra, phòng chụp cũng có thể chuyển sang trạng thái hết hạn khi không còn hiệu lực sử dụng. Bên cạnh dữ liệu được lưu trữ lâu dài, hệ thống sử dụng Redis để quản lý các dữ liệu tạm thời liên quan đến quá trình chụp ảnh, bao gồm hình ảnh, phương thức chỉnh sửa và các tệp phương tiện. Thông tin về tiến trình của lượt chụp được quản lý trong quá trình vận hành nhằm đảm bảo các hoạt động trong phòng chụp diễn ra theo đúng trình tự.
+[P437|Normal] Hình 3-38 Biểu đồ trạng thái phòng chụp nhóm
+[P439|Normal] Bảng 3-24 Các trạng thái của phòng chụp nhóm
+--- TABLE 16 (6x3) ---
+  R0: Trạng thái | Ý nghĩa | Tác nhân chuyển
+  R1: Thiết lập / Chờ thành viên | Phòng được tạo hoặc đang chờ thành viên tham gia; trạng thái được lưu trong bảng room. | Hệ thống tạo phòng / thành viên tham gia
+  R2: Đếm ngược / Đang chụp | Backend điều khiển đếm ngược và các lượt chụp đồng bộ; trạng thái được cập nhật theo từng lượt. | Chủ phòng bắt đầu; hệ thống điều khiển các lượt
+  R3: Hậu kỳ | Giúp sản phẩm trở nên đa dạng và thú vị hơn. | Chủ phòng chỉnh sửa hoặc tất cả chỉnh sửa
+  R4: Hoàn tất | Buổi chụp hoàn tất; ảnh kết quả được lưu vào R2 và cơ sở dữ liệu. | Chủ phòng hoàn tất lưu kết quả
+  R5: Hết hạn | Phòng hết hạn chờ hoặc hết thời gian lưu dữ liệu; đây là trạng thái cuối được dùng thay cho CLOSED. | Hệ thống khi hết hạn; code không có trạng thái CLOSED riêng.
+[P441|Heading 3] Sơ đồ điều hướng
+[P443|Normal] Hình 3-39 Sơ đồ điều hướng các màn hình chính theo vai trò
+[P445|Normal] Bảng 3-25 Nhóm màn hình chính theo vai trò
+--- TABLE 17 (4x2) ---
+  R0: Vai trò | Nhóm màn hình
+  R1: Khách truy cập | Trang chủ; danh sách frame; nội dung công khai; đăng ký; đăng nhập.
+  R2: Khách hàng | Chọn frame; chụp ảnh đơn; hậu kỳ và ghép ảnh; phòng chụp nhóm; bảng tin và bài viết; hồ sơ và lịch sử ảnh; ChatBox; đặt lịch, thanh toán, đơn của tôi.
+  R3: Quản trị viên | Quản lý tài khoản; khách hàng; frame và import frame; Type Style; bài viết và đánh giá; kiểm duyệt; hoàn tiền; tin nhắn hỗ trợ khách hàng, quản lý booking và cập nhật trạng thái sự kiện.
+[P447|Heading 2] Kết luận chương
+[P448|Normal] Đã xác định bài toán, các tác nhân và yêu cầu chức năng theo chín nhóm, cùng yêu cầu phi chức năng, quy tắc nghiệp vụ, phân quyền và giới hạn của hệ thống KH BOOTH. Các yêu cầu được mô hình hóa bằng biểu đồ Use Case tổng quát và theo phân hệ; 14 use case tiêu biểu được đặc tả chi tiết qua bảng đặc tả và 2 sơ đồ activity và sequence. Kiến trúc client–server được mô tả cùng ranh giới giữa AI ChatBox chạy ở backend và các xử lý ảnh, nhận diện slot frame chạy ở client. Các luồng nghiệp vụ gồm chat AI, xử lý ảnh, import frame, phòng chụp nhóm, booking và thanh toán qua SePay được thiết kế theo từng bước. Mô hình dữ liệu và các mô hình trạng thái, điều hướng giúp thống nhất cách hiểu trước khi hiện thực.
+[P449|Heading 1] HIỆN THỰC – KIỂM THỬ
+[P450|Heading 2] Hiện thực hệ thống
+[P451|Heading 3] Môi trường và công nghệ hiện thực
+[P452|Normal] Hệ thống KH BOOTH được xây dựng theo kiến trúc Monolith, trong đó các chức năng nghiệp vụ được tổ chức trong một hệ thống thống nhất, gồm ứng dụng giao diện phía người dùng và hệ thống xử lý phía máy chủ. Hai thành phần giao tiếp với nhau thông qua API và WebSocket nhằm đáp ứng các yêu cầu trao đổi dữ liệu thông thường cũng như các hoạt động cần cập nhật theo thời gian thực.
+[P453|Normal] Ở phía giao diện, hệ thống sử dụng React kết hợp với TypeScript để xây dựng các thành phần giao diện và tổ chức mã nguồn. Giao diện được thiết kế với sự hỗ trợ của thư viện Ant Design. Trong quá trình hoạt động, Zustand được sử dụng để quản lý trạng thái giao diện, còn TanStack React Query hỗ trợ trao đổi và đồng bộ dữ liệu với máy chủ. Đối với các chức năng liên quan đến thiết kế và xử lý hình ảnh, hệ thống sử dụng các công cụ đồ họa trên trình duyệt, kết hợp với các thư viện học máy để thực hiện tách nền, tạo sticker và nhận diện khuôn mặt.
+[P454|Normal] Ở phía máy chủ, hệ thống sử dụng NestJS và TypeScript để tổ chức các chức năng nghiệp vụ, xử lý yêu cầu và quản lý dữ liệu. PostgreSQL được sử dụng làm hệ quản trị cơ sở dữ liệu, Redis phục vụ việc lưu trữ dữ liệu tạm thời, trong khi Cloudflare R2 đảm nhiệm việc lưu trữ các tệp hình ảnh và dữ liệu phương tiện. Ngoài ra, Socket.IO và LiveKit được sử dụng để hỗ trợ giao tiếp thời gian thực, phục vụ các chức năng cần trao đổi thông tin liên tục giữa những người tham gia trong hệ thống.
+[P456|Heading 3] Hiện thực trải nghiệm photobooth
+[P457|Normal] Chức năng chụp ảnh và hậu kỳ được hiện thực hoàn toàn trên trình duyệt nhằm giảm tải cho máy chủ. Người dùng có thể chọn khung ảnh theo Type Style, chụp ảnh trực tiếp qua webcam với bộ đếm ngược hoặc tải ảnh có sẵn lên từng slot của khung.
+[P459|Normal] Hình 4-1 Giao diện chọn khung style ảnh
+[P460|Normal] Trình chỉnh sửa hậu kỳ sử dụng Konva Canvas cho phép áp dụng bộ lọc màu, chèn chữ, xoay/thu phóng và dán sticker. Chức năng tạo sticker sử dụng mô hình tách nền chạy trực tiếp trên trình duyệt qua WebAssembly/ONNX (@imgly/background-removal), sau đó cho phép thêm viền trắng trước khi chèn vào ảnh kết quả và tải về hoặc lưu lên Cloudflare R2.
+[P462|Normal] Hình 4-2 Giao diện chỉnh sửa hậu kỳ
+[P463|Heading 3] Hiện thực chụp nhóm
+[P464|Normal] Phân hệ chụp nhóm đồng bộ kết hợp giữa Socket.IO (quản lý trạng thái phòng, danh sách thành viên, trạng thái READY/JOINED và đồng bộ đếm ngược chụp) và LiveKit (truyền tải luồng video/âm thanh WebRTC giữa các thành viên trong phòng).
+[P465|Normal] Chủ phòng tạo phòng và nhận mã tham gia (room_code); các thành viên khác nhập mã để vào phòng chờ (lobby). Khi tất cả thành viên sẵn sàng và chủ phòng nhấn bắt đầu, hệ thống đồng bộ tín hiệu chụp qua WebSocket, tổng hợp ảnh từ các thành viên vào cùng một khung hình đã chọn và lưu kết quả phiên chụp.
+[P467|Normal] Hình 4-3 Giao diện phòng chờ chụp nhóm
+[P468|Heading 3] Hiện thực cộng đồng và Chatbox
+[P469|Normal] Phân hệ cộng đồng cho phép người dùng đăng tải ảnh kết quả chụp thành bài viết , tương tác thích, lưu bài viết, bình luận  và báo cáo nội dung vi phạm.
+[P471|Normal] Hình 4-4 Giao diện trang đánh giá
+[P472|Normal] Phân hệ AI ChatBox được hiện thực ở backend với cơ chế lưu trữ phiên chat và lịch sử tin nhắn. Khi nhà cung cấp LLM gặp sự cố hoặc chưa cấu hình, hệ thống tự động chuyển sang Local Expert Engine để trả lời các câu hỏi thường gặp, đồng thời hỗ trợ chuyển tiếp phiên chat sang quản trị viên khi người dùng yêu cầu hỗ trợ trực tiếp.
+[P474|Normal] Hình 4-5 Giao diện Chatbox AI
+[P475|Heading 3] Hiện thực đặt lịch và thanh toán
+[P476|Normal] Luồng đặt lịch cho phép khách hàng chọn ngày, khung giờ, địa điểm tổ chức, khung ảnh và dịch vụ bổ sung. Tổng chi phí được tính toán tự động ở backend dựa trên cấu hình giá.
+[P477|Normal] Thanh toán trực tuyến được tích hợp qua cổng SePay. Sau khi tạo booking, hệ thống sinh mã giao dịch và mã QR thanh toán; khi người dùng chuyển khoản thành công, SePay gửi webhook về backend để xác thực chữ ký, đối chiếu số tiền và tự động cập nhật trạng thái thanh toán cũng như trạng thái booking.
+[P479|Normal] Hình 4-6 Giao diện chuyển khoản booking
+[P481|Heading 3] Hiện thực chức năng quản trị viên
+[P482|Normal] Trang quản trị được phân quyền riêng biệt cho vai trò ADMIN, cung cấp các màn hình quản lý tài khoản (khóa/mở khóa), quản lý Type Style và Frame (bao gồm công cụ import frame và nhận diện tự động vùng slot), kiểm duyệt bài viết/báo cáo vi phạm, xử lý yêu cầu hoàn tiền (refund), tiếp nhận chat hỗ trợ khách hàng và theo dõi/cập nhật trạng thái các đơn đặt lịch sự kiện.
+[P484|Normal] Hình 4-7 Giao diện trang tổng quan Admin
+[P486|Normal] Hình 4-8 Giao diện trang quản lý frame
+[P489|Normal] Hình 4-9 Giao diện trang hỗ trợ khách hàng
+[P492|Normal] Hình 4-10 Giao diện quản lý gói thuê bao
+[P493|Heading 2] Kiểm thử hệ thống
+[P494|Heading 3] Phương pháp và môi trường kiểm thử
+[P495|Normal] Quá trình kiểm thử được thực hiện kết hợp giữa kiểm thử tự động (Unit Test và E2E Test với Jest ở backend) và kiểm thử chức năng thủ công trên trình duyệt (Google Chrome) đối với các luồng giao diện, xử lý ảnh Canvas, WebRTC và webhook thanh toán.
+[P496|Heading 3] Kết quả kiểm thử chức năng
+[P497|Normal] Các nhóm chức năng chính gồm: đăng ký/đăng nhập (email/OTP và OAuth Google/Facebook), chụp ảnh đơn và chỉnh sửa hậu kỳ, tạo sticker tách nền, phòng chụp nhóm qua LiveKit/Socket.IO, đăng bài và tương tác cộng đồng, trò chuyện với AI ChatBox, đặt lịch và thanh toán qua SePay đều hoạt động đúng.
+[P500|Normal] Hình 4-11 Kết quả chạy Unit Test bằng Jest
+[P501|Heading 3] Kiểm thử các trường hợp lỗi và phân quyền
+[P502|Normal] Bên cạnh các luồng hoạt động chính, hệ thống được kiểm thử các kịch bản ngoại lệ và kiểm soát truy cập theo vai trò nhằm đảm bảo tính bảo mật và ổn định:
+[P503|Normal] Kiểm thử phân quyền theo vai trò: Khi dùng tài khoản Khách hàng (vai trò USER) hoặc chưa đăng nhập để gọi các API quản trị (như quản lý tài khoản, duyệt hoàn tiền, import frame, kiểm duyệt nội dung), backend từ chối truy cập và trả về mã lỗi 403 Forbidden (hoặc 401 Unauthorized nếu thiếu/sai JWT token hoặc tài khoản đã bị khóa isActive=false).
+[P505|Normal] Hình 4-12 Kết quả test chưa đăng nhập
+[P507|Normal] Hình 4-13 Kết quả test khi vai trò user gọi API quản trị
+[P509|Normal] Kiểm thử lỗi phòng chụp nhóm: Khi người dùng nhập sai mã tham gia (room_code) hoặc truy cập phòng đã hết hạn (EXPIRED), hệ thống từ chối tham gia và hiển thị thông báo phù hợp. Khi mất kết nối Socket.IO tạm thời, client tự động kết nối lại và đồng bộ lại trạng thái phòng.
+[P511|Normal] Hình 4-14 Kết quả test nhập mã phòng hết hạn
+[P512|Normal] Kiểm thử lỗi thanh toán và webhook: Khi nhận webhook từ SePay nhưng sai API Key, sai mã orderCode hoặc số tiền không khớp với bản ghi payment, backend từ chối cập nhật trạng thái booking và ghi log cảnh báo. Nếu quá thời gian giữ chỗ 15 phút mà chưa thanh toán, Scheduler tự động chuyển booking sang EXPIRED và payment sang CANCELLED.
+[P513|Normal] Kiểm thử lỗi nhà cung cấp AI (ChatBox): Khi các nhà cung cấp LLM bên ngoài (Groq, Gemini, OpenRouter) gặp lỗi hoặc chưa cấu hình API key, hệ thống tự động chuyển sang Local Expert Engine để trả lời các câu hỏi thường gặp mà không làm gián đoạn trải nghiệm người dùng.
+[P515|Normal] Hình 4-15 Kết quả test sau khi ngắt kết nối AI
+[P516|Heading 3] Nhận xét kết quả và hạn chế
+[P517|Normal] Qua quá trình kiểm thử tự động bằng Jest (đạt 15/15 test suite và 78/78 test case PASS như minh họa ở Hình 4-11) kết hợp kiểm thử thủ công trên trình duyệt Google Chrome, hệ thống KH BOOTH đã đáp ứng các chức năng và quy tắc nghiệp vụ được kiểm thử trên môi trường thử nghiệm.
+[P518|Normal] Tuy nhiên, quá trình kiểm thử cũng ghi nhận một số hạn chế: tốc độ xử lý tách nền tạo sticker và ghép ảnh Canvas phụ thuộc vào cấu hình phần cứng thiết bị người dùng; chất lượng video phòng chụp nhóm phụ thuộc vào băng thông mạng WebRTC; và hệ thống chưa thực hiện các bài kiểm thử tải (load test) quy mô lớn để đánh giá ngưỡng chịu tải khi có nhiều phòng chụp hoặc giao dịch diễn ra đồng thời.
+[P519|Heading 1] KẾT LUẬN
+[P520|Heading 2] Kết quả đạt được
+[P521|Normal] Sau quá trình nghiên cứu, phân tích, thiết kế và hiện thực, đồ án tốt nghiệp với đề tài "Xây dựng nền tảng website Photobooth tích hợp AI và quản lý phiên chụp đồng bộ thời gian thực", nhóm đã xây dựng hệ thống KH BOOTH và đạt được những kết quả sau:
+[P522|Normal] 1. Về mặt kiến trúc và công nghệ: Hệ thống được xây dựng theo mô hình Client–Server, tách riêng phần giao diện và phần máy chủ. Phía Frontend sử dụng React 19, TypeScript và Vite kết hợp Ant Design, Zustand và TanStack React Query. Phía Backend sử dụng NestJS 11, TypeORM kết nối PostgreSQL (Neon), Redis cho dữ liệu tạm thời và Cloudflare R2 để lưu trữ tệp ảnh, khung hình.
+[P523|Normal] 2. Về phân hệ trải nghiệm Photobooth và hậu kỳ: Hệ thống cho phép người dùng chọn khung ảnh (frame) theo từng nhóm phong cách, chụp ảnh trực tiếp qua webcam với bộ đếm ngược hoặc tải ảnh có sẵn lên từng slot. Trình chỉnh sửa hậu kỳ sử dụng Konva Canvas hỗ trợ các thao tác áp dụng bộ lọc màu, chèn chữ, xoay/thu phóng và dán sticker. Tính năng tạo sticker tách nền được xử lý trực tiếp trên trình duyệt thông qua @imgly/background-removal và onnxruntime-web, giúp giảm tải cho máy chủ và bảo vệ quyền riêng tư ảnh gốc của người dùng.
+[P524|Normal] 3. Về phân hệ chụp nhóm đồng bộ thời gian thực: Hệ thống hỗ trợ chụp ảnh nhóm từ xa bằng cách kết hợp Socket.IO (đồng bộ trạng thái phòng, danh sách thành viên READY/JOINED, đếm ngược chụp) và LiveKit WebRTC (truyền tải luồng video/âm thanh trực tiếp). Ảnh từ các thành viên được tổng hợp vào cùng một khung hình chung và lưu trữ kết quả phiên chụp.
+[P526|Normal] 4. Về phân hệ cộng đồng và AI ChatBox: Người dùng có thể chia sẻ ảnh kết quả lên bảng tin cộng đồng, tương tác (thích, lưu, bình luận) và báo cáo nội dung vi phạm. AI ChatBox được tích hợp ở backend với cơ chế lưu trữ phiên chat, lịch sử tin nhắn, tự động chuyển sang Local Expert Engine khi nhà cung cấp LLM gặp sự cố, và hỗ trợ chuyển tiếp phiên chat sang quản trị viên (handoff) khi cần hỗ trợ trực tiếp.
+[P527|Normal] 5. Về phân hệ đặt lịch, thanh toán và quản trị: Luồng đặt lịch dịch vụ photobooth sự kiện (booking) hỗ trợ chọn ngày, khung giờ, địa điểm, frame và dịch vụ bổ sung (addon), tự động tính tổng chi phí và tích hợp thanh toán trực tuyến qua cổng SePay với cơ chế xác thực webhook tự động. Trang quản trị (Admin) được phân quyền riêng biệt, cung cấp công cụ quản lý tài khoản, Type Style, import frame kèm nhận diện tự động vùng slot, kiểm duyệt bài viết, xử lý hoàn tiền và quản lý đơn đặt lịch.
+[P529|Heading 2] Hạn chế của đồ án
+[P530|Normal] 1. Hiệu năng xử lý ảnh phụ thuộc vào thiết bị người dùng: Do các tác vụ tách nền tạo sticker (@imgly/background-removal / onnxruntime-web), làm đẹp da (MediaPipe) và ghép ảnh đồ họa (Konva Canvas) được thực hiện trực tiếp trên trình duyệt phía client, tốc độ xử lý và độ mượt mà phụ thuộc nhiều vào cấu hình phần cứng (CPU/RAM/GPU) của thiết bị người dùng, có thể bị chậm trên các thiết bị cấu hình thấp.
+[P531|Normal] 2. Độ ổn định phiên chụp nhóm phụ thuộc vào chất lượng mạng: Phân hệ chụp nhóm trực tuyến sử dụng LiveKit WebRTC và Socket.IO để truyền tải video và đồng bộ trạng thái theo thời gian thực. Khi thành viên tham gia có đường truyền mạng yếu hoặc mất kết nối đột ngột, chất lượng video có thể bị gián đoạn và tiến trình lượt chụp đang giữ trong bộ nhớ backend chưa hỗ trợ tự động khôi phục nếu máy chủ khởi động lại.
+[P532|Normal] 3. Chưa có bộ kiểm thử tải (Load Testing) quy mô lớn: Hệ thống đã được kiểm thử chức năng, phân quyền và Unit Test ở backend, tuy nhiên chưa thực hiện các bài kiểm thử chịu tải với kịch bản hàng trăm phòng chụp nhóm hoặc lượng lớn người dùng truy cập và thanh toán đồng thời.
+[P533|Normal] 4. Giới hạn về nền tảng và cổng thanh toán: Hệ thống hiện mới chỉ triển khai dưới dạng ứng dụng web (chưa có ứng dụng di động native hoặc PWA tối ưu cho thao tác chụp ảnh trên điện thoại) và mới chỉ tích hợp thanh toán trực tuyến qua SePay (chưa mở rộng thêm các ví điện tử hoặc cổng thanh toán quốc tế khác).
+[P534|Heading 2] Hướng phát triển
+[P535|Normal] Để hoàn thiện hơn nữa nền tảng KH BOOTH và nâng cao giá trị ứng dụng thực tiễn, nhóm thực hiện đề xuất các hướng phát triển trong tương lai như sau:
+[P536|Normal] - Tối ưu hóa xử lý ảnh và bổ sung AR Filter: Nghiên cứu tối ưu mô hình tách nền trên WebAssembly/WebGPU để tăng tốc độ tạo sticker trên các thiết bị cấu hình thấp, đồng thời tích hợp thêm các hiệu ứng làm đẹp và nhận diện khuôn mặt theo thời gian thực (AR Filter) dựa trên MediaPipe.
+[P537|Normal] - Nâng cao trí tuệ nhân tạo cho AI ChatBox: Mở rộng khả năng của AI ChatBox để tự động gợi ý khung ảnh phù hợp theo chủ đề sự kiện, tư vấn gói dịch vụ đặt lịch thông minh dựa trên lịch sử tương tác và hỗ trợ đa ngôn ngữ.
+[P538|Normal] - Mở rộng nền tảng di động: Phát triển ứng dụng di động (iOS/Android) hoặc tối ưu hóa chế độ Progressive Web App (PWA) giúp người dùng dễ dàng chụp ảnh, nhận thông báo trạng thái đặt lịch và chia sẻ khoảnh khắc.
+[P539|Normal] - Mở rộng thêm các tính năng mới nhằm thu hút khách hàng từ nhiều lứa tuổi, và xây dựng được cộng đồng cho riêng hệ thống. Qua đó thu hút được lượng người tham gia và bạn bè quốc tế.
+[P540|Normal] - Hoàn thiện kiểm thử tự động và mở rộng cổng thanh toán: Bổ sung bộ kiểm thử tải (Load Testing) cho Socket.IO và API đặt lịch, đồng thời tích hợp thêm các phương thức thanh toán phổ biến khác (như MoMo, VNPay, thẻ quốc tế) cho khách hàng.
+[P542|Heading 1] TÀI LIỆU THAM KHẢO
+[P543|Normal] Các tài liệu từ Internet
+[P544|Normal] [1]	Ant Design (08-2026), Ant Design – A UI Design Language and React UI Library, https://ant.design
+[P545|Normal] [2]	BeautyPlus (08-2026), Photo Booth Online | Chụp Photo Booth Web Miễn Phí, https://www.beautyplus.com/vi/photo-booth
+[P546|Normal] [3]	Cloudflare (08-2026), Cloudflare R2 Storage Documentation, https://developers.cloudflare.com/r2
+[P547|Normal] [4]	Google AI (08-2026), Gemini API Documentation, https://ai.google.dev/docs
+[P548|Normal] [5]	KenT Photobooth (08-2026), Photobooth Online - Chụp miễn phí cùng IDOL 2026!, https://kentphotobooth.io.vn
+[P549|Normal] [6]	LiveKit (08-2026), LiveKit Docs – About LiveKit, https://docs.livekit.io/intro/about
+[P550|Normal] [7]	Neon (08-2026), Neon Serverless Postgres Documentation, https://neon.tech/docs
+[P551|Normal] [8]	NestJS (08-2026), NestJS Documentation – Introduction, https://docs.nestjs.com
+[P552|Normal] [9]	PhotoXinhh (08-2026), Photobooth Online Miễn Phí - Khung Hot Trend 2026, https://photo.freehihi.com
+[P553|Normal] [10]	PostgreSQL Global Development Group (08-2026), PostgreSQL Documentation, https://www.postgresql.org/docs
+[P554|Normal] [11]	React (08-2026), React Official Documentation, https://react.dev
+[P555|Normal] [12]	Redis (08-2026), Redis Documentation, https://redis.io/docs
+[P556|Normal] [13]	SePay (10-2026), Tài liệu tích hợp cổng thanh toán SePay & Webhook, https://docs.sepay.vn
+[P557|Normal] [14]	Simple Booth (08-2026), Photo Booth Business Software & Hardware for Event Pros, https://www.simplebooth.com/photo-booth-business
+[P558|Normal] [15]	Socket.IO (09-2026), Socket.IO Documentation, https://socket.io/docs/v4
+[P559|Normal] [16]	TypeORM (09-2026), TypeORM Documentation, https://typeorm.io
+[P560|Normal] [17]	TypeScript (09-2026), TypeScript Documentation, https://www.typescriptlang.org/docs
+[P561|Normal] [18]	Vite (08-2026), Vite Next Generation Frontend Tooling, https://vite.dev/guide
+[P562|Normal] [19]	W3C (08-2026), WebRTC 1.0: Real-Time Communication Between Browsers, https://www.w3.org/TR/webrtc
+[P564|Heading 1] PHỤ LỤC
+[P565|Normal] A. Kế hoạch thực hiện đề tài
+[P566|Normal] Kế hoạch thực hiện đồ án tốt nghiệp được triển khai trong 15 tuần, từ ngày 01/08/2026 đến ngày 14/11/2026 với các mốc công việc chính như sau:
+--- TABLE 18 (16x5) ---
+  R0: Tuần | Thời gian | Nội dung công việc | Sản phẩm / Kết quả | Thực hiện
+  R1: Tuần 1 | 01/08 – 07/08/2026 | Khảo sát yêu cầu, nghiên cứu bài toán Photobooth & AI, lập đề cương. | Đề cương chi tiết, phân công nhiệm vụ | Cả nhóm
+  R2: Tuần 2 | 08/08 – 14/08/2026 | Phân tích Use Case, thiết kế kiến trúc Client–Server & mô hình ERD. | Sơ đồ Use Case, ERD, đặc tả chức năng | Cả nhóm
+  R3: Tuần 3 | 15/08 – 21/08/2026 | Thiết kế UI/UX (Figma) các luồng chính; khởi tạo repo FE (React/Vite) & BE (NestJS/TypeORM). | Prototype UI/UX, khung dự án FE & BE | Khánh
+  R4: Tuần 4 | 22/08 – 28/08/2026 | Xây dựng xác thực (JWT, OAuth Google/Facebook, OTP) và quản lý tài khoản. | Module Auth, Accounts, giao diện Đăng nhập/Đăng ký | Hinh
+  R5: Tuần 5 | 29/08 – 04/09/2026 | Phát triển quản lý Type Style, Frame, upload R2 và công cụ import frame/nhận diện slot. | Module Frames/TypeStyles, trang quản trị Frame | Hinh, / Khánh
+  R6: Tuần 6 | 05/09 – 11/09/2026 | Hiện thực trải nghiệm chụp ảnh đơn qua webcam, đếm ngược và ghép ảnh vào frame. | Giao diện Photobooth chụp đơn (Konva Canvas) | Khánh
+  R7: Tuần 7 | 12/09 – 18/09/2026 | Hiện thực trình chỉnh sửa hậu kỳ (filter, text, sticker) và tách nền AI phía client. | Tính năng tạo sticker tách nền (@imgly/background-removal) | Khánh
+  R8: Tuần 8 | 19/09 – 25/09/2026 | Xây dựng phân hệ chụp nhóm trực tuyến: phòng chờ, đồng bộ Socket.IO & LiveKit WebRTC. | Module Rooms, giao diện phòng chụp nhóm | Hinh
+  R9: Tuần 9 | 26/09 – 02/10/2026 | Phát triển phân hệ Cộng đồng (bài đăng, thích, lưu, bình luận, báo cáo vi phạm). | Module Posts/Comments/Moderation & UI Cộng đồng | Khánh
+  R10: Tuần 10 | 03/10 – 09/10/2026 | Tích hợp AI ChatBox (LLM + Local Expert Engine) và cơ chế chuyển tiếp Admin. | Module ChatBox & khung chat hỗ trợ | Khánh
+  R11: Tuần 11 | 10/10 – 16/10/2026 | Xây dựng luồng đặt lịch sự kiện (Booking, Frame, Addon) và tính giá tự động. | Module Bookings & giao diện đặt lịch | Hinh
+  R12: Tuần 12 | 17/10 – 23/10/2026 | Tích hợp cổng thanh toán trực tuyến SePay, sinh mã QR và xử lý webhook. | Module Payment/Refund & UI thanh toán QR | Hinh
+  R13: Tuần 13 | 24/10 – 30/10/2026 | Hoàn thiện trang quản trị Admin (Dashboard, duyệt bài, hoàn tiền, quản lý booking). | Hoàn chỉnh phân hệ Admin | Hinh
+  R14: Tuần 14 | 31/10 – 06/11/2026 | Kiểm thử tích hợp toàn hệ thống (Unit/E2E test Jest & kiểm thử giao diện), sửa lỗi. | Báo cáo kết quả kiểm thử, bản ổn định | Cả nhóm
+  R15: Tuần 15 | 07/11 – 14/11/2026 | Hoàn thiện báo cáo khóa luận tốt nghiệp, chuẩn bị slide và demo bảo vệ. | Quyển báo cáo hoàn chỉnh & sản phẩm demo | Cả nhóm
+[P569|Normal] B. Nhật ký thực hiện
+--- TABLE 19 (13x3) ---
+  R0: Giai đoạn | Thành viên | Công việc thực hiện chi tiết
+  R1: Tuần 1–2 | Dương Thế Khánh | Khảo sát các nền tảng photobooth, thiết kế wireframe/UI-UX cho luồng chụp ảnh, chỉnh sửa và cộng đồng.
+  R2: Tuần 1–2 | Phạm Văn Hinh | Phân tích nghiệp vụ, thiết kế CSDL PostgreSQL (ERD), khởi tạo cấu trúc NestJS, TypeORM và Cloudflare R2.
+  R3: Tuần 3–5 | Dương Thế Khánh | Xây dựng giao diện React + Ant Design cho trang chủ, đăng nhập/đăng ký, chọn Type Style và khung ảnh.
+  R4: Tuần 3–5 | Phạm Văn Hinh | Hiện thực API Auth (JWT/OAuth/OTP), quản lý tài khoản, Type Style, Frame và công cụ Admin import frame.
+  R5: Tuần 6–7 | Dương Thế Khánh | Hiện thực màn hình chụp ảnh webcam, Konva Canvas hậu kỳ, bộ lọc màu và tính năng tách nền tạo sticker.
+  R6: Tuần 6–7 | Phạm Văn Hinh | Tối ưu API lưu trữ ảnh lên R2, quản lý session-result và phân quyền bảo mật cho các endpoint.
+  R7: Tuần 8–9 | Dương Thế Khánh | Thiết kế và hiện thực giao diện phòng chụp nhóm (Lobby, LiveKit video) và bảng tin cộng đồng.
+  R8: Tuần 8–9 | Phạm Văn Hinh | Xây dựng Socket.IO gateway đồng bộ phòng chụp, tích hợp LiveKit server, API Posts/Comments/Reports.
+  R9: Tuần 10–12 | Dương Thế Khánh | Hiện thực giao diện AI ChatBox, form đặt lịch sự kiện (Booking) và màn hình thanh toán QR SePay.
+  R10: Tuần 10–12 | Phạm Văn Hinh | Xây dựng AI ChatBox (LLM + Local Expert Engine + handoff), module Booking và webhook thanh toán SePay.
+  R11: Tuần 13–15 | Dương Thế Khánh | Kiểm thử giao diện (UI/UX), tối ưu responsive, chụp ảnh màn hình minh họa và biên tập báo cáo.
+  R12: Tuần 13–15 | Phạm Văn Hinh | Hoàn thiện các màn hình Admin (kiểm duyệt, hoàn tiền, quản lý booking), chạy Jest test và hoàn thiện báo cáo.
+[P572|Normal] C. Kế hoạch khởi nghiệp
+[P573|Normal] 1. Tóm tắt ý tưởng khởi nghiệp: Nền tảng KH BOOTH hướng tới việc số hóa và kết nối trải nghiệm chụp ảnh photobooth trực tuyến (web-based photobooth) với dịch vụ cho thuê photobooth sự kiện ngoài đời thực, giúp người dùng cá nhân dễ dàng sáng tạo ảnh và giúp các đơn vị tổ chức sự kiện quản lý đặt lịch, thanh toán tập trung.
+[P574|Normal] 2. Khách hàng mục tiêu: (a) Giới trẻ, học sinh – sinh viên yêu thích chụp ảnh, thích được cùng nhau tạo ra nhiều kỉ niệm, ghép sticker và chia sẻ mạng xã hội; (b) Các cặp đôi, doanh nghiệp, trường học có nhu cầu thuê photobooth cho tiệc cưới, sự kiện, hội nghị.
+[P575|Normal] 3. Giải pháp giá trị: Cung cấp trải nghiệm chụp ảnh và tách nền sticker bằng AI ngay trên trình duyệt không cần cài đặt ứng dụng; hỗ trợ chụp nhóm từ xa thời gian thực cho bạn bè ở xa nhau; và quy trình đặt lịch – thanh toán QR tự động minh bạch.
+[P576|Normal] 4. Mô hình doanh thu: (a) Phí dịch vụ đặt lịch photobooth sự kiện (theo gói giờ/ngày và dịch vụ bổ sung addon); (b) Gói thành viên/thuê bao mở khóa khung ảnh (frame) độc quyền và tính năng nâng cao; (c) Hợp tác thương hiệu tài trợ khung ảnh sự kiện; (d) Kết hợp với các KOL, KOC trong nước và quốc tế cho từng chiến dịch quảng bá các dự án, kết nối người hâm mộ lại gần hơn.
+[P577|Normal] 5. Lộ trình triển khai (24 tháng):
+[P578|Normal] Giai đoạn 1 (0–6 tháng): Ra mắt nền tảng Web & Xây dựng cộng đồng ban đầu:
+[P579|Normal] + Sản phẩm & Công nghệ: Hoàn thiện và vận hành ổn định phiên bản web-based photobooth (chụp solo, chụp nhóm đồng bộ WebRTC, tách nền/làm đẹp da AI, tạo GIF/video) cùng kho 50–100 mẫu frame đa dạng.
+[P580|Normal] + Thu hút người dùng: Triển khai miễn phí các tính năng cơ bản để thu hút học sinh, sinh viên; tổ chức các mini-game chia sẻ ảnh lên mạng xã hội (TikTok, Instagram, Facebook) để tạo hiệu ứng lan truyền tự nhiên.
+[P581|Normal] + Mục tiêu: Đạt 5.000 – 10.000 người dùng đăng ký và 2.000+ bài viết chia sẻ trên cộng đồng nội bộ.
+[P582|Normal] Giai đoạn 2 (6–12 tháng): Thương mại hóa Booking sự kiện & Chiến dịch KOC/KOL:
+[P583|Normal] + Dịch vụ Booking sự kiện: Đẩy mạnh dịch vụ cho thuê máy photobooth vật lý cho tiệc cưới, sự kiện doanh nghiệp, trường học tại khu vực TP.HCM; tích hợp hoàn chỉnh thanh toán QR tự động và gói dịch vụ bổ sung(phụ kiện).
+[P584|Normal] + Booking KOC/KOL & Thương hiệu: Hợp tác với các KOC/KOL (trong nước và quốc tế/idol fandom) để ra mắt các bộ frame độc quyền theo chiến dịch, kết nối người hâm mộ đến gần hơn với thần tượng thông qua hoạt động chụp ảnh trực tuyến và chia sẻ nhận thưởng gói PLUS.
+[P585|Normal] + Mục tiêu: Đạt 20–30 đơn booking sự kiện/tháng, 1.000+ tài khoản nâng cấp gói PLUS/PRO và hoàn vốn đầu tư hạ tầng ban đầu.
+[P586|Normal] Giai đoạn 3 (12–24 tháng): Mở rộng ứng dụng di động (PWA/App) và hợp tác với các studio đối tác:
+[P587|Normal] + Mở Store trải nghiệm offline: Khai trương 1–2 cửa hàng/booth trải nghiệm cố định (Flagship Store) tại các khu vực tập trung giới trẻ (Quận 1, Quận 3 hoặc khu vực đại học tại TP.HCM), nơi khách hàng có thể đến chụp trực tiếp tại booth vật lý và đồng bộ ảnh tức thì về tài khoản web/Google Drive.
+[P588|Normal] + Mở rộng nền tảng: Phát triển ứng dụng di động (PWA / Mobile App) giúp tối ưu trải nghiệm camera trên điện thoại; mở rộng mô hình nhượng quyền/hợp tác với các studio đối tác tại các tỉnh thành lớn (Hà Nội, Đà Nẵng).
+[P589|Normal] + Mục tiêu: Đạt 50.000+ người dùng thường xuyên, vận hành ổn định doanh thu từ cả 2 kênh Online (Subscription) và Offline (Booking sự kiện + Store).
+[P590|Normal] 6. Dự trù kinh phí triển khai (Ước tính):
+[P594|Normal] D. Kiểm tra đạo văn
