@@ -1,6 +1,6 @@
-import { ClassSerializerInterceptor, ValidationPipe, VersioningType } from '@nestjs/common';
+import { VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NestFactory, Reflector } from '@nestjs/core';
+import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
 import express from 'express';
@@ -20,7 +20,17 @@ async function bootstrap() {
   const port = configService.get<number>('app.port') ?? 3000;
   const apiPrefix = configService.get<string>('app.apiPrefix') ?? 'api/v1';
   const appName = configService.get<string>('app.appName') ?? 'Photobooth API';
-  const corsOrigin = configService.get<string>('app.corsOrigin') ?? '*';
+  const corsOrigin =
+    configService.get<string>('app.corsOrigin') ??
+    configService.get<string>('app.frontendUrl') ??
+    'http://localhost:5173';
+  const allowedOrigins =
+    corsOrigin === '*'
+      ? true
+      : corsOrigin
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean);
 
   // Security
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
@@ -30,7 +40,7 @@ async function bootstrap() {
 
   // CORS
   app.enableCors({
-    origin: true, // Cho phép tất cả các origin để fix lỗi CORS từ frontend
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Content-Type',
@@ -51,21 +61,6 @@ async function bootstrap() {
   // API Versioning
   app.enableVersioning({ type: VersioningType.URI });
 
-  // Global Validation Pipe
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,           // Loại bỏ field không có trong DTO
-      forbidNonWhitelisted: true, // Báo lỗi nếu có field lạ
-      transform: true,           // Tự động transform kiểu dữ liệu
-      transformOptions: {
-        enableImplicitConversion: true,
-      },
-    }),
-  );
-
-  // Global Interceptor
-  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
-
   // Swagger
   const swaggerConfig = new DocumentBuilder()
     .setTitle(appName)
@@ -84,4 +79,7 @@ async function bootstrap() {
   console.log(`📚 Swagger docs: http://localhost:${port}/${apiPrefix}/docs`);
 }
 
-bootstrap();
+void bootstrap().catch((error: unknown) => {
+  console.error('Failed to start Photobooth API', error);
+  process.exitCode = 1;
+});

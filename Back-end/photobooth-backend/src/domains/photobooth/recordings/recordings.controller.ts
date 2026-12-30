@@ -1,3 +1,4 @@
+import { Public } from '../../../core/decorators/public.decorator';
 import {
   Controller,
   Post,
@@ -23,7 +24,10 @@ import { OptionalJwtAuthGuard } from '../../../core/guards/optional-jwt-auth.gua
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
 import { Role } from '../../../core/enums/role.enum';
 import { Account } from '../../identity/accounts/entities/account.entity';
-import { Booking, BookingStatus } from '../../commerce/bookings/entities/booking.entity';
+import {
+  Booking,
+  BookingStatus,
+} from '../../commerce/bookings/entities/booking.entity';
 import {
   evaluateBookingCaptureWindow,
   getBookingCaptureEarlyMinutes,
@@ -45,6 +49,7 @@ export class RecordingsController {
     private readonly configService: ConfigService,
   ) {}
 
+  @Public()
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Upload file Recording lên R2 và tạo record DB' })
@@ -54,7 +59,10 @@ export class RecordingsController {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
-        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
+        bookingId: {
+          type: 'string',
+          example: 'uuid-cua-booking (tùy chọn cho Admin Booth)',
+        },
         file: { type: 'string', format: 'binary' },
         thumbnail: { type: 'string', format: 'binary' },
       },
@@ -83,12 +91,18 @@ export class RecordingsController {
     let folderPrefix = `recordings/${dto.accountId}`;
     if (dto.bookingId) {
       if (!currentUser) {
-        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu video cho booking');
+        throw new UnauthorizedException(
+          'Cần đăng nhập tài khoản Admin để lưu video cho booking',
+        );
       }
       if (currentUser.role !== Role.ADMIN) {
-        throw new ForbiddenException('Chỉ Admin mới có quyền lưu video vào ca booking');
+        throw new ForbiddenException(
+          'Chỉ Admin mới có quyền lưu video vào ca booking',
+        );
       }
-      const booking = await this.bookingRepo.findOne({ where: { id: dto.bookingId } });
+      const booking = await this.bookingRepo.findOne({
+        where: { id: dto.bookingId },
+      });
       if (!booking) {
         throw new NotFoundException('Không tìm thấy đơn đặt lịch');
       }
@@ -96,22 +110,31 @@ export class RecordingsController {
         booking.status !== BookingStatus.CONFIRMED &&
         booking.status !== BookingStatus.IN_PROGRESS
       ) {
-        throw new BadRequestException(`Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu video`);
+        throw new BadRequestException(
+          `Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu video`,
+        );
       }
       const captureWindow = evaluateBookingCaptureWindow(
         booking,
         new Date(),
-        getBookingCaptureEarlyMinutes(this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES')),
-        getBookingCaptureGraceMinutes(this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES')),
+        getBookingCaptureEarlyMinutes(
+          this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES'),
+        ),
+        getBookingCaptureGraceMinutes(
+          this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES'),
+        ),
       );
       if (!captureWindow.isWithinWindow) {
         throw new BadRequestException(
-          captureWindow.reason || 'Chưa đến khung giờ chụp của đơn đặt lịch này',
+          captureWindow.reason ||
+            'Chưa đến khung giờ chụp của đơn đặt lịch này',
         );
       }
       folderPrefix = `bookings/${booking.id}/recordings`;
     } else if (!dto.accountId) {
-      throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+      throw new BadRequestException(
+        'accountId là bắt buộc khi không chụp theo booking',
+      );
     }
 
     const fileUrl = await this.storageService.uploadFile(
@@ -137,6 +160,7 @@ export class RecordingsController {
     });
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Lấy chi tiết 1 file Recording' })
   findOne(@Param('id') id: string) {

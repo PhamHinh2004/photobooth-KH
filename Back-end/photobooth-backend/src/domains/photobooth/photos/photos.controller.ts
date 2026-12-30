@@ -1,3 +1,4 @@
+import { Public } from '../../../core/decorators/public.decorator';
 import {
   Controller,
   Post,
@@ -18,7 +19,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
+import {
+  FileFieldsInterceptor,
+  FileInterceptor,
+} from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiConsumes, ApiBody } from '@nestjs/swagger';
 
 import { OptionalJwtAuthGuard } from '../../../core/guards/optional-jwt-auth.guard';
@@ -42,16 +46,22 @@ export class PhotosController {
     private readonly subscriptionsService: SubscriptionsService,
   ) {}
 
+  @Public()
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
-  @ApiOperation({ summary: 'Lưu ảnh sau khi chụp + ghép frame (upload R2 + tạo record Photo)' })
+  @ApiOperation({
+    summary: 'Lưu ảnh sau khi chụp + ghép frame (upload R2 + tạo record Photo)',
+  })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
-        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
+        bookingId: {
+          type: 'string',
+          example: 'uuid-cua-booking (tùy chọn cho Admin Booth)',
+        },
         frameId: { type: 'string', example: 'uuid-cua-frame' },
         mediaType: { type: 'string', example: 'photo' },
         originalFile: { type: 'string', format: 'binary' },
@@ -69,14 +79,19 @@ export class PhotosController {
   async create(
     @Body() dto: CreatePhotoDto,
     @UploadedFiles()
-    files: { originalFile?: Express.Multer.File[]; processedFile?: Express.Multer.File[] },
+    files: {
+      originalFile?: Express.Multer.File[];
+      processedFile?: Express.Multer.File[];
+    },
     @CurrentUser() currentUser?: Account | null,
   ) {
     const originalFile = files.originalFile?.[0];
     const processedFile = files.processedFile?.[0];
 
     if (!originalFile || !processedFile) {
-      throw new BadRequestException('Cần upload đủ cả originalFile và processedFile');
+      throw new BadRequestException(
+        'Cần upload đủ cả originalFile và processedFile',
+      );
     }
 
     let targetAccountId = dto.accountId;
@@ -85,19 +100,28 @@ export class PhotosController {
 
     if (dto.bookingId) {
       if (!currentUser) {
-        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu ảnh cho booking');
+        throw new UnauthorizedException(
+          'Cần đăng nhập tài khoản Admin để lưu ảnh cho booking',
+        );
       }
       if (currentUser.role !== Role.ADMIN) {
-        throw new ForbiddenException('Chỉ Admin mới có quyền lưu ảnh vào ca booking');
+        throw new ForbiddenException(
+          'Chỉ Admin mới có quyền lưu ảnh vào ca booking',
+        );
       }
 
-      const booking = await this.photosService.validateBookingCapture(dto.bookingId, dto.frameId);
+      const booking = await this.photosService.validateBookingCapture(
+        dto.bookingId,
+        dto.frameId,
+      );
       targetAccountId = booking.account_id;
       targetBookingId = booking.id;
       folderPrefix = `bookings/${booking.id}/photos`;
     } else {
       if (!targetAccountId) {
-        throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+        throw new BadRequestException(
+          'accountId là bắt buộc khi không chụp theo booking',
+        );
       }
       // Kiểm tra quyền hạng thuê bao (Free / Plus / Pro) ở tầng Server trước khi lưu lên R2
       if (dto.frameId) {
@@ -144,7 +168,9 @@ export class PhotosController {
   }
 
   @Post('frame-asset')
-  @ApiOperation({ summary: 'Upload và lưu ảnh asset trang trí frame vào entity Photo' })
+  @ApiOperation({
+    summary: 'Upload và lưu ảnh asset trang trí frame vào entity Photo',
+  })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file'))
   async uploadFrameAsset(
@@ -158,7 +184,11 @@ export class PhotosController {
   ) {
     if (!file) throw new BadRequestException('Vui lòng chọn file tải lên');
     const ext = this.extractExt(file.originalname);
-    const fileUrl = await this.storageService.uploadFile('frame-assets', file.buffer, ext);
+    const fileUrl = await this.storageService.uploadFile(
+      'frame-assets',
+      file.buffer,
+      ext,
+    );
 
     let parsedMeta: Record<string, any> = {};
     if (metadataStr) {
@@ -182,7 +212,9 @@ export class PhotosController {
   }
 
   @Get('frame-assets')
-  @ApiOperation({ summary: 'Lấy danh sách ảnh asset trang trí frame từ entity Photo' })
+  @ApiOperation({
+    summary: 'Lấy danh sách ảnh asset trang trí frame từ entity Photo',
+  })
   async getFrameAssets(
     @Query('category') category?: string,
     @Query('search') search?: string,
@@ -194,7 +226,12 @@ export class PhotosController {
   @ApiOperation({ summary: 'Cập nhật thông tin asset (tên, danh mục)' })
   async updateFrameAsset(
     @Param('id') id: string,
-    @Body() dto: { title?: string; asset_category?: string; metadata?: Record<string, any> },
+    @Body()
+    dto: {
+      title?: string;
+      asset_category?: string;
+      metadata?: Record<string, any>;
+    },
   ) {
     return this.photosService.updateFrameAsset(id, dto);
   }
@@ -205,8 +242,11 @@ export class PhotosController {
     return this.photosService.deleteFrameAsset(id);
   }
 
+  @Public()
   @Get('proxy-image')
-  @ApiOperation({ summary: 'Proxy ảnh để đảm bảo CORS an toàn cho Canvas export' })
+  @ApiOperation({
+    summary: 'Proxy ảnh để đảm bảo CORS an toàn cho Canvas export',
+  })
   async proxyImage(@Query('url') imageUrl: string, @Res() res: Response) {
     if (!imageUrl) {
       throw new BadRequestException('Vui lòng cung cấp url ảnh');
@@ -215,7 +255,9 @@ export class PhotosController {
     try {
       const response = await fetch(imageUrl);
       if (!response.ok) {
-        return res.status(response.status).send(`Failed to fetch image: ${response.statusText}`);
+        return res
+          .status(response.status)
+          .send(`Failed to fetch image: ${response.statusText}`);
       }
 
       const contentType = response.headers.get('content-type') || 'image/png';
@@ -232,6 +274,7 @@ export class PhotosController {
     }
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Xem chi tiết 1 ảnh (dùng khi khách quét QR)' })
   async findOne(@Param('id') id: string) {
@@ -240,11 +283,13 @@ export class PhotosController {
     return photo;
   }
 
+  @Public()
   @Get('share/:shareToken')
   @ApiOperation({ summary: 'Xem ảnh qua share_token (link từ QR code)' })
   async findByShareToken(@Param('shareToken') shareToken: string) {
     const photo = await this.photosService.findByShareToken(shareToken);
-    if (!photo) throw new NotFoundException('Link đã hết hạn hoặc không tồn tại');
+    if (!photo)
+      throw new NotFoundException('Link đã hết hạn hoặc không tồn tại');
     await this.photosService.incrementDownloadCount(photo.id);
     return photo;
   }

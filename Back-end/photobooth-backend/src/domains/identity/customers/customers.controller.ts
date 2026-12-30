@@ -1,3 +1,4 @@
+import { Public } from '../../../core/decorators/public.decorator';
 import {
   Body,
   Controller,
@@ -8,7 +9,6 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
   UseInterceptors,
   UploadedFile,
 } from '@nestjs/common';
@@ -18,7 +18,6 @@ import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
 import { CreatePhotoSessionDto } from './dto/create-photo-session.dto';
 
 @ApiTags('Customers')
@@ -28,13 +27,11 @@ export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Get('me/profile')
-  @UseGuards(JwtAuthGuard)
   getMyProfile(@CurrentUser() account: { id?: string }) {
     return this.customersService.findByAccountId(account.id || '');
   }
 
   @Patch('me/profile')
-  @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('image'))
   updateMyProfile(
     @CurrentUser() account: { id?: string },
@@ -45,7 +42,6 @@ export class CustomersController {
   }
 
   @Get('me/photo-history')
-  @UseGuards(JwtAuthGuard)
   getMyPhotoHistory(
     @CurrentUser() account: { id?: string },
     @Query('type') type?: 'solo' | 'group',
@@ -55,7 +51,6 @@ export class CustomersController {
   }
 
   @Get('me/photo-history/:id/variants')
-  @UseGuards(JwtAuthGuard)
   getMyGroupPhotoHistoryVariants(
     @CurrentUser() account: { id?: string },
     @Param('id', ParseUUIDPipe) historyId: string,
@@ -67,7 +62,6 @@ export class CustomersController {
   }
 
   @Post('me/photo-history')
-  @UseGuards(JwtAuthGuard)
   saveMyPhoto(
     @CurrentUser() account: { id?: string },
     @Body() dto: CreatePhotoSessionDto,
@@ -92,6 +86,7 @@ export class CustomersController {
     return this.customersService.findOne(id);
   }
 
+  @Public()
   @Get('account/:accountId')
   @ApiOperation({ summary: 'Lấy hồ sơ khách hàng theo Account ID' })
   findByAccountId(@Param('accountId', ParseUUIDPipe) accountId: string) {

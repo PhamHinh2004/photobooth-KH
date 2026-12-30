@@ -1,3 +1,4 @@
+import { Public } from '../../../core/decorators/public.decorator';
 import {
   Controller,
   Post,
@@ -23,7 +24,10 @@ import { OptionalJwtAuthGuard } from '../../../core/guards/optional-jwt-auth.gua
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
 import { Role } from '../../../core/enums/role.enum';
 import { Account } from '../../identity/accounts/entities/account.entity';
-import { Booking, BookingStatus } from '../../commerce/bookings/entities/booking.entity';
+import {
+  Booking,
+  BookingStatus,
+} from '../../commerce/bookings/entities/booking.entity';
 import {
   evaluateBookingCaptureWindow,
   getBookingCaptureEarlyMinutes,
@@ -45,6 +49,7 @@ export class GifsController {
     private readonly configService: ConfigService,
   ) {}
 
+  @Public()
   @Post()
   @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Upload file GIF lên R2 và tạo record DB' })
@@ -54,7 +59,10 @@ export class GifsController {
       type: 'object',
       properties: {
         accountId: { type: 'string', example: 'uuid-cua-account' },
-        bookingId: { type: 'string', example: 'uuid-cua-booking (tùy chọn cho Admin Booth)' },
+        bookingId: {
+          type: 'string',
+          example: 'uuid-cua-booking (tùy chọn cho Admin Booth)',
+        },
         gifType: { type: 'string', example: 'standard' },
         file: { type: 'string', format: 'binary' },
       },
@@ -74,12 +82,18 @@ export class GifsController {
     let folderPrefix = `gifs/${dto.accountId}`;
     if (dto.bookingId) {
       if (!currentUser) {
-        throw new UnauthorizedException('Cần đăng nhập tài khoản Admin để lưu GIF cho booking');
+        throw new UnauthorizedException(
+          'Cần đăng nhập tài khoản Admin để lưu GIF cho booking',
+        );
       }
       if (currentUser.role !== Role.ADMIN) {
-        throw new ForbiddenException('Chỉ Admin mới có quyền lưu GIF vào ca booking');
+        throw new ForbiddenException(
+          'Chỉ Admin mới có quyền lưu GIF vào ca booking',
+        );
       }
-      const booking = await this.bookingRepo.findOne({ where: { id: dto.bookingId } });
+      const booking = await this.bookingRepo.findOne({
+        where: { id: dto.bookingId },
+      });
       if (!booking) {
         throw new NotFoundException('Không tìm thấy đơn đặt lịch');
       }
@@ -87,22 +101,31 @@ export class GifsController {
         booking.status !== BookingStatus.CONFIRMED &&
         booking.status !== BookingStatus.IN_PROGRESS
       ) {
-        throw new BadRequestException(`Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu GIF`);
+        throw new BadRequestException(
+          `Đơn đặt lịch đang ở trạng thái "${booking.status}", không thể lưu GIF`,
+        );
       }
       const captureWindow = evaluateBookingCaptureWindow(
         booking,
         new Date(),
-        getBookingCaptureEarlyMinutes(this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES')),
-        getBookingCaptureGraceMinutes(this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES')),
+        getBookingCaptureEarlyMinutes(
+          this.configService.get('BOOKING_CAPTURE_EARLY_MINUTES'),
+        ),
+        getBookingCaptureGraceMinutes(
+          this.configService.get('BOOKING_CAPTURE_GRACE_MINUTES'),
+        ),
       );
       if (!captureWindow.isWithinWindow) {
         throw new BadRequestException(
-          captureWindow.reason || 'Chưa đến khung giờ chụp của đơn đặt lịch này',
+          captureWindow.reason ||
+            'Chưa đến khung giờ chụp của đơn đặt lịch này',
         );
       }
       folderPrefix = `bookings/${booking.id}/gifs`;
     } else if (!dto.accountId) {
-      throw new BadRequestException('accountId là bắt buộc khi không chụp theo booking');
+      throw new BadRequestException(
+        'accountId là bắt buộc khi không chụp theo booking',
+      );
     }
 
     const gifUrl = await this.storageService.uploadFile(
@@ -117,6 +140,7 @@ export class GifsController {
     });
   }
 
+  @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Lấy chi tiết 1 file GIF' })
   findOne(@Param('id') id: string) {

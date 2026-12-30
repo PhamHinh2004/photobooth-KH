@@ -10,6 +10,11 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   canActivate(context: ExecutionContext) {
+    // WebSocket gateways giữ cơ chế xác thực riêng theo handshake/token của từng gateway.
+    if (context.getType() !== 'http') {
+      return true;
+    }
+
     // Nếu route có @Public() decorator thì bỏ qua auth
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),

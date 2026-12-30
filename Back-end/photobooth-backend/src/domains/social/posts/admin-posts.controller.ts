@@ -1,16 +1,23 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Patch, Delete, Body, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Patch,
+  Delete,
+  Body,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../../core/decorators/roles.decorator';
 import { Role } from '../../../core/enums/role.enum';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../core/guards/roles.guard';
 import { PostsService } from './posts.service';
 import { PostStatus } from './entities/post.entity';
 
 @ApiTags('Admin / Reviews & Posts')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 @Controller('admin/reviews')
 export class AdminPostsController {

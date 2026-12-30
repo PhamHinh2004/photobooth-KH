@@ -11,6 +11,8 @@ import mailConfig from './core/config/mail.config';
 import r2Config from './core/config/r2.config';
 import sepayConfig from './core/config/sepay.config';
 import zalopayConfig from './core/config/zalopay.config';
+import { CoreModule } from './core/core.module';
+
 // Infrastructure
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
@@ -72,6 +74,9 @@ import { NotificationsModule } from './domains/engagement/notifications/notifica
 
     // Background Scheduler Cron
     ScheduleModule.forRoot(),
+
+    // Cross-cutting request lifecycle
+    CoreModule,
 
     // Infrastructure
     DatabaseModule,

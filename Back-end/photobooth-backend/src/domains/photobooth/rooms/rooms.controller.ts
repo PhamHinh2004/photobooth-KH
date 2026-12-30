@@ -5,26 +5,25 @@ import {
   Get,
   Param,
   Body,
-  UseGuards,
   ParseIntPipe,
   Res,
   UseInterceptors,
   UploadedFile,
   UploadedFiles,
-  BadRequestException
+  BadRequestException,
 } from '@nestjs/common';
 import { Response } from 'express';
-import { FileInterceptor, FileFieldsInterceptor } from '@nestjs/platform-express';
+import {
+  FileInterceptor,
+  FileFieldsInterceptor,
+} from '@nestjs/platform-express';
 import { RoomsService } from './rooms.service';
 import { CreateRoomDto } from './dto/create-room.dto';
 import { RoomEditPolicy } from './room-capture.store';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
-
-@UseGuards(JwtAuthGuard)
 @Controller('rooms')
 export class RoomsController {
-  constructor(private readonly roomsService: RoomsService) { }
+  constructor(private readonly roomsService: RoomsService) {}
 
   @Post()
   create(@CurrentUser() user: { id: string }, @Body() dto: CreateRoomDto) {
@@ -51,7 +50,10 @@ export class RoomsController {
   }
 
   @Post(':id/livekit-token')
-  getLivekitToken(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+  getLivekitToken(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+  ) {
     return this.roomsService.getLivekitToken(roomId, user.id);
   }
 
@@ -75,7 +77,10 @@ export class RoomsController {
   }
 
   @Post(':id/start-countdown')
-  async startCountdown(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+  async startCountdown(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+  ) {
     await this.roomsService.assertIsHost(roomId, user.id);
     return this.roomsService.startCountdown(roomId);
   }
@@ -89,7 +94,11 @@ export class RoomsController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 1024 * 1024 },
-      fileFilter: (_req, file, cb) => cb(null, file.mimetype === 'image/jpeg' || file.mimetype === 'image/png'),
+      fileFilter: (_req, file, cb) =>
+        cb(
+          null,
+          file.mimetype === 'image/jpeg' || file.mimetype === 'image/png',
+        ),
     }),
   )
   submitCapture(
@@ -99,7 +108,12 @@ export class RoomsController {
     @Body('roundIndex', ParseIntPipe) roundIndex: number,
   ) {
     if (!file) throw new BadRequestException('File không hợp lệ');
-    return this.roomsService.submitCapture(roomId, user.id, roundIndex, file.buffer);
+    return this.roomsService.submitCapture(
+      roomId,
+      user.id,
+      roundIndex,
+      file.buffer,
+    );
   }
 
   @Get(':id/captures/:slotIndex')
@@ -109,8 +123,14 @@ export class RoomsController {
     @CurrentUser() user: { id: string },
     @Res() res: Response,
   ) {
-    const buf = await this.roomsService.getCaptureBuffer(roomId, user.id, slotIndex);
-    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }).send(buf);
+    const buf = await this.roomsService.getCaptureBuffer(
+      roomId,
+      user.id,
+      slotIndex,
+    );
+    res
+      .set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' })
+      .send(buf);
   }
 
   @Post(':id/compose')
@@ -126,7 +146,11 @@ export class RoomsController {
   async compose(
     @Param('id') roomId: string,
     @CurrentUser() user: { id: string },
-    @UploadedFiles() files: { original?: Express.Multer.File[]; processed?: Express.Multer.File[] },
+    @UploadedFiles()
+    files: {
+      original?: Express.Multer.File[];
+      processed?: Express.Multer.File[];
+    },
     @Body('recordingId') recordingId?: string,
     @Body('gifId') gifId?: string,
   ) {
@@ -163,11 +187,20 @@ export class RoomsController {
     @Body('gifId') gifId?: string,
   ) {
     if (!file) throw new BadRequestException('Ảnh nền PNG không hợp lệ');
-    return this.roomsService.startSharedEditing(roomId, user.id, file.buffer, recordingId, gifId);
+    return this.roomsService.startSharedEditing(
+      roomId,
+      user.id,
+      file.buffer,
+      recordingId,
+      gifId,
+    );
   }
 
   @Get(':id/shared-edit')
-  getSharedDocument(@Param('id') roomId: string, @CurrentUser() user: { id: string }) {
+  getSharedDocument(
+    @Param('id') roomId: string,
+    @CurrentUser() user: { id: string },
+  ) {
     return this.roomsService.getSharedDocument(roomId, user.id);
   }
 
@@ -184,7 +217,11 @@ export class RoomsController {
     @UploadedFile() file: Express.Multer.File,
   ) {
     if (!file) throw new BadRequestException('Icon PNG không hợp lệ');
-    return this.roomsService.uploadSharedEditAsset(roomId, user.id, file.buffer);
+    return this.roomsService.uploadSharedEditAsset(
+      roomId,
+      user.id,
+      file.buffer,
+    );
   }
 
   @Post(':id/shared-edit/finalize')
@@ -205,7 +242,12 @@ export class RoomsController {
     if (!Number.isInteger(parsedSeq) || parsedSeq < 0) {
       throw new BadRequestException('Phiên bản canvas không hợp lệ');
     }
-    return this.roomsService.finalizeSharedEditing(roomId, user.id, file.buffer, parsedSeq);
+    return this.roomsService.finalizeSharedEditing(
+      roomId,
+      user.id,
+      file.buffer,
+      parsedSeq,
+    );
   }
 
   @Get(':id/results')
@@ -214,7 +256,10 @@ export class RoomsController {
   }
 
   @Get('code/:code/album')
-  getRoomAlbum(@Param('code') code: string, @CurrentUser() user: { id: string }) {
+  getRoomAlbum(
+    @Param('code') code: string,
+    @CurrentUser() user: { id: string },
+  ) {
     return this.roomsService.getRoomAlbum(code, user.id);
   }
 }

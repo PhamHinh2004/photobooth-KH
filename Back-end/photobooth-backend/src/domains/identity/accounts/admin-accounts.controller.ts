@@ -1,16 +1,22 @@
-import { Controller, Get, Query, UseGuards, Param, Patch, Body, Res, Header } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  Param,
+  Patch,
+  Body,
+  Res,
+  Header,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiBody } from '@nestjs/swagger';
 import { Roles } from '../../../core/decorators/roles.decorator';
 import { Role } from '../../../core/enums/role.enum';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../core/guards/roles.guard';
 import { AccountsService } from './accounts.service';
 import { GetAccountsQueryDto } from './dto/get-accounts-query.dto';
 import { Response } from 'express';
 
 @ApiTags('Admin / Accounts')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 @Controller('admin/accounts')
 export class AdminAccountsController {
@@ -30,7 +36,10 @@ export class AdminAccountsController {
   })
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="accounts.csv"')
-  async exportAccounts(@Query() query: GetAccountsQueryDto, @Res() res: Response) {
+  async exportAccounts(
+    @Query() query: GetAccountsQueryDto,
+    @Res() res: Response,
+  ) {
     const csv = await this.accountsService.exportAccounts(query);
     res.send(csv);
   }
@@ -55,7 +64,9 @@ export class AdminAccountsController {
   @ApiOperation({
     summary: 'Cập nhật trạng thái (Khóa / Mở khóa tài khoản)',
   })
-  @ApiBody({ schema: { type: 'object', properties: { isActive: { type: 'boolean' } } } })
+  @ApiBody({
+    schema: { type: 'object', properties: { isActive: { type: 'boolean' } } },
+  })
   updateStatus(@Param('id') id: string, @Body('isActive') isActive: boolean) {
     return this.accountsService.update(id, { isActive });
   }
@@ -64,7 +75,14 @@ export class AdminAccountsController {
   @ApiOperation({
     summary: 'Cập nhật phân quyền / vai trò',
   })
-  @ApiBody({ schema: { type: 'object', properties: { role: { type: 'string', enum: [Role.ADMIN, Role.STAFF, Role.CUSTOMER] } } } })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        role: { type: 'string', enum: [Role.ADMIN, Role.STAFF, Role.CUSTOMER] },
+      },
+    },
+  })
   updateRole(@Param('id') id: string, @Body('role') role: Role) {
     return this.accountsService.update(id, { role });
   }

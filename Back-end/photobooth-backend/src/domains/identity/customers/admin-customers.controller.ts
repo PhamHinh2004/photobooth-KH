@@ -1,16 +1,20 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query, UseGuards, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../../core/decorators/roles.decorator';
 import { Role } from '../../../core/enums/role.enum';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../core/guards/roles.guard';
 import { CustomersService } from './customers.service';
 import { GetCustomersQueryDto } from './dto/get-customers-query.dto';
 
 @ApiTags('Admin / Customers')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 @Controller('admin/customers')
 export class AdminCustomersController {
@@ -24,7 +28,10 @@ export class AdminCustomersController {
 
   @Get('export')
   @ApiOperation({ summary: 'Xuất danh sách khách hàng ra CSV' })
-  async exportCustomers(@Query() query: GetCustomersQueryDto, @Res() res: Response) {
+  async exportCustomers(
+    @Query() query: GetCustomersQueryDto,
+    @Res() res: Response,
+  ) {
     const csvStr = await this.customersService.exportCustomers(query);
     res.header('Content-Type', 'text/csv');
     res.header('Content-Disposition', 'attachment; filename="customers.csv"');
@@ -38,7 +45,9 @@ export class AdminCustomersController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Lấy thông tin chi tiết khách hàng theo ID (Dành cho Admin)' })
+  @ApiOperation({
+    summary: 'Lấy thông tin chi tiết khách hàng theo ID (Dành cho Admin)',
+  })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.customersService.findOne(id);
   }

@@ -15,6 +15,8 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { Roles } from '../../../core/decorators/roles.decorator';
+import { Role } from '../../../core/enums/role.enum';
 import { AccountsService } from './accounts.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { CreateAccountDto } from './dto/create-account.dto';
@@ -22,6 +24,7 @@ import { UpdateAccountDto } from './dto/update-account.dto';
 
 @ApiTags('Accounts')
 @ApiBearerAuth()
+@Roles(Role.ADMIN)
 @Controller('accounts')
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}

@@ -1,3 +1,4 @@
+import { Public } from '../../../core/decorators/public.decorator';
 import {
   BadRequestException,
   Body,
@@ -13,11 +14,9 @@ import {
   Post,
   Query,
   UnauthorizedException,
-  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'crypto';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
 import { Role } from '../../../core/enums/role.enum';
 import { DriveExportsService } from './drive-exports.service';
@@ -28,8 +27,6 @@ import {
   UpdateDriveShareModeDto,
 } from './dto/drive-export.dto';
 import { DriveExportSourceType } from './entities/drive-export.entity';
-
-@UseGuards(JwtAuthGuard)
 @Controller('drive-exports')
 export class DriveExportsController {
   constructor(private readonly driveExportsService: DriveExportsService) {}
@@ -77,9 +74,15 @@ export class DriveExportsController {
     @CurrentUser() user: { id: string; role?: Role },
   ) {
     if (type !== 'room' && type !== 'booking') {
-      throw new BadRequestException('Loại nguồn không hợp lệ (chỉ hỗ trợ room hoặc booking)');
+      throw new BadRequestException(
+        'Loại nguồn không hợp lệ (chỉ hỗ trợ room hoặc booking)',
+      );
     }
-    return this.driveExportsService.getBySource(type as DriveExportSourceType, id, user);
+    return this.driveExportsService.getBySource(
+      type as DriveExportSourceType,
+      id,
+      user,
+    );
   }
 
   @Post(':id/retry')
@@ -110,6 +113,7 @@ export class DriveExportsController {
   }
 }
 
+@Public()
 @Controller('internal')
 export class InternalDriveCleanupController {
   constructor(

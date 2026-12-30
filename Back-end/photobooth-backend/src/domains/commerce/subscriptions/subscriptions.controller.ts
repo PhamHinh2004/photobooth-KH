@@ -9,7 +9,6 @@ import {
   Param,
   Patch,
   Post,
-  UseGuards,
   forwardRef,
 } from '@nestjs/common';
 import {
@@ -28,8 +27,6 @@ import {
   CreateSubscriptionPlanDto,
   UpdateSubscriptionPlanDto,
 } from './dto/upsert-plan.dto';
-import { JwtAuthGuard } from '../../../core/guards/jwt-auth.guard';
-import { RolesGuard } from '../../../core/guards/roles.guard';
 import { Roles } from '../../../core/decorators/roles.decorator';
 import { Public } from '../../../core/decorators/public.decorator';
 import { CurrentUser } from '../../../core/decorators/current-user.decorator';
@@ -57,8 +54,6 @@ export class SubscriptionsController {
       resolveRequestLang(acceptLanguage),
     );
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Get('me')
   @ApiOperation({
@@ -73,8 +68,6 @@ export class SubscriptionsController {
       resolveRequestLang(acceptLanguage),
     );
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post('preview-checkout')
   @ApiOperation({
@@ -92,8 +85,6 @@ export class SubscriptionsController {
       resolveRequestLang(acceptLanguage),
     );
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post('checkout')
   @ApiHeader({
@@ -119,12 +110,11 @@ export class SubscriptionsController {
       resolveRequestLang(acceptLanguage),
     );
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Get('orders/:id')
   @ApiOperation({
-    summary: 'Kiểm tra trạng thái đơn đăng ký gói thuê bao (phục vụ Polling UI)',
+    summary:
+      'Kiểm tra trạng thái đơn đăng ký gói thuê bao (phục vụ Polling UI)',
   })
   async getOrderStatus(
     @Param('id') subscriptionId: string,
@@ -150,8 +140,6 @@ export class SubscriptionsController {
       subscriptionId,
     );
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post('cancel')
   @HttpCode(HttpStatus.OK)
@@ -165,8 +153,6 @@ export class SubscriptionsController {
   ) {
     return this.subscriptionsService.cancelAtPeriodEnd(account.id!, dto.reason);
   }
-
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @Post('resume')
   @HttpCode(HttpStatus.OK)
@@ -180,8 +166,6 @@ export class SubscriptionsController {
   // ==========================================
   // ADMIN ENDPOINTS
   // ==========================================
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Get('admin/analytics')
@@ -191,8 +175,6 @@ export class SubscriptionsController {
   async getAdminAnalytics() {
     return this.subscriptionsService.getAdminSubscriptionAnalytics();
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Get('admin/plans')
@@ -200,8 +182,6 @@ export class SubscriptionsController {
   async getAdminPlans() {
     return this.subscriptionsService.getAdminPlans();
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Post('admin/plans')
@@ -209,8 +189,6 @@ export class SubscriptionsController {
   async createPlan(@Body() dto: CreateSubscriptionPlanDto) {
     return this.subscriptionsService.createPlanByAdmin(dto);
   }
-
-  @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth()
   @Patch('admin/plans/:id')
