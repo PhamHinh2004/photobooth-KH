@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { connectRoomSocket, syncServerClock } from '../realtime/roomSocket';
 import { grabJpeg } from '../media/grabJpeg';
@@ -10,19 +10,19 @@ import { normalizeVoiceEndReason, useGroupVoice } from '../voice/GroupVoiceConte
 import { composeGroupPhoto, loadFrameImage } from '../compose/composeGroupPhoto';
 import { drawImageCover } from '../compose/drawImageCover';
 import { roomsApi } from '../api/rooms.api';
-import { getFrames } from '@/api/capture.api';
-import type { Frame } from '@/types/capture.types';
+import { getFrames } from '@/features/capture-studio/api/capture.api';
+import type { Frame } from '@/shared/types/capture.types';
 import { Track, LocalVideoTrack, RoomEvent, Room as LiveKitRoomObj } from 'livekit-client';
 import { Button, Typography, message, Card, Spin, Modal } from 'antd';
 import { Socket } from 'socket.io-client';
-import { useAuthStore } from '@/stores/auth.store';
+import { useAuthStore } from '@/shared/stores/auth.store';
 import { GridLayout, ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
 import axios from 'axios';
 import gifshot from 'gifshot';
-import { API_BASE_URL } from '@/api/apiConfig';
-import FilterScreen from '@/components/capture/step5/FilterScreen';
-import { createEmptyPhotoEditorDraft, usePostProductionStore } from '@/stores/post-production.store';
+import { API_BASE_URL } from '@/shared/api/apiConfig';
+import FilterScreen from '@/features/capture-studio/components/step5/FilterScreen';
+import { createEmptyPhotoEditorDraft, usePostProductionStore } from '@/shared/stores/post-production.store';
 import type { LayoutConfig } from '../types';
 
 const { Title } = Typography;

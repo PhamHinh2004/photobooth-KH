@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, message } from 'antd';
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 import { ApiError, roomsApi } from '../api/rooms.api';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { RoomStatus } from '../types';

@@ -14,8 +14,8 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import i18nClient from '@/i18n';
-import { useAuthStore } from '@/stores/auth.store';
+import i18nClient from '@/shared/i18n';
+import { useAuthStore } from '@/shared/stores/auth.store';
 import { roomsApi, type RoomAlbumResponse } from '../api/rooms.api';
 import DriveExportPanel from '../components/DriveExportPanel';
 

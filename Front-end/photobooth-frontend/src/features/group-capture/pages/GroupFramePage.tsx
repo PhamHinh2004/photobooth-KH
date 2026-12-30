@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { roomsApi } from '../api/rooms.api';
 import { Button, Typography, message, Spin, Empty } from 'antd';
 import { ArrowLeftOutlined, CheckOutlined, CrownOutlined, LockOutlined, StarFilled } from '@ant-design/icons';
-import { getFramesByAspectRatio } from '@/api/capture.api';
-import type { Frame } from '@/types/capture.types';
+import { getFramesByAspectRatio } from '@/features/capture-studio/api/capture.api';
+import type { Frame } from '@/shared/types/capture.types';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import { getGroupFrameLayouts } from '../groupFrameLayouts';
 

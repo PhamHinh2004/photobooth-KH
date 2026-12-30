@@ -1,8 +1,8 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAuthStore } from '@/stores/auth.store'
-import PublicLayout from '@/components/layouts/PublicLayout'
+import { useAuthStore } from '@/shared/stores/auth.store'
+import PublicLayout from '@/app/layouts/PublicLayout'
 import './AboutUsPage.css'
 
 const teamMembers = [

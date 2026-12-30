@@ -2,7 +2,7 @@ import { Controller, Get, Res, HttpStatus } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AppService, HealthCheckResult } from './app.service';
-import { Public } from './common/decorators/public.decorator';
+import { Public } from './core/decorators/public.decorator';
 
 @ApiTags('Health')
 @Controller()

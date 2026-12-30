@@ -16,8 +16,8 @@ import {
   RoomEvent,
   Track,
 } from 'livekit-client';
-import i18n from '@/i18n';
-import { useAuthStore } from '@/stores/auth.store';
+import i18n from '@/shared/i18n';
+import { useAuthStore } from '@/shared/stores/auth.store';
 import { roomsApi } from '../api/rooms.api';
 import { connectLivekitRoom } from '../media/useLiveKitRoom';
 import { useGroupCaptureStore } from '../store/roomStore';

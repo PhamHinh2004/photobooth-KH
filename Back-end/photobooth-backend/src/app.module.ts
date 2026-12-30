@@ -4,44 +4,66 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import appConfig from './config/app.config';
-import databaseConfig from './config/database.config';
-import jwtConfig from './config/jwt.config';
-import mailConfig from './config/mail.config';
-import r2Config from './config/r2.config';
-import sepayConfig from './config/sepay.config';
-import zalopayConfig from './config/zalopay.config';
-import { DatabaseModule } from './database/database.module';
-import { AccountsModule } from './modules/accounts/accounts.module';
-import { AuthModule } from './modules/auth/auth.module';
-import { CustomersModule } from './modules/customers/customers.module';
-import { FramesModule } from './modules/frames/frames.module';
-import { PhotosModule } from './modules/photos/photos.module';
-import { StorageModule } from './modules/storage/storage.module';
-import { GifsModule } from './modules/gifs/gifs.module';
-import { RecordingsModule } from './modules/recordings/recordings.module';
-import { SessionResultsModule } from './modules/session-results/session-results.module';
-import { PostsModule } from './modules/posts/posts.module';
-import { CommentsModule } from './modules/comments/comments.module';
-import { SocialModule } from './modules/social/social.module';
-import { RoomsModule } from './modules/rooms/rooms.module';
-import { RedisModule } from './modules/redis/redis.module';
-import { NotificationsModule } from './modules/notifications/notifications.module';
-import { ChatboxModule } from './modules/chatbox/chatbox.module';
-import { TypeStylesModule } from './modules/type-styles/type-styles.module';
-import { BookingsModule } from './modules/bookings/bookings.module';
-import { AddonsModule } from './modules/addons/addons.module';
-import { ModerationModule } from './modules/moderation/moderation.module';
-import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
-import { MailModule } from './modules/mail/mail.module';
-import { DriveExportsModule } from './modules/drive-exports/drive-exports.module';
+import appConfig from './core/config/app.config';
+import databaseConfig from './core/config/database.config';
+import jwtConfig from './core/config/jwt.config';
+import mailConfig from './core/config/mail.config';
+import r2Config from './core/config/r2.config';
+import sepayConfig from './core/config/sepay.config';
+import zalopayConfig from './core/config/zalopay.config';
+// Infrastructure
+import { DatabaseModule } from './infrastructure/database/database.module';
+import { RedisModule } from './infrastructure/redis/redis.module';
+import { StorageModule } from './infrastructure/storage/storage.module';
+import { MailModule } from './infrastructure/mail/mail.module';
+
+// Domains — Identity
+import { AuthModule } from './domains/identity/auth/auth.module';
+import { AccountsModule } from './domains/identity/accounts/accounts.module';
+import { CustomersModule } from './domains/identity/customers/customers.module';
+
+// Domains — Payments
+import { PaymentsModule } from './domains/payments/payments.module';
+
+// Domains — Photobooth
+import { FramesModule } from './domains/photobooth/frames/frames.module';
+import { TypeStylesModule } from './domains/photobooth/type-styles/type-styles.module';
+import { PhotosModule } from './domains/photobooth/photos/photos.module';
+import { GifsModule } from './domains/photobooth/gifs/gifs.module';
+import { RecordingsModule } from './domains/photobooth/recordings/recordings.module';
+import { SessionResultsModule } from './domains/photobooth/session-results/session-results.module';
+import { RoomsModule } from './domains/photobooth/rooms/rooms.module';
+import { DriveExportsModule } from './domains/photobooth/drive-exports/drive-exports.module';
+
+// Domains — Commerce
+import { AddonsModule } from './domains/commerce/addons/addons.module';
+import { BookingsModule } from './domains/commerce/bookings/bookings.module';
+import { SubscriptionsModule } from './domains/commerce/subscriptions/subscriptions.module';
+
+// Domains — Social
+import { PostsModule } from './domains/social/posts/posts.module';
+import { CommentsModule } from './domains/social/comments/comments.module';
+import { ModerationModule } from './domains/social/moderation/moderation.module';
+import { SocialModule } from './domains/social/realtime/social.module';
+
+// Domains — Engagement
+import { ChatboxModule } from './domains/engagement/chatbox/chatbox.module';
+import { NotificationsModule } from './domains/engagement/notifications/notifications.module';
 
 @Module({
   imports: [
     // Cấu hình env
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [appConfig, databaseConfig, jwtConfig, mailConfig, r2Config, zalopayConfig, sepayConfig],
+      load: [
+        appConfig,
+        databaseConfig,
+        jwtConfig,
+        mailConfig,
+        r2Config,
+        zalopayConfig,
+        sepayConfig,
+      ],
       envFilePath: '.env',
     }),
 
@@ -51,33 +73,44 @@ import { DriveExportsModule } from './modules/drive-exports/drive-exports.module
     // Background Scheduler Cron
     ScheduleModule.forRoot(),
 
-    // Database
+    // Infrastructure
     DatabaseModule,
+    RedisModule,
+    StorageModule,
+    MailModule,
 
-    // Modules
+    // Identity
     AuthModule,
     AccountsModule,
     CustomersModule,
+
+    // Payments
+    PaymentsModule,
+
+    // Photobooth
     FramesModule,
+    TypeStylesModule,
     PhotosModule,
-    StorageModule,
     GifsModule,
     RecordingsModule,
     SessionResultsModule,
+    RoomsModule,
+    DriveExportsModule,
+
+    // Commerce
+    AddonsModule,
+    BookingsModule,
+    SubscriptionsModule,
+
+    // Social
     PostsModule,
     CommentsModule,
-    SocialModule,
-    RedisModule,
-    RoomsModule,
-    NotificationsModule,
-    ChatboxModule,
-    TypeStylesModule,
-    BookingsModule,
-    AddonsModule,
     ModerationModule,
-    SubscriptionsModule,
-    MailModule,
-    DriveExportsModule,
+    SocialModule,
+
+    // Engagement
+    ChatboxModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

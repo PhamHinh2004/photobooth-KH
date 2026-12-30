@@ -1,7 +1,7 @@
 import { LayoutConfig } from '../types';
 import { drawImageCover } from './drawImageCover';
-import i18n from '@/i18n';
-import { loadCorsImage } from '@/utils/imageUrl';
+import i18n from '@/shared/i18n';
+import { loadCorsImage } from '@/shared/utils/imageUrl';
 
 export async function loadFrameImage(url: string): Promise<HTMLImageElement> {
   return loadCorsImage(url, {

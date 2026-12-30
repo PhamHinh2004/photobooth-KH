@@ -1,8 +1,8 @@
 import { Room, type RoomEditPolicy } from '../types';
 import axios from 'axios';
-import i18n from '@/i18n';
-import { useAuthStore } from '@/stores/auth.store';
-import { API_BASE_URL } from '@/api/apiConfig';
+import i18n from '@/shared/i18n';
+import { useAuthStore } from '@/shared/stores/auth.store';
+import { API_BASE_URL } from '@/shared/api/apiConfig';
 
 const API = API_BASE_URL;
 

@@ -1,6 +1,6 @@
-import frameOptionsData from '@/data/frame_options.json';
-import i18n from '@/i18n';
-import type { PackageOption } from '@/types/capture.types';
+import frameOptionsData from '@/shared/data/frame_options.json';
+import i18n from '@/shared/i18n';
+import type { PackageOption } from '@/shared/types/capture.types';
 
 export interface GroupFrameLayout extends PackageOption {
   rows: number[];

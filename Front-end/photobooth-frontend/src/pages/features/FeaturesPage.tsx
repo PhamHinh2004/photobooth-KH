@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, Tag, Skeleton } from 'antd'
-import axiosInstance from '@/api/axios'
-import PublicLayout from '@/components/layouts/PublicLayout'
+import axiosInstance from '@/shared/api/axios'
+import PublicLayout from '@/app/layouts/PublicLayout'
 import './FeaturesPage.css'
 
 interface RealStats {

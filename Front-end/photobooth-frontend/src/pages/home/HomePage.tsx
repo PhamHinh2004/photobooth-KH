@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { message, Modal } from 'antd'
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser'
 import { useTranslation } from 'react-i18next'
-import i18n from '@/i18n'
-import { useAuthStore } from '@/stores/auth.store'
-import PublicLayout from '@/components/layouts/PublicLayout'
+import i18n from '@/shared/i18n'
+import { useAuthStore } from '@/shared/stores/auth.store'
+import PublicLayout from '@/app/layouts/PublicLayout'
 import './HomePage.css'
 
 function getRoomCodeFromQr(value: string): string | null {

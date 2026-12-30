@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate, useBlocker } from 'react-router-dom';
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import type { Participant } from '../types';
 import { connectRoomSocket } from '../realtime/roomSocket';
@@ -13,7 +13,7 @@ import GroupVoiceControlBar from '../components/GroupVoiceControlBar';
 import { normalizeVoiceEndReason, useGroupVoice, type ParticipantVoiceState } from '../voice/GroupVoiceContext';
 import { Room, type RoomEditPolicy } from '../types';
 import { Socket } from 'socket.io-client';
-import { useAuthStore } from '@/stores/auth.store';
+import { useAuthStore } from '@/shared/stores/auth.store';
 import { ParticipantTile, useTracks } from '@livekit/components-react';
 import '@livekit/components-styles';
 import { Track } from 'livekit-client';

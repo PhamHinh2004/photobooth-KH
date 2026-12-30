@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useNavigate } from 'react-router-dom';
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 import { useGroupCaptureStore } from '../store/roomStore';
 import { roomsApi, type RoomResultVariant } from '../api/rooms.api';
 import { Button, Typography, message, Card, Spin, Modal, Input, Rate } from 'antd';
-import { useAuthStore } from '@/stores/auth.store';
+import { useAuthStore } from '@/shared/stores/auth.store';
 import { QRCodeSVG } from 'qrcode.react';
-import { socialApi } from '@/api/social.api';
+import { socialApi } from '@/features/social/api/social.api';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import DriveExportPanel from '../components/DriveExportPanel';
 

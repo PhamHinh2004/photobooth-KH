@@ -1,6 +1,8 @@
+import type { RoomEditPolicy } from '@/shared/types/group-edit-policy.types';
+
+export type { RoomEditPolicy };
 export type RoomStatus = 'setup' | 'waiting' | 'countdown' | 'capturing' | 'post_production' | 'completed' | 'expired';
 export type ParticipantStatus = 'joined' | 'ready' | 'captured' | 'left';
-export type RoomEditPolicy = 'host_only' | 'all_participants' | 'collaborative';
 
 export interface LayoutSlot { x: number; y: number; width: number; height: number; }
 export interface LayoutConfig { canvas_width: number; canvas_height: number; slots: LayoutSlot[]; }

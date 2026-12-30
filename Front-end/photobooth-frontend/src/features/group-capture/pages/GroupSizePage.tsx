@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import PackageSelector from '@/components/capture/step1/PackageSelector';
+import PackageSelector from '@/features/capture-studio/components/step1/PackageSelector';
 import GroupCaptureProgress from '../components/GroupCaptureProgress';
 import { getGroupFrameLayouts } from '../groupFrameLayouts';
 import { useGroupCaptureStore } from '../store/roomStore';

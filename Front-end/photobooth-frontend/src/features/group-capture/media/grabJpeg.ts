@@ -1,4 +1,4 @@
-import i18n from '@/i18n';
+import i18n from '@/shared/i18n';
 
 const MAX_BYTES = 800 * 1024; // 800KB
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { message } from 'antd'
-import { authApi } from '@/api/auth.api'
+import { authApi } from '@/features/auth/api/auth.api'
 import './ChangePasswordPage.css'
 
 type PasswordField = 'currentPassword' | 'newPassword' | 'confirmPassword'

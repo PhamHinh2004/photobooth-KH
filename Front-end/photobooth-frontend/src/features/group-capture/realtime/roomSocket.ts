@@ -1,5 +1,5 @@
 import { io, Socket } from 'socket.io-client';
-import { API_SOCKET_ORIGIN } from '@/api/apiConfig';
+import { API_SOCKET_ORIGIN } from '@/shared/api/apiConfig';
 
 export function connectRoomSocket(token: string, roomId: string): Socket {
   const socket = io(`${API_SOCKET_ORIGIN}/rooms`, { auth: { token } });
